@@ -1,0 +1,674 @@
+{extend name="common/layout" /}
+
+{block name="title"}档案借阅 - 文件全生命周期管理系统{/block}
+
+{block name="current_top_menu"}file_lifecycle{/block}
+
+{block name="current_menu"}archive_borrow{/block}
+
+{block name="css"}
+<style>
+/* =============================================
+   档案借阅
+   视觉规范沿用 archive_file / archive_box
+   审批时间线样式参考文档起草审批页（.approval-node）
+   ============================================= */
+.archive-page { padding: 16px; display: flex; flex-direction: column; gap: 16px; height: calc(100vh - 60px); box-sizing: border-box; }
+
+/* 面板 */
+.panel { background: #fff; border-radius: 8px; box-shadow: 0 2px 8px rgba(0,0,0,0.06); display: flex; flex-direction: column; overflow: hidden; flex: 1; min-height: 0; }
+.panel-header { padding: 14px 20px; border-bottom: 1px solid #f0f0f0; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; }
+.panel-header h3 { margin: 0; font-size: 16px; font-weight: 600; color: #333; }
+.panel-body { padding: 0; overflow: auto; flex: 1; min-height: 0; }
+
+/* 搜索 */
+.search-row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.search-input-wrapper { display: flex; flex: 1; min-width: 220px; max-width: 380px; }
+.search-input { flex: 1; padding: 7px 12px; border: 1px solid #d9d9d9; border-radius: 6px 0 0 6px; font-size: 14px; }
+.search-input:focus { border-color: #CC0E3A; outline: none; box-shadow: 0 0 0 2px rgba(204,14,58,0.1); }
+.search-btn { padding: 7px 20px; background: #CC0E3A; color: #fff; border: 1px solid #CC0E3A; border-radius: 0 6px 6px 0; cursor: pointer; font-size: 14px; white-space: nowrap; }
+.search-btn:hover { background: #a00b2f; }
+.search-select { padding: 7px 10px; border: 1px solid #d9d9d9; border-radius: 6px; font-size: 13px; background: #fff; color: #333; }
+.search-select:focus { border-color: #CC0E3A; outline: none; }
+
+/* 按钮 */
+.btn-primary { display: inline-flex; align-items: center; gap: 4px; padding: 7px 18px; background: #CC0E3A; color: #fff; border: 1px solid #CC0E3A; border-radius: 6px; cursor: pointer; font-size: 13px; }
+.btn-primary:hover { background: #a00b2f; }
+.btn-primary:disabled { background: #d9a6b4; border-color: #d9a6b4; cursor: not-allowed; }
+.btn-default { padding: 7px 18px; background: #fff; color: #666; border: 1px solid #d9d9d9; border-radius: 6px; cursor: pointer; font-size: 13px; }
+.btn-default:hover { border-color: #999; }
+.btn-reject { padding: 7px 18px; background: #fff; color: #ff4d4f; border: 1px solid #ffccc7; border-radius: 6px; cursor: pointer; font-size: 13px; }
+.btn-reject:hover { background: #fff1f0; }
+
+/* 表格 */
+.data-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.data-table th, .data-table td { padding: 10px 12px; border-bottom: 1px solid #f0f0f0; text-align: left; vertical-align: middle; }
+.data-table th { background: #fafafa; font-weight: 600; color: #333; position: sticky; top: 0; z-index: 1; white-space: nowrap; }
+.data-table tbody tr:hover { background: #fafafa; }
+.data-table .mono { font-family: monospace; font-size: 12px; }
+
+/* 状态标签 */
+.status-tag { display: inline-block; padding: 2px 10px; border-radius: 10px; font-size: 12px; line-height: 18px; white-space: nowrap; }
+.status-pending_review { background: #fff7e6; color: #d46b08; border: 1px solid #ffd591; }
+.status-approved { background: #f6ffed; color: #389e0d; border: 1px solid #b7eb8f; }
+.status-pending_return { background: #e6f7ff; color: #1890ff; border: 1px solid #91d5ff; }
+.status-overdue { background: #fff1f0; color: #ff4d4f; border: 1px solid #ffccc7; }
+.status-returned { background: #f5f5f5; color: #8c8c8c; border: 1px solid #d9d9d9; }
+
+/* 操作列 */
+.op-link { color: #CC0E3A; cursor: pointer; margin-right: 10px; font-size: 13px; background: none; border: none; padding: 0; }
+.op-link:hover { text-decoration: underline; }
+.op-link.danger { color: #ff4d4f; }
+.op-link.blue { color: #1890ff; }
+
+/* 提示条 */
+.tip-bar { padding: 8px 20px; background: #f0f7ff; border-bottom: 1px solid #d0e4ff; font-size: 12px; color: #0958d9; line-height: 1.7; }
+
+/* 加载与空态 */
+.loading-mask { text-align: center; padding: 40px 0; color: #999; font-size: 14px; }
+.empty-data { text-align: center; padding: 40px 20px; color: #999; }
+.empty-data .empty-icon { font-size: 40px; margin-bottom: 10px; }
+
+/* 弹窗 */
+.modal-mask { position: fixed; inset: 0; background: rgba(0,0,0,0.45); z-index: 1000; display: flex; align-items: center; justify-content: center; }
+.modal-box { background: #fff; border-radius: 8px; width: 600px; max-width: 94vw; max-height: 86vh; box-shadow: 0 8px 32px rgba(0,0,0,0.16); display: flex; flex-direction: column; }
+.modal-header { padding: 16px 20px; border-bottom: 1px solid #f0f0f0; font-size: 16px; font-weight: 600; color: #333; display: flex; align-items: center; justify-content: space-between; }
+.modal-close { background: none; border: none; font-size: 20px; color: #999; cursor: pointer; line-height: 1; }
+.modal-close:hover { color: #CC0E3A; }
+.modal-body { padding: 20px; overflow-y: auto; }
+.modal-footer { padding: 12px 20px; border-top: 1px solid #f0f0f0; display: flex; justify-content: flex-end; gap: 8px; }
+
+/* 表单 */
+.form-item { margin-bottom: 16px; }
+.form-item label { display: block; margin-bottom: 6px; font-size: 13px; color: #333; font-weight: 500; }
+.form-item label .req { color: #CC0E3A; margin-left: 2px; }
+.form-input { width: 100%; box-sizing: border-box; padding: 8px 12px; border: 1px solid #d9d9d9; border-radius: 6px; font-size: 13px; background: #fff; color: #333; }
+.form-input:focus { border-color: #CC0E3A; outline: none; box-shadow: 0 0 0 2px rgba(204,14,58,0.1); }
+.form-input:disabled { background: #f5f5f5; color: #666; }
+.form-hint { font-size: 12px; color: #999; margin-top: 4px; line-height: 1.6; }
+.err-text { color: #ff4d4f; font-size: 12px; margin-top: 4px; }
+.form-row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+
+/* 档案名称搜索下拉（单选） */
+.arch-select { position: relative; }
+.arch-input { width: 100%; box-sizing: border-box; padding: 8px 12px; border: 1px solid #d9d9d9; border-radius: 6px; font-size: 13px; background: #fff; }
+.arch-input:focus { border-color: #CC0E3A; outline: none; box-shadow: 0 0 0 2px rgba(204,14,58,0.1); }
+.arch-dropdown { position: absolute; left: 0; right: 0; top: calc(100% + 4px); z-index: 60; background: #fff; border: 1px solid #e8e8e8; border-radius: 6px; box-shadow: 0 6px 20px rgba(0,0,0,0.12); max-height: 260px; overflow-y: auto; }
+.arch-option { display: flex; align-items: center; gap: 10px; padding: 9px 12px; cursor: pointer; border-bottom: 1px solid #f7f7f7; }
+.arch-option:last-child { border-bottom: none; }
+.arch-option:hover { background: #fff5f7; }
+.arch-option.active { background: #fff5f7; }
+.arch-option .ao-main { flex: 1; min-width: 0; }
+.arch-option .ao-no { font-family: monospace; font-size: 12px; color: #CC0E3A; }
+.arch-option .ao-name { font-size: 12px; color: #666; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.arch-empty { padding: 24px; text-align: center; color: #bbb; font-size: 12px; }
+
+/* 档案来源标签 */
+.arch-src { display: inline-block; padding: 0 6px; border-radius: 3px; font-size: 11px; line-height: 16px; margin-right: 4px; vertical-align: middle; }
+.arch-src-manual { background: #f0f5ff; color: #2f54eb; border: 1px solid #adc6ff; }
+.arch-src-doc { background: #fff7e6; color: #d46b08; border: 1px solid #ffd591; }
+
+/* 详情行 */
+.detail-row { display: flex; padding: 8px 0; border-bottom: 1px dashed #f0f0f0; font-size: 13px; }
+.detail-row .dr-label { width: 92px; color: #999; flex-shrink: 0; }
+.detail-row .dr-value { flex: 1; color: #333; word-break: break-all; }
+
+/* 审批流程（样式参考文档起草审批页） */
+.section-title { font-size: 14px; font-weight: 600; color: #333; margin: 18px 0 10px; }
+.approval-flow { position: relative; }
+.approval-node { display: flex; align-items: flex-start; gap: 16px; margin-bottom: 0; position: relative; }
+.approval-node-line { position: absolute; left: 19px; top: 40px; bottom: -16px; width: 2px; background: #e8e8e8; }
+.approval-node:last-child .approval-node-line { display: none; }
+.approval-node-icon { width: 40px; height: 40px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 18px; flex-shrink: 0; z-index: 1; }
+.approval-node-icon.approved { background: #f6ffed; color: #52c41a; border: 2px solid #52c41a; }
+.approval-node-icon.processing { background: #fff7e6; color: #fa8c16; border: 2px solid #fa8c16; }
+.approval-node-icon.rejected { background: #fff2f0; color: #ff4d4f; border: 2px solid #ff4d4f; }
+.approval-node-icon.waiting { background: #f5f5f5; color: #999; border: 2px solid #d9d9d9; }
+.approval-node-body { flex: 1; padding: 8px 16px; background: #fafafa; border-radius: 8px; margin-bottom: 16px; }
+.approval-node-body .node-title { font-size: 14px; font-weight: 600; color: #333; }
+.approval-node-body .node-meta { font-size: 12px; color: #999; margin-top: 4px; }
+.approval-node-body .node-desc { font-size: 12px; color: #666; margin-top: 4px; }
+
+/* 审批操作区 */
+.approval-box { margin-top: 16px; padding: 14px 16px; background: #fff7e6; border: 1px solid #ffd591; border-radius: 8px; }
+.approval-box .ab-title { font-size: 13px; font-weight: 600; color: #d46b08; margin-bottom: 8px; }
+.approval-box textarea { width: 100%; box-sizing: border-box; min-height: 72px; padding: 8px 12px; border: 1px solid #d9d9d9; border-radius: 6px; font-size: 13px; resize: vertical; font-family: inherit; }
+.approval-box textarea:focus { border-color: #CC0E3A; outline: none; }
+.approval-box .ab-actions { margin-top: 10px; display: flex; gap: 8px; justify-content: flex-end; }
+</style>
+{/block}
+
+{block name="content"}
+<div class="archive-page">
+    <div class="panel">
+        <div class="panel-header">
+            <div><h3>档案借阅</h3></div>
+            <div class="search-row">
+                <div class="search-input-wrapper">
+                    <input
+                        type="text"
+                        class="search-input"
+                        v-model="keyword"
+                        placeholder="搜索档案编号 / 档案名称 / 借阅人"
+                        @keyup.enter="loadList"
+                    >
+                    <button class="search-btn" @click="loadList">搜索</button>
+                </div>
+                <select class="search-select" v-model="statusFilter" @change="loadList">
+                    <option value="">全部状态</option>
+                    <option value="pending_review">待审核</option>
+                    <option value="approved">已审核</option>
+                    <option value="pending_return">待归还</option>
+                    <option value="overdue">超时未还</option>
+                    <option value="returned">已归还</option>
+                </select>
+                <button class="btn-primary" @click="openApply">+ 申请借阅</button>
+            </div>
+        </div>
+
+        <div class="tip-bar">
+            申请借阅经 WF202612090001「档案借阅流程」审批，审批通过后可发放；发放后档案状态变为「已出借」，归还后恢复「在库」。
+            借阅时间到期仍未归还的，状态显示为「超时未还」。
+        </div>
+
+        <div class="panel-body">
+            <table class="data-table">
+                <thead>
+                    <tr>
+                        <th width="60">序号</th>
+                        <th width="170">档案编号</th>
+                        <th>档案名称</th>
+                        <th width="110">借阅人</th>
+                        <th width="200">借阅时间</th>
+                        <th width="110">状态</th>
+                        <th width="160">申请时间</th>
+                        <th width="160">归还时间</th>
+                        <th width="190">操作</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr v-for="(item, idx) in list" :key="item.id">
+                        <td>{{ idx + 1 }}</td>
+                        <td>
+                            <span class="mono">{{ item.archive_no || '—' }}</span>
+                            <span class="arch-src" :class="item.archive_source === 'doc' ? 'arch-src-doc' : 'arch-src-manual'">{{ item.source_text }}</span>
+                        </td>
+                        <td style="white-space:normal;">{{ item.archive_name || '—' }}</td>
+                        <td>{{ item.borrower_name || '—' }}</td>
+                        <td>{{ item.borrow_time_text || '—' }}</td>
+                        <td>
+                            <span class="status-tag" :class="'status-' + item.status">{{ item.status_text }}</span>
+                        </td>
+                        <td>{{ item.apply_time || '—' }}</td>
+                        <td>{{ item.return_time || '—' }}</td>
+                        <td>
+                            <button class="op-link blue" @click="openDetail(item)">详情</button>
+                            <button v-if="item.can_approve" class="op-link" @click="openDetail(item)">审批</button>
+                            <button v-if="item.can_issue" class="op-link" @click="confirmIssue(item)">发放</button>
+                            <button v-if="item.can_return" class="op-link danger" @click="confirmReturn(item)">归还</button>
+                        </td>
+                    </tr>
+                    <tr v-if="!loading && list.length === 0">
+                        <td colspan="9">
+                            <div class="empty-data">
+                                <div class="empty-icon">📚</div>
+                                <div>暂无借阅记录，点击右上角「申请借阅」开始</div>
+                            </div>
+                        </td>
+                    </tr>
+                    <tr v-if="loading">
+                        <td colspan="9"><div class="loading-mask">加载中...</div></td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<!-- ============================================================ -->
+<!-- 申请借阅弹窗                                                  -->
+<!-- ============================================================ -->
+<div v-if="applyVisible" class="modal-mask" @click.self="closeApply">
+    <div class="modal-box">
+        <div class="modal-header">
+            <span>申请借阅</span>
+            <button class="modal-close" @click="closeApply">×</button>
+        </div>
+        <div class="modal-body">
+            <div class="form-item">
+                <label>档案名称 <span class="req">*</span></label>
+                <div class="arch-select">
+                    <input
+                        type="text"
+                        class="arch-input"
+                        v-model="archKeyword"
+                        :placeholder="selectedArchive ? selectedArchive.archive_name : '搜索档案名称或编号选择'"
+                        @focus="openArchDropdown"
+                        @input="onArchInput"
+                    >
+                    <div class="arch-dropdown" v-if="archDropdownOpen" @click.stop>
+                        <div
+                            class="arch-option"
+                            v-for="a in filteredArchives"
+                            :key="a.source + '-' + a.id"
+                            :class="{active: selectedArchive && selectedArchive.source === a.source && selectedArchive.id === a.id}"
+                            @click="selectArchive(a)"
+                        >
+                            <div class="ao-main">
+                                <div class="ao-no">{{ a.archive_no }}</div>
+                                <div class="ao-name">
+                                    <span class="arch-src" :class="a.source === 'doc' ? 'arch-src-doc' : 'arch-src-manual'">{{ a.source_text }}</span>
+                                    {{ a.archive_name }}
+                                </div>
+                            </div>
+                        </div>
+                        <div class="arch-empty" v-if="filteredArchives.length === 0">
+                            {{ archLoading ? '加载中...' : '暂无可借阅的档案（仅「在库」的纸质档案可借阅）' }}
+                        </div>
+                    </div>
+                </div>
+                <div class="form-hint">数据来源：档案管理中「在库」状态的纸质档案，单选。</div>
+                <div class="err-text" v-if="errors.archive_id">{{ errors.archive_id }}</div>
+            </div>
+
+            <div class="form-item">
+                <label>档案编号 <span class="req">*</span></label>
+                <input type="text" class="form-input" :value="selectedArchive ? selectedArchive.archive_no : ''" disabled placeholder="选择档案名称后自动带出">
+            </div>
+
+            <div class="form-item">
+                <label>借阅时间 <span class="req">*</span></label>
+                <div class="form-row-2">
+                    <div>
+                        <input type="date" class="form-input" v-model="form.borrow_start_time">
+                        <div class="err-text" v-if="errors.borrow_start_time">{{ errors.borrow_start_time }}</div>
+                    </div>
+                    <div>
+                        <input type="date" class="form-input" v-model="form.borrow_end_time">
+                        <div class="err-text" v-if="errors.borrow_end_time">{{ errors.borrow_end_time }}</div>
+                    </div>
+                </div>
+                <div class="form-hint">借阅人默认为当前登录账户，无需填写。借阅结束时间到期后仍未归还将标记为「超时未还」。</div>
+            </div>
+        </div>
+        <div class="modal-footer">
+            <button class="btn-default" @click="closeApply">取消</button>
+            <button class="btn-primary" :disabled="applying" @click="submitApply">
+                {{ applying ? '提交中...' : '保存' }}
+            </button>
+        </div>
+    </div>
+</div>
+
+<!-- ============================================================ -->
+<!-- 借阅详情 / 审批进度弹窗                                        -->
+<!-- ============================================================ -->
+<div v-if="detailVisible" class="modal-mask" @click.self="closeDetail">
+    <div class="modal-box" style="width:640px">
+        <div class="modal-header">
+            <span>借阅详情</span>
+            <button class="modal-close" @click="closeDetail">×</button>
+        </div>
+        <div class="modal-body">
+            <div class="detail-row">
+                <div class="dr-label">档案编号</div>
+                <div class="dr-value" style="font-family:monospace;">{{ detail.borrow.archive_no || '—' }}</div>
+            </div>
+            <div class="detail-row">
+                <div class="dr-label">档案名称</div>
+                <div class="dr-value">{{ detail.borrow.archive_name || '—' }}</div>
+            </div>
+            <div class="detail-row">
+                <div class="dr-label">借阅人</div>
+                <div class="dr-value">{{ detail.borrow.borrower_name || '—' }}</div>
+            </div>
+            <div class="detail-row">
+                <div class="dr-label">借阅时间</div>
+                <div class="dr-value">{{ detail.borrow.borrow_time_text || '—' }}</div>
+            </div>
+            <div class="detail-row">
+                <div class="dr-label">状态</div>
+                <div class="dr-value">
+                    <span class="status-tag" :class="'status-' + detail.borrow.status">{{ detail.borrow.status_text }}</span>
+                </div>
+            </div>
+            <div class="detail-row">
+                <div class="dr-label">申请时间</div>
+                <div class="dr-value">{{ detail.borrow.apply_time || '—' }}</div>
+            </div>
+            <div class="detail-row" v-if="detail.borrow.issue_user_name || detail.borrow.issue_time">
+                <div class="dr-label">发放</div>
+                <div class="dr-value">{{ detail.borrow.issue_user_name || '—' }} {{ detail.borrow.issue_time ? '（' + detail.borrow.issue_time + '）' : '' }}</div>
+            </div>
+            <div class="detail-row" v-if="detail.borrow.return_user_name || detail.borrow.return_time">
+                <div class="dr-label">归还</div>
+                <div class="dr-value">{{ detail.borrow.return_user_name || '—' }} {{ detail.borrow.return_time ? '（' + detail.borrow.return_time + '）' : '' }}</div>
+            </div>
+
+            <!-- 审批进度（样式参考文档起草审批流程页） -->
+            <div class="section-title">审批进度</div>
+            <div v-if="!detail.progress || !detail.progress.nodes || detail.progress.nodes.length === 0" class="arch-empty">
+                暂无审批进度
+            </div>
+            <div v-else>
+                <div style="font-size:12px;color:#999;margin-bottom:10px;">
+                    流程实例：{{ detail.progress.instance.instance_code }} ·
+                    发起人：{{ detail.progress.instance.initiator_name || '—' }} ·
+                    状态：{{ detail.progress.instance.status_text || '—' }}
+                </div>
+                <div class="approval-flow">
+                    <div class="approval-node" v-for="n in detail.progress.nodes" :key="n.node_id">
+                        <div class="approval-node-line"></div>
+                        <div class="approval-node-icon" :class="n.status">
+                            <span v-if="n.status === 'approved'">✓</span>
+                            <span v-else-if="n.status === 'rejected'">✗</span>
+                            <span v-else-if="n.status === 'processing'">●</span>
+                            <span v-else>○</span>
+                        </div>
+                        <div class="approval-node-body">
+                            <div class="node-title">{{ n.node_name }}</div>
+                            <div class="node-meta">
+                                <span>{{ n.status === 'approved' ? '已通过' : n.status === 'rejected' ? '已退回' : n.status === 'processing' ? '审批中' : '待审批' }}</span>
+                            </div>
+                            <div class="node-desc" v-for="t in n.tasks" :key="t.id">
+                                <span>处理人：{{ t.assignee_name || '—' }}</span>
+                                <span v-if="t.opinion" style="margin-left:8px;">意见：{{ t.opinion }}</span>
+                                <span v-if="t.end_time" style="margin-left:8px;color:#999;">{{ t.end_time }}</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 审批操作区 -->
+            <div class="approval-box" v-if="detail.can_approve">
+                <div class="ab-title">🔔 您有一条待审批任务，请填写意见后处理</div>
+                <textarea v-model="approvalOpinion" placeholder="审批意见（退回时必须填写原因）"></textarea>
+                <div class="ab-actions">
+                    <button class="btn-reject" :disabled="approvalSubmitting" @click="doApproval('reject')">退回</button>
+                    <button class="btn-primary" :disabled="approvalSubmitting" @click="doApproval('pass')">
+                        {{ approvalSubmitting ? '处理中...' : '✓ 审批通过' }}
+                    </button>
+                </div>
+            </div>
+        </div>
+        <div class="modal-footer">
+            <button class="btn-default" @click="closeDetail">关闭</button>
+        </div>
+    </div>
+</div>
+{/block}
+
+{block name="script"}
+<script>
+(function () {
+    'use strict';
+
+    Object.assign(window.appConfig.data, {
+        // 列表
+        keyword: '',
+        statusFilter: '',
+        list: [],
+        loading: false,
+
+        // 申请弹窗
+        applyVisible: false,
+        applying: false,
+        form: { borrow_start_time: '', borrow_end_time: '' },
+        errors: {},
+        archives: [],
+        archLoading: false,
+        archDropdownOpen: false,
+        archKeyword: '',
+        selectedArchive: null,
+
+        // 详情 / 审批弹窗
+        detailVisible: false,
+        detailLoading: false,
+        detail: { borrow: {}, progress: { instance: {}, nodes: [] }, my_task: null, can_approve: false },
+        approvalOpinion: '',
+        approvalSubmitting: false
+    });
+
+    window.appConfig.computed = window.appConfig.computed || {};
+
+    window.appConfig.computed.filteredArchives = function () {
+        const kw = (this.archKeyword || '').trim().toLowerCase();
+        const list = this.archives || [];
+        if (!kw) return list;
+        return list.filter(a =>
+            (a.archive_no || '').toLowerCase().indexOf(kw) >= 0 ||
+            (a.archive_name || '').toLowerCase().indexOf(kw) >= 0
+        );
+    };
+
+    Object.assign(window.appConfig.methods, {
+        /* ==================== 列表 ==================== */
+        loadList() {
+            this.loading = true;
+            axios.get('/dms/archive_borrow/getList', {
+                params: { keyword: this.keyword, status: this.statusFilter }
+            }).then(res => {
+                const d = res.data || {};
+                if (d.code === 200) {
+                    this.list = d.data || [];
+                } else if (d.code !== 401) {
+                    window.antd.message.error(d.msg || '加载失败');
+                }
+            }).catch(() => {
+                window.antd.message.error('加载失败，请检查网络');
+            }).finally(() => {
+                this.loading = false;
+            });
+        },
+
+        /* ==================== 申请借阅 ==================== */
+        openApply() {
+            this.form = { borrow_start_time: '', borrow_end_time: '' };
+            this.errors = {};
+            this.applying = false;
+            this.selectedArchive = null;
+            this.archKeyword = '';
+            this.archDropdownOpen = false;
+            this.applyVisible = true;
+            this.loadArchives();
+        },
+
+        closeApply() {
+            this.applyVisible = false;
+            this.applying = false;
+            this.archDropdownOpen = false;
+        },
+
+        loadArchives() {
+            this.archLoading = true;
+            axios.get('/dms/archive_borrow/archives', { params: { keyword: this.archKeyword } })
+                .then(res => {
+                    const d = res.data || {};
+                    if (d.code === 200) {
+                        this.archives = d.data || [];
+                    } else if (d.code !== 401) {
+                        window.antd.message.error(d.msg || '档案列表加载失败');
+                    }
+                })
+                .catch(() => {})
+                .finally(() => { this.archLoading = false; });
+        },
+
+        openArchDropdown() {
+            this.archDropdownOpen = true;
+            if (this.archives.length === 0) this.loadArchives();
+        },
+
+        onArchInput() {
+            this.archDropdownOpen = true;
+            // 手动改动输入即视为重新选择
+            if (this.selectedArchive) {
+                this.selectedArchive = null;
+            }
+        },
+
+        selectArchive(a) {
+            this.selectedArchive = a;
+            this.archKeyword = '';
+            this.archDropdownOpen = false;
+            if (this.errors.archive_id) {
+                this.errors = Object.assign({}, this.errors, { archive_id: '' });
+            }
+        },
+
+        validateApply() {
+            const e = {};
+            if (!this.selectedArchive) {
+                e.archive_id = '请选择要借阅的档案';
+            }
+            const s = this.form.borrow_start_time;
+            const en = this.form.borrow_end_time;
+            if (!s) e.borrow_start_time = '请选择开始时间';
+            if (!en) e.borrow_end_time = '请选择结束时间';
+            if (s && en && s > en) e.borrow_end_time = '结束时间不能早于开始时间';
+            this.errors = e;
+            return Object.keys(e).length === 0;
+        },
+
+        submitApply() {
+            if (this.applying) return;
+            if (!this.validateApply()) return;
+
+            this.applying = true;
+            axios.post('/dms/archive_borrow/apply', {
+                archive_source: this.selectedArchive.source || 'manual',
+                archive_id: this.selectedArchive.id,
+                borrow_start_time: this.form.borrow_start_time,
+                borrow_end_time: this.form.borrow_end_time
+            }).then(res => {
+                const d = res.data || {};
+                if (d.code === 200) {
+                    window.antd.message.success(d.msg || '申请借阅成功');
+                    this.closeApply();
+                    this.loadList();
+                } else if (d.code !== 401) {
+                    window.antd.message.error(d.msg || '申请借阅失败');
+                }
+            }).catch(() => {
+                window.antd.message.error('申请借阅失败，请检查网络');
+            }).finally(() => {
+                this.applying = false;
+            });
+        },
+
+        /* ==================== 详情 / 审批 ==================== */
+        openDetail(item) {
+            this.detail = { borrow: {}, progress: { instance: {}, nodes: [] }, my_task: null, can_approve: false };
+            this.approvalOpinion = '';
+            this.approvalSubmitting = false;
+            this.detailVisible = true;
+            this.detailLoading = true;
+
+            axios.get('/dms/archive_borrow/progress', { params: { id: item.id } })
+                .then(res => {
+                    const d = res.data || {};
+                    if (d.code === 200) {
+                        this.detail = {
+                            borrow: d.data.borrow || {},
+                            progress: d.data.progress || { instance: {}, nodes: [] },
+                            my_task: d.data.my_task || null,
+                            can_approve: !!d.data.can_approve
+                        };
+                    } else if (d.code !== 401) {
+                        window.antd.message.error(d.msg || '加载详情失败');
+                    }
+                })
+                .catch(() => {
+                    window.antd.message.error('加载详情失败，请检查网络');
+                })
+                .finally(() => {
+                    this.detailLoading = false;
+                });
+        },
+
+        closeDetail() {
+            this.detailVisible = false;
+            this.approvalSubmitting = false;
+        },
+
+        doApproval(action) {
+            if (this.approvalSubmitting) return;
+            const task = this.detail.my_task;
+            if (!task) {
+                window.antd.message.warning('未找到待办任务');
+                return;
+            }
+            const opinion = (this.approvalOpinion || '').trim();
+            if (action === 'reject' && opinion.length < 2) {
+                window.antd.message.warning('退回时必须填写原因');
+                return;
+            }
+
+            this.approvalSubmitting = true;
+            axios.post('/dms/archive_borrow/approval', {
+                task_id: task.id,
+                action: action,
+                opinion: opinion
+            }).then(res => {
+                const d = res.data || {};
+                if (d.code === 200) {
+                    window.antd.message.success(d.msg || '审批处理成功');
+                    const bid = this.detail.borrow.id;
+                    this.closeDetail();
+                    this.loadList();
+                    // 重新打开详情刷新审批进度
+                    if (bid) this.openDetail({ id: bid });
+                } else if (d.code !== 401) {
+                    window.antd.message.error(d.msg || '审批处理失败');
+                }
+            }).catch(() => {
+                window.antd.message.error('审批处理失败，请检查网络');
+            }).finally(() => {
+                this.approvalSubmitting = false;
+            });
+        },
+
+        /* ==================== 发放 / 归还（二次确认） ==================== */
+        confirmIssue(item) {
+            if (!confirm('确定发放档案「' + item.archive_no + ' — ' + item.archive_name + '」吗？\n发放后借阅状态变更为「待归还」，对应档案状态变更为「已出借」。')) {
+                return;
+            }
+            axios.post('/dms/archive_borrow/issue', { id: item.id })
+                .then(res => {
+                    const d = res.data || {};
+                    if (d.code === 200) {
+                        window.antd.message.success(d.msg || '发放成功');
+                        this.loadList();
+                    } else if (d.code !== 401) {
+                        window.antd.message.error(d.msg || '发放失败');
+                    }
+                })
+                .catch(() => { window.antd.message.error('发放失败，请检查网络'); });
+        },
+
+        confirmReturn(item) {
+            if (!confirm('确定归还档案「' + item.archive_no + ' — ' + item.archive_name + '」吗？\n归还后借阅状态变更为「已归还」，对应档案状态恢复「在库」。')) {
+                return;
+            }
+            axios.post('/dms/archive_borrow/returnArchive', { id: item.id })
+                .then(res => {
+                    const d = res.data || {};
+                    if (d.code === 200) {
+                        window.antd.message.success(d.msg || '归还成功');
+                        this.loadList();
+                    } else if (d.code !== 401) {
+                        window.antd.message.error(d.msg || '归还失败');
+                    }
+                })
+                .catch(() => { window.antd.message.error('归还失败，请检查网络'); });
+        }
+    });
+
+    window.appConfig.mounted = function () {
+        this.expandedMenus['archive_management'] = true;
+        this.loadList();
+    };
+})();
+</script>
+{/block}

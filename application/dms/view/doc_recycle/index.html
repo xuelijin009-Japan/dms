@@ -1,0 +1,1334 @@
+{extend name="common/layout" /}
+
+{block name="title"}文件回收 - 文件全生命周期管理系统{/block}
+
+{block name="current_top_menu"}file_lifecycle{/block}
+
+{block name="current_menu"}doc_recycle{/block}
+
+{block name="css"}
+<style>
+/* =============================================
+   文件回收（受控文件纸质副本逐份回收）
+   视觉规范与交互形态沿用 record_manage 的「记录回收」
+   ============================================= */
+.record-page { display: flex; height: calc(100vh - 60px); gap: 16px; padding: 16px; }
+
+.doc-list-panel { flex: 1; background: #fff; border-radius: 8px; box-shadow: 0 2px 8px rgba(0,0,0,0.06); display: flex; flex-direction: column; overflow: hidden; min-width: 0; }
+.list-header { padding: 16px 20px; border-bottom: 1px solid #f0f0f0; }
+.list-header h3 { margin: 0 0 12px 0; font-size: 16px; font-weight: 600; color: #333; }
+.list-header .header-subtitle { font-size: 13px; color: #999; font-weight: normal; margin-left: 8px; }
+
+/* 搜索区域 */
+.search-row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.search-input-wrapper { display: flex; flex: 1; min-width: 250px; max-width: 450px; }
+.search-input {
+    flex: 1; padding: 7px 12px; border: 1px solid #d9d9d9; border-radius: 6px 0 0 6px;
+    font-size: 14px; transition: border-color 0.2s; background: #fff;
+}
+.search-input:focus { border-color: #CC0E3A; outline: none; box-shadow: 0 0 0 2px rgba(204,14,58,0.1); }
+.search-input::placeholder { color: #bbb; }
+.search-btn {
+    padding: 7px 20px; background: #CC0E3A; color: #fff; border: 1px solid #CC0E3A;
+    border-radius: 0 6px 6px 0; cursor: pointer; font-size: 14px; white-space: nowrap;
+    transition: background 0.2s;
+}
+.search-btn:hover { background: #a00b2f; }
+
+/* 操作栏 */
+.action-bar { display: flex; align-items: center; justify-content: space-between; padding: 10px 20px; border-bottom: 1px solid #f0f0f0; }
+.action-bar-left { display: flex; align-items: center; gap: 8px; }
+.action-bar-right { display: flex; align-items: center; gap: 8px; font-size: 13px; color: #999; }
+.action-btn {
+    display: inline-flex; align-items: center; gap: 4px; padding: 6px 14px;
+    border: 1px solid #d9d9d9; border-radius: 6px; background: #fff; cursor: pointer;
+    font-size: 13px; transition: all 0.2s; text-decoration: none;
+}
+.action-btn:hover { border-color: #CC0E3A; color: #CC0E3A; }
+.btn-primary {
+    display: inline-flex; align-items: center; gap: 4px; padding: 7px 18px;
+    background: #CC0E3A; color: #fff; border: 1px solid #CC0E3A; border-radius: 6px;
+    cursor: pointer; font-size: 13px; transition: background 0.2s;
+}
+.btn-primary:hover { background: #a00b2f; }
+.btn-primary:disabled { background: #d9a6b4; border-color: #d9a6b4; cursor: not-allowed; }
+.btn-default { padding: 7px 18px; background: #fff; color: #666; border: 1px solid #d9d9d9; border-radius: 6px; cursor: pointer; font-size: 13px; }
+.btn-default:hover { border-color: #999; }
+/* 危险操作按钮（销毁等不可撤销动作） */
+.btn-danger { padding: 7px 18px; background: #d4380d; color: #fff; border: 1px solid #d4380d; border-radius: 6px; cursor: pointer; font-size: 13px; }
+.btn-danger:hover { background: #ad2102; }
+.btn-danger:disabled { background: #e8b3a2; border-color: #e8b3a2; cursor: not-allowed; }
+/* 销毁弹窗的风险提示 */
+.destroy-warn { margin-top: 14px; padding: 10px 12px; background: #fff7e6; border: 1px solid #ffd591; border-radius: 6px; color: #d46b08; font-size: 12px; line-height: 1.7; }
+
+/* ============ 归档弹窗 ============ */
+.archive-hint { padding: 9px 12px; background: #f0f7ff; border: 1px solid #d0e4ff; border-radius: 6px; color: #0958d9; font-size: 12px; line-height: 1.7; margin-bottom: 12px; }
+.archive-hint b { color: #0958d9; }
+
+/* 搜索下拉（单选） */
+.box-select { position: relative; }
+.box-select-input { width: 100%; box-sizing: border-box; padding: 8px 12px; border: 1px solid #d9d9d9; border-radius: 6px; font-size: 13px; }
+.box-select-input:focus { border-color: #CC0E3A; outline: none; box-shadow: 0 0 0 2px rgba(204,14,58,0.1); }
+.box-select-input:disabled { background: #f5f5f5; color: #bbb; cursor: not-allowed; }
+.box-select-dropdown {
+    position: absolute; left: 0; right: 0; top: calc(100% + 4px); z-index: 20;
+    background: #fff; border: 1px solid #e8e8e8; border-radius: 6px;
+    box-shadow: 0 6px 20px rgba(0,0,0,0.12); max-height: 280px; overflow-y: auto;
+}
+.box-option { display: flex; align-items: center; gap: 10px; padding: 9px 12px; cursor: pointer; border-bottom: 1px solid #f7f7f7; }
+.box-option:last-child { border-bottom: none; }
+.box-option:hover { background: #fff5f7; }
+.box-option.disabled { cursor: not-allowed; background: #fafafa; opacity: .6; }
+.box-option.disabled:hover { background: #fafafa; }
+.box-option .bo-main { flex: 1; min-width: 0; }
+.box-option .bo-no { font-family: monospace; font-size: 12px; color: #CC0E3A; }
+.box-option .bo-name { font-size: 12px; color: #666; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.box-option .bo-meta { flex-shrink: 0; text-align: right; font-size: 11px; color: #999; line-height: 1.5; }
+.box-option .bo-tag { display: inline-block; padding: 0 6px; border-radius: 3px; font-size: 11px; line-height: 18px; }
+.box-option .bo-tag.match { background: #f6ffed; color: #389e0d; border: 1px solid #b7eb8f; }
+.box-option .bo-tag.mismatch { background: #fff1f0; color: #ff4d4f; border: 1px solid #ffccc7; }
+.box-option .bo-tag.free { background: #f0f5ff; color: #2f54eb; border: 1px solid #adc6ff; }
+.box-select-empty { padding: 24px; text-align: center; color: #bbb; font-size: 12px; }
+
+/* 已选档案盒回显 */
+.box-selected { margin-top: 10px; padding: 10px 12px; background: #f6ffed; border: 1px solid #b7eb8f; border-radius: 6px; font-size: 12px; color: #389e0d; line-height: 1.7; }
+.box-selected .bs-title { font-weight: 600; }
+.box-selected .bs-sub { color: #888; }
+
+/* 待归档份数摘要 */
+.archive-summary { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 14px; }
+.archive-summary .as-item { padding: 12px 10px; text-align: center; background: #fafafa; border: 1px solid #f0f0f0; border-radius: 6px; }
+.archive-summary .as-num { font-size: 20px; font-weight: 600; color: #333; line-height: 1.2; }
+.archive-summary .as-num.as-ready { color: #389e0d; }
+.archive-summary .as-num.as-warn { color: #d46b08; }
+.archive-summary .as-label { margin-top: 4px; font-size: 12px; color: #999; }
+
+/* 表格 */
+.list-body { flex: 1; overflow: auto; padding: 0; }
+.doc-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.doc-table th, .doc-table td { padding: 10px 12px; border-bottom: 1px solid #f0f0f0; text-align: left; white-space: nowrap; }
+.doc-table th { background: #fafafa; font-weight: 600; color: #333; position: sticky; top: 0; z-index: 1; }
+.doc-table tbody tr { transition: background 0.15s; }
+.doc-table tbody tr:hover { background: #fafafa; }
+.doc-name-link { color: #CC0E3A; cursor: pointer; text-decoration: none; font-weight: 500; }
+.doc-name-link:hover { text-decoration: underline; }
+.col-wrap { white-space: normal; max-width: 280px; line-height: 1.5; }
+
+/* 统计数字 */
+.copies-badge { display: inline-block; min-width: 28px; padding: 2px 10px; border-radius: 12px; background: #f0f5ff; color: #1890ff; font-weight: 600; text-align: center; }
+.recycled-badge { display: inline-block; min-width: 28px; padding: 2px 10px; border-radius: 12px; background: #f6ffed; color: #389e0d; font-weight: 600; text-align: center; }
+.pending-badge { display: inline-block; min-width: 28px; padding: 2px 10px; border-radius: 12px; background: #fff7e6; color: #d46b08; font-weight: 600; text-align: center; }
+.done-tag { display: inline-block; padding: 2px 8px; border-radius: 4px; font-size: 12px; background: #f6ffed; color: #389e0d; border: 1px solid #b7eb8f; }
+
+/* 操作列 */
+.op-link { color: #CC0E3A; cursor: pointer; margin-right: 8px; font-size: 13px; background: none; border: none; padding: 0; text-decoration: none; }
+.op-link:hover { text-decoration: underline; }
+.op-link.disabled { color: #389e0d; cursor: default; }
+.op-link.disabled:hover { text-decoration: none; }
+/* 归档入口用蓝色区分于签收/回收的红色，避免误点 */
+.op-link.archive-link { color: #2f54eb; }
+.op-link.archive-link:hover { color: #1d39c4; }
+
+/* 提示条 / 加载 / 空态 */
+.tip-bar { padding: 8px 20px; background: #f0f7ff; border-bottom: 1px solid #d0e4ff; font-size: 12px; color: #0958d9; }
+.loading-mask { text-align: center; padding: 60px 0; color: #999; font-size: 14px; }
+.empty-data { text-align: center; padding: 60px 20px; color: #999; }
+.empty-data .empty-icon { font-size: 48px; margin-bottom: 12px; }
+.flow-empty { font-size: 13px; color: #999; padding: 12px; background: #fafafa; border-radius: 6px; }
+
+/* ============ 弹窗 ============ */
+.modal-mask { position: fixed; inset: 0; background: rgba(0,0,0,0.45); z-index: 1000; display: flex; align-items: center; justify-content: center; }
+.modal-box { background: #fff; border-radius: 8px; width: 720px; max-width: 94vw; max-height: 86vh; box-shadow: 0 8px 32px rgba(0,0,0,0.16); display: flex; flex-direction: column; }
+.modal-header { padding: 16px 20px; border-bottom: 1px solid #f0f0f0; font-size: 16px; font-weight: 600; color: #333; display: flex; align-items: center; justify-content: space-between; }
+.modal-close { background: none; border: none; font-size: 20px; color: #999; cursor: pointer; line-height: 1; }
+.modal-close:hover { color: #CC0E3A; }
+.modal-body { padding: 20px; overflow-y: auto; }
+.modal-footer { padding: 12px 20px; border-top: 1px solid #f0f0f0; display: flex; justify-content: flex-end; gap: 8px; }
+
+/* 详情行 / 信息网格 */
+.detail-row { display: flex; padding: 8px 0; border-bottom: 1px dashed #f0f0f0; font-size: 13px; }
+.detail-row .dr-label { width: 110px; color: #999; flex-shrink: 0; }
+.detail-row .dr-value { flex: 1; color: #333; word-break: break-all; }
+.info-grid { display: grid; grid-template-columns: 92px 1fr 92px 1fr; gap: 8px 12px; font-size: 13px; padding: 12px; background: #fafafa; border-radius: 6px; }
+.info-grid .label { color: #999; }
+.info-grid .value { color: #333; font-weight: 500; word-break: break-all; }
+.info-grid .full { grid-column: 2 / 5; }
+
+/* 回收概览：需回收 / 待回收 / 已回收 三个计数 */
+.recycle-overview { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-top: 16px; }
+.recycle-stat { padding: 14px 12px; text-align: center; background: #fafafa; border: 1px solid #f0f0f0; border-radius: 6px; }
+.recycle-stat .rs-num { font-size: 24px; font-weight: 600; color: #333; line-height: 1.2; }
+.recycle-stat .rs-num.rs-pending { color: #d46b08; }
+.recycle-stat .rs-num.rs-done { color: #389e0d; }
+.recycle-stat .rs-label { margin-top: 4px; font-size: 12px; color: #999; }
+
+/* 签收识别结果 */
+.sign-result { margin-top: 12px; padding: 14px; background: #fff; border: 1px solid #e8e8e8; border-radius: 6px; }
+.sign-result-head { font-size: 13px; font-weight: 600; }
+.sign-ok { color: #389e0d; }
+.sign-bad { color: #cf1322; }
+
+/* 已签收份数徽标 */
+.signed-badge { display: inline-block; min-width: 28px; padding: 2px 10px; border-radius: 12px; background: #f0f5ff; color: #2f54eb; font-weight: 600; text-align: center; }
+
+/* 状态标签 */
+.status-tag { display: inline-block; padding: 2px 8px; border-radius: 4px; font-size: 12px; line-height: 1.6; }
+.status-pending_issue { background: #f6ffed; color: #389e0d; border: 1px solid #b7eb8f; }
+.status-pending_review { background: #fff7e6; color: #fa8c16; border: 1px solid #ffd591; }
+
+/* 表单 */
+.form-item { margin-bottom: 16px; }
+.form-item label { display: block; margin-bottom: 6px; font-size: 13px; color: #333; font-weight: 500; }
+.form-item label .req { color: #CC0E3A; margin-left: 2px; }
+.form-input {
+    width: 100%; box-sizing: border-box; padding: 8px 12px; border: 1px solid #d9d9d9;
+    border-radius: 6px; font-size: 13px; background: #fff; color: #333;
+}
+.form-input:focus { border-color: #CC0E3A; outline: none; box-shadow: 0 0 0 2px rgba(204,14,58,0.1); }
+.form-input::placeholder { color: #bbb; }
+.form-hint { font-size: 12px; color: #999; margin-top: 4px; line-height: 1.5; }
+
+/* 明细分节 */
+.detail-section { margin-bottom: 20px; }
+.detail-section:last-child { margin-bottom: 0; }
+.detail-section h4 { margin: 0 0 10px 0; font-size: 14px; font-weight: 600; color: #333; padding-left: 8px; border-left: 3px solid #CC0E3A; }
+.step-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+.step-table th, .step-table td { padding: 8px 10px; border: 1px solid #f0f0f0; text-align: left; vertical-align: top; }
+.step-table th { background: #fafafa; font-weight: 600; color: #333; }
+</style>
+{/block}
+
+{block name="content"}
+<div class="record-page">
+    <div class="doc-list-panel">
+        <!-- 头部：标题 + 搜索 -->
+        <div class="list-header">
+            <h3>文件回收 <span class="header-subtitle">受控文件纸质副本逐份回收跟踪</span></h3>
+            <div class="search-row">
+                <div class="search-input-wrapper">
+                    <input type="text" class="search-input" placeholder="请输入文件编号 / 名称 / 版本号" v-model="searchKeyword" @keyup.enter="loadList">
+                    <button class="search-btn" @click="loadList">搜索</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- 提示条 -->
+        <div class="tip-bar">
+            回收对象 = 已受控打印发放的纸质副本；扫码或输入条码逐份回收，同一条码只能回收一次，全部份次回收完成后显示「已回收」。
+        </div>
+
+        <!-- 操作栏 -->
+        <div class="action-bar">
+            <div class="action-bar-left">
+                <button class="action-btn" @click="loadList">↻ 刷新</button>
+            </div>
+            <div class="action-bar-right">共 {{ recycleList.length }} 个文件</div>
+        </div>
+
+        <!-- 列表 -->
+        <div class="list-body">
+            <div v-if="loading" class="loading-mask">加载中...</div>
+
+            <table class="doc-table" v-else>
+                <thead>
+                    <tr>
+                        <th width="60">序号</th>
+                        <th width="170">文件编号</th>
+                        <th>文件名称</th>
+                        <th width="80">版本号</th>
+                        <th width="90">来源</th>
+                        <th width="100">应发放份数</th>
+                        <th width="100">已发放</th>
+                        <th width="90">已签收</th>
+                        <th width="100">需回收</th>
+                        <th width="90">已回收</th>
+                        <th width="90">待回收</th>
+                        <th width="240">操作</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr v-for="(item, idx) in recycleList" :key="item.draft_id">
+                        <td>{{ idx + 1 }}</td>
+                        <td>
+                            <a class="doc-name-link" @click="openRecycle(item)">{{ item.doc_code || '—' }}</a>
+                        </td>
+                        <td class="col-wrap">{{ item.doc_name || '—' }}</td>
+                        <td>{{ item.doc_version || '—' }}</td>
+                        <td>
+                            <span v-if="item.source === 'abolish'" class="status-tag status-pending_review" :title="'废止单号：' + item.abolish_no">废止回收</span>
+                            <span v-else style="color:#999;">—</span>
+                        </td>
+                        <td><span class="copies-badge">{{ item.should_issue }}</span></td>
+                        <td>
+                            <span v-if="item.issued_count > 0" class="copies-badge">{{ item.issued_count }}</span>
+                            <span v-else style="color:#bbb;">—</span>
+                        </td>
+                        <td>
+                            <span v-if="item.signed_count > 0" class="signed-badge">{{ item.signed_count }}</span>
+                            <span v-else style="color:#bbb;">—</span>
+                        </td>
+                        <td>
+                            <span v-if="item.has_sign" class="copies-badge">{{ item.total_count }}</span>
+                            <span v-else style="color:#bbb;">—</span>
+                        </td>
+                        <td><span class="recycled-badge">{{ item.recycled_count }}</span></td>
+                        <td>
+                            <span v-if="item.has_sign" class="pending-badge">{{ item.pending_count }}</span>
+                            <span v-else style="color:#bbb;">—</span>
+                        </td>
+                        <td>
+                            <!-- 签收：有发放记录才可签收（没打印发放就没有实物可签）；废止中的文件不再允许签收 -->
+                            <button
+                                v-if="item.issued_count > 0 && item.can_sign !== 0"
+                                class="op-link"
+                                :title="'扫码或输入条码签收（已签收 ' + item.signed_count + '/' + item.issued_count + ' 份）'"
+                                @click="openSign(item)"
+                            >签收<span v-if="item.signed_count > 0" style="color:#999;font-size:12px;">（{{ item.signed_count }}）</span></button>
+
+                            <!-- 回收：全部回收完成后显示完成态 -->
+                            <button
+                                v-if="item.all_done"
+                                class="op-link disabled"
+                                title="该文件已全部回收完成"
+                            >已回收</button>
+                            <button
+                                v-else
+                                class="op-link"
+                                :title="item.has_sign ? '扫码逐份回收（已回收 ' + item.recycled_count + '/' + item.total_count + ' 份）' : '回收（该文件无签收记录）'"
+                                @click="openRecycle(item)"
+                            >回收<span v-if="item.total_count > 0" style="color:#999;font-size:12px;">（{{ item.recycled_count }}/{{ item.total_count }}）</span></button>
+
+                            <!-- 销毁：已实际打印（存在纸件）才出现；未打印说明没有纸件可销毁 -->
+                            <button
+                                v-if="item.is_destroyed"
+                                class="op-link disabled"
+                                :title="'已于 ' + item.destroy_time + ' 由 ' + item.destroy_user_name + ' 完成纸质销毁'"
+                            >已销毁</button>
+                            <button
+                                v-else-if="item.can_destroy"
+                                class="op-link"
+                                :title="'已打印 ' + (item.print_count || 0) + ' 份纸质副本，可登记销毁'"
+                                @click="openDestroy(item)"
+                            >销毁</button>
+
+                            <!-- 归档：已回收的纸质副本才可归档（需求 1：仅回收完成后出现） -->
+                            <button
+                                v-if="item.all_archived"
+                                class="op-link disabled"
+                                :title="'已归档到档案盒「' + item.archive_box_no + '」' + (item.archive_time ? '（' + item.archive_time + '）' : '')"
+                            >已归档</button>
+                            <button
+                                v-else-if="item.can_archive"
+                                class="op-link archive-link"
+                                :title="'将 ' + item.recycled_count + ' 份已回收的纸质档案归档到档案盒'"
+                                @click="openArchive(item)"
+                            >归档<span v-if="item.recycled_count > 0" style="color:#999;font-size:12px;">（{{ item.archived_count }}/{{ item.recycled_count }}）</span></button>
+
+                            <button class="op-link" @click="viewDetail(item)">详情</button>
+                        </td>
+                    </tr>
+                    <tr v-if="recycleList.length === 0">
+                        <td colspan="12">
+                            <div class="empty-data">
+                                <div class="empty-icon">♻️</div>
+                                <div>暂无待回收的文件</div>
+                            </div>
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<!-- ============================================================ -->
+<!-- 纸质档案归档弹窗（回收完成后，选择档案盒归档）                  -->
+<!-- ============================================================ -->
+<div v-if="archiveVisible" class="modal-mask" @click.self="closeArchive">
+    <div class="modal-box" style="width:640px">
+        <div class="modal-header">
+            <span>纸质档案归档</span>
+            <button class="modal-close" @click="closeArchive">×</button>
+        </div>
+        <div class="modal-body">
+            <div class="detail-row" v-if="archiveRow">
+                <div class="dr-label">文件编号</div>
+                <div class="dr-value">{{ archiveRow.doc_code }}</div>
+            </div>
+            <div class="detail-row" v-if="archiveRow">
+                <div class="dr-label">文件名称</div>
+                <div class="dr-value">{{ archiveRow.doc_name || '—' }}</div>
+            </div>
+            <div class="detail-row" v-if="archiveRow">
+                <div class="dr-label">文档分类</div>
+                <div class="dr-value">
+                    <span v-if="archiveRow.category_name">{{ archiveRow.category_name }}</span>
+                    <span v-else style="color:#bbb;">未设置分类（仅可归档到未绑定分类的档案盒）</span>
+                </div>
+            </div>
+
+            <!-- 归档份数摘要：本次会把该文件所有已回收的纸质副本一并归档 -->
+            <div class="archive-summary" v-if="archiveRow">
+                <div class="as-item">
+                    <div class="as-num">{{ archiveRow.recycled_count || 0 }}</div>
+                    <div class="as-label">已回收纸质副本</div>
+                </div>
+                <div class="as-item">
+                    <div class="as-num as-ready">{{ archiveRow.archived_count || 0 }}</div>
+                    <div class="as-label">已归档</div>
+                </div>
+                <div class="as-item">
+                    <div class="as-num as-warn">{{ (archiveRow.recycled_count || 0) - (archiveRow.archived_count || 0) }}</div>
+                    <div class="as-label">本次待归档</div>
+                </div>
+            </div>
+
+            <div class="archive-hint">
+                归档会把该文件的 <b>全部已回收纸质副本</b>（共 {{ (archiveRow && archiveRow.recycled_count) || 0 }} 份）一并放入所选档案盒，
+                而不是只归档其中一份。
+            </div>
+
+            <div class="form-item">
+                <label>选择档案盒 <span class="req">*</span></label>
+                <div class="box-select">
+                    <input
+                        type="text"
+                        class="box-select-input"
+                        v-model="boxKeyword"
+                        :disabled="archiveBoxLoading || !!selectedBox"
+                        :placeholder="selectedBox ? ('已选：' + selectedBox.box_no + ' ' + selectedBox.box_name) : '搜索档案盒编号 / 名称'"
+                        @focus="boxDropdownOpen = true"
+                        @input="boxDropdownOpen = true"
+                    >
+                    <!-- 下拉候选：分类不匹配的置灰不可选 -->
+                    <div class="box-select-dropdown" v-if="boxDropdownOpen && !selectedBox && !archiveBoxLoading">
+                        <div
+                            class="box-option"
+                            v-for="b in filteredArchiveBoxes"
+                            :key="b.id"
+                            :class="{disabled: !b.matched}"
+                            @click="selectArchiveBox(b)"
+                        >
+                            <div class="bo-main">
+                                <div class="bo-no">{{ b.box_no }}</div>
+                                <div class="bo-name">{{ b.box_name || '—' }}</div>
+                                <div class="bo-name" style="font-size:11px;color:#aaa;" v-if="!b.matched">{{ b.match_reason }}</div>
+                                <div class="bo-name" style="font-size:11px;color:#aaa;" v-else-if="b.category_text">限定分类：{{ b.category_text }}</div>
+                            </div>
+                            <div class="bo-meta">
+                                <span class="bo-tag" :class="!b.matched ? 'mismatch' : (b.category_text ? 'match' : 'free')">
+                                    {{ !b.matched ? '分类不匹配' : (b.category_text ? '分类匹配' : '不限分类') }}
+                                </span>
+                                <div style="margin-top:3px;">
+                                    <span v-if="b.place">{{ b.place.cabinet_no }}-{{ b.place.layer_no }}-{{ b.place.slot_no }}</span>
+                                    <span v-else style="color:#faad14;">未放入档案柜</span>
+                                </div>
+                                <div style="margin-top:2px;">已归档 {{ b.doc_count }} 个文件 / {{ b.copy_count }} 份</div>
+                            </div>
+                        </div>
+                        <div class="box-select-empty" v-if="filteredArchiveBoxes.length === 0">
+                            {{ archiveBoxes.length === 0 ? '暂无可用的档案盒' : '无匹配档案盒' }}
+                        </div>
+                    </div>
+                    <div class="box-select-empty" v-if="archiveBoxLoading" style="padding:14px;text-align:center;color:#999;font-size:12px;">档案盒加载中...</div>
+                </div>
+                <div class="box-selected" v-if="selectedBox">
+                    <div class="bs-title">已选档案盒：{{ selectedBox.box_no }} {{ selectedBox.box_name }}</div>
+                    <div class="bs-sub">
+                        <span v-if="selectedBox.place">位置：{{ selectedBox.place.cabinet_no }} 第 {{ selectedBox.place.layer_no }} 层第 {{ selectedBox.place.slot_no }} 位</span>
+                        <span v-else style="color:#faad14;">该档案盒尚未放入档案柜</span>
+                        <span style="margin-left:10px;">盒内已有 {{ selectedBox.doc_count }} 个文件 / {{ selectedBox.copy_count }} 份</span>
+                    </div>
+                </div>
+                <div class="form-hint" v-if="selectedBox">{{ selectedBox.match_reason }}</div>
+            </div>
+
+            <div class="form-item">
+                <label>备注</label>
+                <input type="text" class="form-input" v-model="archiveRemark" maxlength="500" placeholder="选填，如归档交接说明">
+            </div>
+        </div>
+        <div class="modal-footer">
+            <button class="btn-default" @click="closeArchive">取消</button>
+            <button class="btn-primary" :disabled="!selectedBox || archiveSubmitting" @click="submitArchive">
+                {{ archiveSubmitting ? '归档中...' : '确认归档' }}
+            </button>
+        </div>
+    </div>
+</div>
+
+<!-- ============================================================ -->
+<!-- 纸质文件销毁弹窗（回收完成后，输入文件编号确认销毁）            -->
+<!-- ============================================================ -->
+<div v-if="destroyVisible" class="modal-mask" @click.self="closeDestroy">
+    <div class="modal-box" style="width:560px">
+        <div class="modal-header">
+            <span>纸质文件销毁</span>
+            <button class="modal-close" @click="closeDestroy">×</button>
+        </div>
+        <div class="modal-body">
+            <div class="detail-row" v-if="destroyRow">
+                <div class="dr-label">文件编号</div>
+                <div class="dr-value">{{ destroyRow.doc_code }}</div>
+            </div>
+            <div class="detail-row" v-if="destroyRow">
+                <div class="dr-label">文件名称</div>
+                <div class="dr-value">{{ destroyRow.doc_name || '—' }}</div>
+            </div>
+            <div class="detail-row" v-if="destroyRow">
+                <div class="dr-label">版本号</div>
+                <div class="dr-value">{{ destroyRow.doc_version || '—' }}</div>
+            </div>
+            <div class="detail-row" v-if="destroyRow">
+                <div class="dr-label">已打印</div>
+                <div class="dr-value">
+                    <span style="color:#CC0E3A;font-weight:600;">{{ destroyRow.print_count || 0 }} 份</span>
+                    <span v-if="destroyRow.last_print_time" style="color:#999;">（最近 {{ destroyRow.last_print_time }}）</span>
+                </div>
+            </div>
+            <div class="detail-row" v-if="destroyRow && destroyRow.has_sign">
+                <div class="dr-label">回收情况</div>
+                <div class="dr-value">
+                    <span v-if="destroyRow.all_done" style="color:#389e0d;font-weight:600;">已全部回收</span>
+                    <span v-else style="color:#d46b08;">待回收 {{ destroyRow.pending_count }} 份</span>
+                    （{{ destroyRow.recycled_count }}/{{ destroyRow.total_count }} 份）
+                </div>
+            </div>
+
+            <div class="form-item" style="margin-top:16px">
+                <label>文件编号 <span class="req">*</span></label>
+                <input
+                    type="text"
+                    class="form-input"
+                    v-model="destroyCode"
+                    style="font-family:monospace;"
+                    :placeholder="'请输入文件编号以确认销毁：' + ((destroyRow && destroyRow.doc_code) || '')"
+                    @keyup.enter="submitDestroy"
+                >
+                <div class="form-hint">
+                    请输入上方<b>文件编号</b>以确认销毁操作，编号不一致将无法提交。
+                </div>
+            </div>
+
+            <div class="form-item">
+                <label>备注</label>
+                <input
+                    type="text"
+                    class="form-input"
+                    v-model="destroyRemark"
+                    maxlength="500"
+                    placeholder="选填，如销毁方式、监销人等"
+                >
+            </div>
+
+            <div class="destroy-warn">
+                销毁后不可撤销。本次操作将记录<b>销毁时间</b>与<b>销毁人</b>（{{ currentUserName || '当前登录用户' }}），并永久留档。
+            </div>
+        </div>
+        <div class="modal-footer">
+            <button class="btn-default" @click="closeDestroy">取消</button>
+            <button class="btn-danger" :disabled="destroySubmitting" @click="submitDestroy">
+                {{ destroySubmitting ? '提交中...' : '确认销毁' }}
+            </button>
+        </div>
+    </div>
+</div>
+
+<!-- ============================================================ -->
+<!-- 文件签收弹窗（扫码 / 输入条码，与记录签收同一套链路）           -->
+<!-- ============================================================ -->
+<div v-if="signVisible" class="modal-mask" @click.self="closeSign">
+    <div class="modal-box" style="width:640px">
+        <div class="modal-header">
+            <span>文件签收</span>
+            <button class="modal-close" @click="closeSign">×</button>
+        </div>
+        <div class="modal-body">
+            <div class="detail-row" v-if="signRow">
+                <div class="dr-label">文件编号</div>
+                <div class="dr-value">{{ signRow.doc_code }}</div>
+            </div>
+            <div class="detail-row" v-if="signRow">
+                <div class="dr-label">文件名称</div>
+                <div class="dr-value">{{ signRow.doc_name }}</div>
+            </div>
+            <div class="detail-row" v-if="signRow">
+                <div class="dr-label">版本号</div>
+                <div class="dr-value">{{ signRow.doc_version || '—' }}</div>
+            </div>
+            <div class="detail-row" v-if="signRow">
+                <div class="dr-label">已签收</div>
+                <div class="dr-value">{{ signRow.signed_count || 0 }} / {{ signRow.issued_count || 0 }} 份</div>
+            </div>
+
+            <!-- 第 1 步：扫码 / 输入条码 -->
+            <div class="form-item" style="margin-top:16px">
+                <label>扫码或输入条码 <span class="req">*</span></label>
+                <div style="display:flex;gap:8px;">
+                    <input
+                        type="text"
+                        class="form-input"
+                        v-model="signBarcode"
+                        style="flex:1;font-family:monospace;"
+                        placeholder="扫码枪扫描文件页脚条码，或手动输入（如 ELS-4-P001-C1）"
+                        @keyup.enter="scanSignBarcode"
+                        @input="onSignBarcodeInput"
+                    >
+                    <button class="btn-primary" :disabled="signScanning" @click="scanSignBarcode">
+                        {{ signScanning ? '识别中...' : '识别' }}
+                    </button>
+                </div>
+                <div class="form-hint">
+                    条码格式：<b>ELS-{{ (signRow && signRow.draft_id) || '文件ID' }}-P页码-C份次</b>；
+                    补打件为 <b>ELS-{{ (signRow && signRow.draft_id) || '文件ID' }}-P页码-R补打序号</b>。
+                    输入纯页码时自动取该页第一个待签收份次。
+                </div>
+            </div>
+
+            <!-- 识别结果 -->
+            <div v-if="signScanResult" class="sign-result">
+                <div class="sign-result-head">
+                    <span class="sign-ok" v-if="signScanResult.is_match && !signScanResult.already_signed && signScanResult.is_issued">✓ 校验通过，可签收</span>
+                    <span class="sign-bad" v-else-if="!signScanResult.is_issued">该条码尚未发放，无法签收</span>
+                    <span class="sign-bad" v-else-if="signScanResult.already_signed">该条码已签收，请勿重复签收</span>
+                    <span class="sign-bad" v-else>文件接收人不正确，仅发放部门成员可签收</span>
+                </div>
+                <div class="info-grid" style="margin-top:10px">
+                    <span class="label">文件编号</span><span class="value">{{ signScanResult.record.record_no || '—' }}</span>
+                    <span class="label">页码</span><span class="value">P{{ signScanResult.page_no }}</span>
+                    <span class="label">份次</span>
+                    <span class="value">{{ signScanResult.copy_no > 0 ? ('第 ' + signScanResult.copy_no + ' 份') : '—' }}</span>
+                    <span class="label">补打序号</span>
+                    <span class="value">{{ signScanResult.reprint_seq > 0 ? ('R' + signScanResult.reprint_seq) : '—' }}</span>
+                    <span class="label">发放部门</span><span class="value full">{{ signScanResult.record.issue_target_name || '—' }}</span>
+                    <span class="label">当前用户</span>
+                    <span class="value">{{ signScanResult.current_user.real_name || signScanResult.current_user.username }}<span v-if="signScanResult.current_user.dept_name" style="color:#999;">（{{ signScanResult.current_user.dept_name }}）</span></span>
+                    <span class="label">扫码内容</span>
+                    <span class="value full" style="font-family:monospace;">{{ signScanResult.barcode }}</span>
+                </div>
+            </div>
+
+            <!-- 第 2 步：密码重新认证 -->
+            <div class="form-item" style="margin-top:16px" v-if="signScanResult && signScanResult.is_match && signScanResult.is_issued && !signScanResult.already_signed">
+                <label>签名密码 <span class="req">*</span></label>
+                <input
+                    type="password"
+                    class="form-input"
+                    v-model="signPassword"
+                    placeholder="请输入当前账号密码，用于确认签收人身份"
+                    @keyup.enter="submitSign"
+                >
+                <div class="form-hint">
+                    依据 21 CFR Part 11 §11.200，签收属电子签名动作，需重新输入密码认证身份；
+                    签收后将写入电子签名记录，可追溯至签名编号。
+                </div>
+            </div>
+        </div>
+        <div class="modal-footer">
+            <button class="btn-default" @click="closeSign">取消</button>
+            <button
+                class="btn-primary"
+                :disabled="signSubmitting || !signScanResult || !signScanResult.is_match || !signScanResult.is_issued || signScanResult.already_signed"
+                @click="submitSign"
+            >
+                {{ signSubmitting ? '签收中...' : '确认签收' }}
+            </button>
+        </div>
+    </div>
+</div>
+
+<!-- ============================================================ -->
+<!-- 文件回收弹窗（与记录回收同一形态）                              -->
+<!-- ============================================================ -->
+<div v-if="recycleVisible" class="modal-mask" @click.self="closeRecycle">
+    <div class="modal-box">
+        <div class="modal-header">
+            <span>文件回收</span>
+            <button class="modal-close" @click="closeRecycle">×</button>
+        </div>
+        <div class="modal-body">
+            <div class="detail-row" v-if="recycleInfo.record && recycleInfo.record.doc_code">
+                <div class="dr-label">文件编号</div>
+                <div class="dr-value">{{ recycleInfo.record.doc_code }}</div>
+            </div>
+            <div class="detail-row" v-if="recycleInfo.record && recycleInfo.record.doc_name">
+                <div class="dr-label">文件名称</div>
+                <div class="dr-value">{{ recycleInfo.record.doc_name }}</div>
+            </div>
+            <div class="detail-row" v-if="recycleInfo.record && recycleInfo.record.doc_version">
+                <div class="dr-label">版本号</div>
+                <div class="dr-value">{{ recycleInfo.record.doc_version }}</div>
+            </div>
+
+            <div v-if="recycleLoading" class="loading-mask">加载中...</div>
+
+            <template v-else>
+                <!-- 需求 1.3：没有签收（发放）记录时，只提示，不展示回收表单 -->
+                <div
+                    v-if="!recycleInfo.has_sign"
+                    class="flow-empty"
+                    style="margin-top:16px;background:#fff7e6;color:#d46b08;border:1px solid #ffd591;"
+                >
+                    📄 该文件无签收记录，无法进行回收
+                </div>
+
+                <template v-else>
+                    <!-- 需求 2：全部回收完成 -->
+                    <div
+                        v-if="recycleInfo.all_done"
+                        class="flow-empty"
+                        style="margin-top:16px;background:#f6ffed;color:#389e0d;border:1px solid #b7eb8f;"
+                    >
+                        ✅ 该文件完成全部回收
+                        <div style="margin-top:6px;font-size:12px;color:#52c41a;">
+                            共 {{ recycleInfo.total_count }} 份，已全部回收
+                        </div>
+                    </div>
+
+                    <!-- 需求 1.1：需回收份数 / 待回收份数 / 已回收份数 -->
+                    <div class="recycle-overview">
+                        <div class="recycle-stat">
+                            <div class="rs-num">{{ recycleInfo.total_count }}</div>
+                            <div class="rs-label">需要扫码回收</div>
+                        </div>
+                        <div class="recycle-stat">
+                            <div class="rs-num rs-pending">{{ recycleInfo.pending_count }}</div>
+                            <div class="rs-label">待回收</div>
+                        </div>
+                        <div class="recycle-stat">
+                            <div class="rs-num rs-done">{{ recycleInfo.recycled_count }}</div>
+                            <div class="rs-label">已回收</div>
+                        </div>
+                    </div>
+
+                    <div class="info-grid" style="margin-top:12px">
+                        <span class="label">已回收页码</span>
+                        <span class="value full">
+                            <template v-if="recycleInfo.recycled_pages && recycleInfo.recycled_pages.length">
+                                <span
+                                    class="status-tag status-pending_issue"
+                                    style="margin-right:4px;"
+                                    v-for="p in recycleInfo.recycled_pages"
+                                    :key="'r' + p"
+                                >P{{ p }}</span>
+                            </template>
+                            <span v-else style="color:#999;font-weight:400;">暂未回收任何页码</span>
+                        </span>
+                        <span class="label">待回收页码</span>
+                        <span class="value full">
+                            <template v-if="recycleInfo.pending_pages && recycleInfo.pending_pages.length">
+                                <span
+                                    class="status-tag status-pending_review"
+                                    style="margin-right:4px;"
+                                    v-for="p in recycleInfo.pending_pages"
+                                    :key="'p' + p"
+                                >P{{ p }}</span>
+                            </template>
+                            <span v-else style="color:#999;font-weight:400;">—</span>
+                        </span>
+                    </div>
+
+                    <!-- 需求 1.2：扫码或手动输入，逐份回收 -->
+                    <div class="form-item" style="margin-top:16px" v-if="!recycleInfo.all_done">
+                        <label>扫码或手动输入条码 / 页码 <span class="req">*</span></label>
+                        <div style="display:flex;gap:8px;">
+                            <input
+                                type="text"
+                                class="form-input"
+                                v-model="recycleInput"
+                                style="flex:1;font-family:monospace;"
+                                placeholder="扫码枪扫描页脚条码，或手动输入（如 3 / P003 / ELS-4-P001-C1）"
+                                @keyup.enter="submitRecycle"
+                            >
+                            <button class="btn-primary" :disabled="recycleSubmitting" @click="submitRecycle">
+                                {{ recycleSubmitting ? '回收中...' : '回收' }}
+                            </button>
+                        </div>
+                        <div class="form-hint">
+                            逐份回收：每一份副本扫描或输入一次；输入纯页码时自动回收该页第一个待回收份次；
+                            补打件条码带 <b>-R补打序号</b>，与原件分开回收。
+                        </div>
+                    </div>
+
+                    <!-- 已签收明细：回收对象就是这些签收过的份次 -->
+                    <div v-if="recycleInfo.sign_logs && recycleInfo.sign_logs.length" class="detail-section" style="margin-top:16px;">
+                        <h4>签收记录</h4>
+                        <table class="step-table">
+                            <thead>
+                                <tr>
+                                    <th width="40">序号</th>
+                                    <th width="60">页码</th>
+                                    <th width="70">份次</th>
+                                    <th width="90">签收人</th>
+                                    <th width="150">签收时间</th>
+                                    <th width="140">签名编号</th>
+                                    <th>扫码内容</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr v-for="log in recycleInfo.sign_logs" :key="log.id">
+                                    <td>{{ log.seq }}</td>
+                                    <td>P{{ log.page_no }}</td>
+                                    <td>{{ log.copy_no > 0 ? ('第 ' + log.copy_no + ' 份') : '—' }}</td>
+                                    <td>{{ log.signer_name || '—' }}</td>
+                                    <td>{{ log.sign_time || '—' }}</td>
+                                    <td style="font-family:monospace;font-size:12px;">{{ log.signature_no || '—' }}</td>
+                                    <td style="font-family:monospace;font-size:12px;">{{ log.barcode || '—' }}</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+
+                    <!-- 已回收明细 -->
+                    <div v-if="recycleInfo.recycle_logs && recycleInfo.recycle_logs.length" class="detail-section" style="margin-top:16px;">
+                        <h4>已回收明细</h4>
+                        <table class="step-table">
+                            <thead>
+                                <tr>
+                                    <th width="40">序号</th>
+                                    <th width="70">页码</th>
+                                    <th width="70">份次</th>
+                                    <th width="100">回收人</th>
+                                    <th width="150">回收时间</th>
+                                    <th>扫码内容</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr v-for="log in recycleInfo.recycle_logs" :key="log.id">
+                                    <td>{{ log.seq }}</td>
+                                    <td>P{{ log.page_no }}</td>
+                                    <td>{{ log.copy_no > 0 ? ('第 ' + log.copy_no + ' 份') : '—' }}</td>
+                                    <td>{{ log.recycle_user_name || '—' }}</td>
+                                    <td>{{ log.recycle_time || '—' }}</td>
+                                    <td style="font-family:monospace;font-size:12px;">{{ log.barcode || '—' }}</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </template>
+            </template>
+        </div>
+        <div class="modal-footer">
+            <button class="btn-default" @click="closeRecycle">关闭</button>
+        </div>
+    </div>
+</div>
+{/block}
+
+{block name="script"}
+<script>
+(function () {
+    'use strict';
+
+    Object.assign(window.appConfig.data, {
+        // 列表
+        searchKeyword: '',
+        recycleList: [],
+        loading: false,
+
+        // 回收弹窗（与记录回收同一结构）
+        recycleVisible: false,
+        recycleLoading: false,
+        recycleSubmitting: false,
+        recycleInput: '',
+
+        // 签收弹窗（与记录签收同一结构）
+        signVisible: false,
+        signScanning: false,
+        signSubmitting: false,
+        signRow: null,
+        signBarcode: '',
+        signPassword: '',
+        signScanResult: null,
+
+        // 销毁弹窗（回收完成后登记纸质销毁，永久留档）
+        destroyVisible: false,
+        destroySubmitting: false,
+        destroyRow: null,
+        destroyCode: '',
+        destroyRemark: '',
+        currentUserName: '',
+
+        // 归档弹窗（回收完成后，把纸质副本归档进档案盒）
+        archiveVisible: false,
+        archiveSubmitting: false,
+        archiveRow: null,
+        archiveBoxes: [],
+        archiveBoxLoading: false,
+        boxKeyword: '',
+        boxDropdownOpen: false,
+        selectedBox: null,
+        archiveRemark: '',
+        recycleInfo: {
+            has_sign: false,
+            total_count: 0,
+            recycled_count: 0,
+            pending_count: 0,
+            recycled_pages: [],
+            pending_pages: [],
+            recycled_barcodes: [],
+            pending_barcodes: [],
+            all_done: false,
+            record: {},
+            recycle_logs: [],
+            issue_logs: []
+        }
+    });
+
+    /* ==================== 归档弹窗：档案盒搜索下拉 ==================== */
+    window.appConfig.computed = window.appConfig.computed || {};
+
+    /**
+     * 归档弹窗内的档案盒下拉候选
+     *
+     * 排序口径：可归档（分类匹配 / 不限分类）的排前面，
+     * 已放入档案柜的再靠前，最后按盒号排序 —— 让最可能被选中的盒子排在最上面。
+     */
+    window.appConfig.computed.filteredArchiveBoxes = function () {
+        const kw = (this.boxKeyword || '').trim().toLowerCase();
+        let list = this.archiveBoxes || [];
+
+        if (kw) {
+            list = list.filter(b =>
+                (b.box_no || '').toLowerCase().indexOf(kw) >= 0 ||
+                (b.box_name || '').toLowerCase().indexOf(kw) >= 0
+            );
+        }
+
+        return list.slice().sort((a, b) => {
+            if (a.matched !== b.matched) return a.matched ? -1 : 1;
+            if (a.placed !== b.placed) return a.placed ? -1 : 1;
+            return (a.box_no || '').localeCompare(b.box_no || '');
+        });
+    };
+
+    Object.assign(window.appConfig.methods, {
+        /* ==================== 列表 ==================== */
+        loadList() {
+            this.loading = true;
+            axios.get('/dms/doc_recycle/getList', {
+                params: { keyword: this.searchKeyword }
+            }).then(res => {
+                const d = res.data || {};
+                if (d.code === 200) {
+                    this.recycleList = d.data || [];
+                } else if (d.code === 401) {
+                    window.location.href = '/qrs/login/index';
+                } else {
+                    window.antd.message.error(d.msg || '加载失败');
+                }
+            }).catch(() => {
+                window.antd.message.error('加载失败，请检查网络');
+            }).finally(() => {
+                this.loading = false;
+            });
+        },
+
+        /** 查看文件详情 */
+        viewDetail(item) {
+            window.location.href = '/dms/gxp_document/detail?id=' + item.draft_id;
+        },
+
+        /* ==================== 纸质文件销毁 ==================== */
+        /** 打开销毁弹窗（仅回收完成的文件可见此入口） */
+        openDestroy(item) {
+            this.destroyRow = item;
+            this.destroyCode = '';
+            this.destroyRemark = '';
+            this.destroySubmitting = false;
+            this.destroyVisible = true;
+
+            // 展示「本次将以谁的身份登记销毁」，避免代人操作而不自知
+            axios.get('/dms/doc_recycle/current_user').then(res => {
+                const d = res.data || {};
+                if (d.code === 200 && d.data) {
+                    this.currentUserName = d.data.real_name || d.data.username || '';
+                }
+            }).catch(() => {});
+        },
+
+        closeDestroy() {
+            this.destroyVisible = false;
+            this.destroySubmitting = false;
+            this.destroyRow = null;
+            this.destroyCode = '';
+            this.destroyRemark = '';
+        },
+
+        /* ==================== 纸质档案归档 ==================== */
+        /**
+         * 打开归档弹窗
+         *
+         * 只有「已回收」的纸质副本才可归档：归档的实物是纸件，
+         * 纸件必须先收回才能入库到档案盒，否则等于把还在外面流转的纸件登记为已入库。
+         */
+        openArchive(item) {
+            if (!item || !item.draft_id) return;
+
+            this.archiveRow = item;
+            this.selectedBox = null;
+            this.boxKeyword = '';
+            this.boxDropdownOpen = true;
+            this.archiveRemark = '';
+            this.archiveBoxes = [];
+            this.archiveVisible = true;
+
+            this.loadArchiveBoxes();
+        },
+
+        closeArchive() {
+            this.archiveVisible = false;
+            this.archiveSubmitting = false;
+            this.archiveRow = null;
+            this.archiveBoxes = [];
+            this.selectedBox = null;
+            this.boxKeyword = '';
+            this.boxDropdownOpen = false;
+            this.archiveRemark = '';
+        },
+
+        /**
+         * 拉取档案盒候选
+         *
+         * 分类匹配由后端判定（档案盒绑定的分类是否包含文件的分类，
+         * 未绑定分类视为不限制），前端只负责展示与置灰 ——
+         * 保证「档案盒管理」与这里对分类关系的理解永远一致。
+         */
+        loadArchiveBoxes() {
+            if (!this.archiveRow) return;
+            this.archiveBoxLoading = true;
+            axios.get('/dms/doc_recycle/archive_boxes', {
+                params: { draft_id: this.archiveRow.draft_id }
+            }).then(res => {
+                const d = res.data || {};
+                if (d.code === 200) {
+                    this.archiveBoxes = (d.data && d.data.boxes) || [];
+                    // 用后端回填的分类信息刷新当前行，分类名展示更准确
+                    if (d.data && d.data.draft && this.archiveRow) {
+                        this.archiveRow.category_name = d.data.draft.category_name || '';
+                    }
+                } else if (d.code === 401) {
+                    window.location.href = '/qrs/login/index';
+                } else {
+                    window.antd.message.error(d.msg || '档案盒加载失败');
+                }
+            }).catch(() => {
+                window.antd.message.error('档案盒加载失败，请检查网络');
+            }).finally(() => {
+                this.archiveBoxLoading = false;
+            });
+        },
+
+        /** 选中档案盒（分类不匹配的不可选，并给出原因） */
+        selectArchiveBox(b) {
+            if (!b.matched) {
+                window.antd.message.warning(b.match_reason || '该档案盒与文件分类不匹配');
+                return;
+            }
+            this.selectedBox = b;
+            this.boxKeyword = '';
+            this.boxDropdownOpen = false;
+        },
+
+        submitArchive() {
+            const row = this.archiveRow;
+            if (!row || this.archiveSubmitting) return;
+            if (!this.selectedBox) {
+                window.antd.message.warning('请先选择要归档到的档案盒');
+                return;
+            }
+
+            this.archiveSubmitting = true;
+            axios.post('/dms/doc_recycle/archive', {
+                draft_id: row.draft_id,
+                box_id: this.selectedBox.id,
+                remark: (this.archiveRemark || '').trim()
+            }).then(res => {
+                const d = res.data || {};
+                if (d.code === 200) {
+                    window.antd.message.success(d.msg || '归档成功');
+                    this.closeArchive();
+                    this.loadList();
+                } else if (d.code === 401) {
+                    window.location.href = '/qrs/login/index';
+                } else {
+                    window.antd.message.error(d.msg || '归档失败');
+                }
+            }).catch(() => {
+                window.antd.message.error('归档失败，请检查网络');
+            }).finally(() => {
+                this.archiveSubmitting = false;
+            });
+        },
+
+        /** 提交销毁：需输入的文件编号与当前文件一致 */
+        submitDestroy() {
+            const row = this.destroyRow;
+            if (!row || this.destroySubmitting) return;
+
+            const code = (this.destroyCode || '').trim();
+            if (!code) {
+                window.antd.message.warning('请输入文件编号以确认销毁');
+                return;
+            }
+            if (code.toLowerCase() !== (row.doc_code || '').trim().toLowerCase()) {
+                window.antd.message.error('文件编号与当前文件不一致，请核对后重新输入');
+                return;
+            }
+
+            this.destroySubmitting = true;
+            axios.post('/dms/doc_recycle/destroy', {
+                draft_id: row.draft_id,
+                doc_code: code,
+                remark: (this.destroyRemark || '').trim()
+            }).then(res => {
+                const d = res.data || {};
+                if (d.code === 200) {
+                    window.antd.message.success('销毁登记成功');
+                    this.closeDestroy();
+                    this.loadList();
+                } else if (d.code === 401) {
+                    window.location.href = '/qrs/login/index';
+                } else {
+                    window.antd.message.error(d.msg || '销毁登记失败');
+                }
+            }).catch(() => {
+                window.antd.message.error('销毁登记失败，请检查网络');
+            }).finally(() => {
+                this.destroySubmitting = false;
+            });
+        },
+
+        /* ==================== 签收（扫码 / 输入条码） ==================== */
+        /**
+         * 打开签收弹窗
+         *
+         * 与记录签收同一套链路：扫码定位到「哪一页哪一份次」→ 校验发放部门 →
+         * 输入密码重新认证 → 写电子签名与签收记录。
+         * 文件与记录的差别：文件发给「部门」，部门内任一成员均可签收。
+         */
+        openSign(item) {
+            if (!item || !item.draft_id) return;
+            this.signVisible = true;
+            this.signScanning = false;
+            this.signSubmitting = false;
+            this.signRow = item;
+            this.signBarcode = '';
+            this.signPassword = '';
+            this.signScanResult = null;
+        },
+
+        closeSign() {
+            this.signVisible = false;
+            this.signRow = null;
+            this.signBarcode = '';
+            this.signPassword = '';
+            this.signScanResult = null;
+            this.signScanning = false;
+            this.signSubmitting = false;
+        },
+
+        /** 条码变化即清空上次识别结果，避免「换了条码还显示上一件的校验结果」 */
+        onSignBarcodeInput() {
+            this.signScanResult = null;
+            this.signPassword = '';
+        },
+
+        scanSignBarcode() {
+            if (this.signScanning || !this.signRow) return;
+
+            const barcode = (this.signBarcode || '').trim();
+            if (!barcode) {
+                window.antd.message.warning('请扫码或输入条码内容');
+                return;
+            }
+
+            this.signScanning = true;
+            axios.get('/dms/doc_recycle/sign_scan', {
+                params: { draft_id: this.signRow.draft_id, barcode: barcode }
+            }).then(res => {
+                const d = res.data || {};
+                if (d.code === 200 && d.data) {
+                    this.signScanResult = d.data;
+                } else {
+                    this.signScanResult = null;
+                    window.antd.message.error(d.msg || '条码识别失败');
+                }
+            }).catch(() => {
+                this.signScanResult = null;
+                window.antd.message.error('条码识别失败，请检查网络');
+            }).finally(() => {
+                this.signScanning = false;
+            });
+        },
+
+        /**
+         * 提交签收
+         *
+         * 前端只做必填校验，发放部门一致性、是否已发放、重复签收、密码校验
+         * 全部由后端裁决，与记录签收保持同一判定口径。
+         */
+        submitSign() {
+            if (this.signSubmitting || !this.signRow) return;
+
+            if (!this.signScanResult) {
+                window.antd.message.warning('请先扫码或输入条码并识别');
+                return;
+            }
+            if (!this.signScanResult.is_issued) {
+                window.antd.message.warning('该条码尚未发放，无法签收');
+                return;
+            }
+            if (this.signScanResult.already_signed) {
+                window.antd.message.warning('该条码已签收，请勿重复签收');
+                return;
+            }
+            if (!this.signScanResult.is_match) {
+                window.antd.message.warning('文件接收人不正确，仅发放部门成员可签收');
+                return;
+            }
+            if (!(this.signPassword || '').trim()) {
+                window.antd.message.warning('请输入签名密码');
+                return;
+            }
+
+            const draftId = this.signRow.draft_id;
+            this.signSubmitting = true;
+            axios.post('/dms/doc_recycle/sign_submit', {
+                draft_id: draftId,
+                barcode: this.signScanResult.barcode,
+                password: this.signPassword
+            }).then(res => {
+                const d = res.data || {};
+                if (d.code === 200) {
+                    const info = d.data || {};
+                    window.antd.message.success(
+                        (d.msg || '签收成功') + (info.signature_no ? '，签名编号：' + info.signature_no : '')
+                    );
+                    // 保留弹窗，方便连续签收多份：清空条码与密码，刷新已签收份数
+                    this.signBarcode = '';
+                    this.signPassword = '';
+                    this.signScanResult = null;
+                    this.signRow = Object.assign({}, this.signRow, {
+                        signed_count: (this.signRow.signed_count || 0) + 1
+                    });
+                    this.loadList();
+                    // 回收弹窗若开着，同步刷新签收记录与回收进度
+                    if (this.recycleVisible) {
+                        this.loadRecycleInfo(draftId);
+                    }
+                } else {
+                    window.antd.message.error(d.msg || '签收失败');
+                }
+            }).catch(() => {
+                window.antd.message.error('签收失败，请检查网络');
+            }).finally(() => {
+                this.signSubmitting = false;
+            });
+        },
+
+        /* ==================== 回收（需求 007 同口径） ==================== */
+        /**
+         * 打开回收弹窗
+         *
+         * 三种呈现由后端回收概览统一裁决，前端不重复写状态判断：
+         *   has_sign=false  → 该文件无签收记录，无法进行回收
+         *   all_done=true   → 该文件完成全部回收
+         *   其余            → 展示需回收/待回收/已回收页码 + 扫码输入框
+         */
+        openRecycle(item) {
+            if (!item || !item.draft_id) return;
+            this.recycleVisible = true;
+            this.recycleInput = '';
+            this.recycleInfo = {
+                has_sign: false,
+                total_count: 0,
+                recycled_count: 0,
+                pending_count: 0,
+                recycled_pages: [],
+                pending_pages: [],
+                recycled_barcodes: [],
+                pending_barcodes: [],
+                all_done: false,
+                record: {
+                    id: item.draft_id,
+                    doc_code: item.doc_code,
+                    doc_name: item.doc_name,
+                    doc_version: item.doc_version
+                },
+                recycle_logs: [],
+                issue_logs: []
+            };
+            this.loadRecycleInfo(item.draft_id);
+        },
+
+        loadRecycleInfo(draftId) {
+            this.recycleLoading = true;
+            axios.get('/dms/doc_recycle/recycle_info', {
+                params: { draft_id: draftId }
+            }).then(res => {
+                const d = res.data || {};
+                if (d.code === 200 && d.data) {
+                    this.recycleInfo = d.data;
+                } else {
+                    window.antd.message.error(d.msg || '回收信息加载失败');
+                }
+            }).catch(() => {
+                window.antd.message.error('回收信息加载失败，请检查网络');
+            }).finally(() => {
+                this.recycleLoading = false;
+            });
+        },
+
+        closeRecycle() {
+            this.recycleVisible = false;
+            this.recycleInput = '';
+        },
+
+        /**
+         * 提交逐份回收（需求 1.2）
+         *
+         * 只做非空校验，条码归属、是否已发放、是否重复回收全部由后端裁决，
+         * 与记录回收保持同一套判定口径。
+         */
+        submitRecycle() {
+            if (this.recycleSubmitting) return;
+            const draftId = this.recycleInfo.record && this.recycleInfo.record.id;
+            if (!draftId) return;
+
+            const barcode = (this.recycleInput || '').trim();
+            if (!barcode) {
+                window.antd.message.warning('请扫码或输入条码 / 页码');
+                return;
+            }
+
+            this.recycleSubmitting = true;
+            axios.post('/dms/doc_recycle/recycle', {
+                draft_id: draftId,
+                barcode: barcode
+            }).then(res => {
+                const d = res.data || {};
+                if (d.code === 200) {
+                    window.antd.message.success(d.msg || '回收成功');
+                    this.recycleInput = '';
+                    // 重新拉概览：条码框清空方便连续扫码，进度与页码集合同步刷新
+                    this.loadRecycleInfo(draftId);
+                    this.loadList();
+                } else {
+                    window.antd.message.error(d.msg || '回收失败');
+                }
+            }).catch(() => {
+                window.antd.message.error('回收失败，请检查网络');
+            }).finally(() => {
+                this.recycleSubmitting = false;
+            });
+        }
+    });
+
+    // 页面加载
+    window.appConfig.mounted = function () {
+        this.loadList();
+    };
+})();
+</script>
+{/block}

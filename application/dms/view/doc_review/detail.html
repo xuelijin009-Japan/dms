@@ -1,0 +1,465 @@
+{extend name="common/layout" /}
+
+{block name="title"}文档复审 - 文件全生命周期管理系统{/block}
+
+{block name="current_top_menu"}file_lifecycle{/block}
+
+{block name="current_menu"}doc_review{/block}
+
+{block name="css"}
+<style>
+/* =============================================
+   文档复审工作台：左侧查看文档内容，右侧提交复审结论
+   视觉规范沿用 gxp_document/detail + doc_draft 签名区
+   ============================================= */
+.review-workbench { display: flex; height: calc(100vh - 60px); gap: 16px; padding: 16px; }
+
+/* 左侧：文档内容 */
+.doc-panel { flex: 1; background: #fff; border-radius: 8px; box-shadow: 0 2px 8px rgba(0,0,0,0.06); display: flex; flex-direction: column; overflow: hidden; min-width: 0; }
+.doc-panel-header { display: flex; align-items: center; gap: 12px; padding: 14px 20px; border-bottom: 1px solid #f0f0f0; }
+.back-btn { display: inline-flex; align-items: center; gap: 6px; padding: 6px 14px; background: #fff; color: #666; border: 1px solid #d9d9d9; border-radius: 6px; cursor: pointer; font-size: 13px; text-decoration: none; }
+.back-btn:hover { border-color: #CC0E3A; color: #CC0E3A; }
+.doc-panel-title { flex: 1; min-width: 0; }
+.doc-panel-title h2 { margin: 0; font-size: 17px; font-weight: 600; color: #333; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.doc-panel-title .doc-code { font-size: 12px; color: #999; margin-top: 3px; }
+
+.detail-tabs { display: flex; border-bottom: 2px solid #f0f0f0; padding: 0 20px; background: #fafafa; flex-shrink: 0; }
+.detail-tab { padding: 11px 18px; font-size: 13px; cursor: pointer; border-bottom: 2px solid transparent; margin-bottom: -2px; transition: all 0.2s; color: #666; white-space: nowrap; }
+.detail-tab:hover { color: #CC0E3A; }
+.detail-tab.active { color: #CC0E3A; border-bottom-color: #CC0E3A; font-weight: 500; }
+.detail-tab-body { flex: 1; overflow: auto; padding: 20px; }
+
+/* 基本信息 */
+.info-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 28px; font-size: 13px; }
+.info-item { display: flex; flex-direction: column; }
+.info-item .label { font-size: 12px; color: #999; margin-bottom: 3px; }
+.info-item .value { font-size: 14px; color: #333; font-weight: 500; padding: 5px 0; word-break: break-all; }
+.info-item.full { grid-column: 1 / -1; }
+
+/* 正文预览 */
+.doc-viewer-area { position: relative; background: #e8e8e8; min-height: 480px; height: calc(100vh - 240px); border-radius: 4px; overflow: hidden; }
+.doc-viewer-area iframe { width: 100%; height: 100%; border: none; min-height: 480px; }
+.doc-loading, .doc-no-template { display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100%; min-height: 400px; color: #666; gap: 12px; }
+.spinner { width: 40px; height: 40px; border: 3px solid #f3f3f3; border-top: 3px solid #CC0E3A; border-radius: 50%; animation: spin 1s linear infinite; }
+@keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+
+/* 附件表格 */
+.att-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.att-table th, .att-table td { padding: 9px 12px; border: 1px solid #f0f0f0; text-align: left; }
+.att-table th { background: #fafafa; font-weight: 600; color: #333; }
+.att-table tr:hover { background: #fafafa; }
+.file-icon { display: inline-block; width: 26px; height: 26px; line-height: 26px; text-align: center; border-radius: 4px; font-size: 10px; font-weight: 600; color: #fff; margin-right: 7px; vertical-align: middle; }
+.file-icon.word { background: #2b579a; } .file-icon.excel { background: #217346; } .file-icon.ppt { background: #d24726; } .file-icon.pdf { background: #e5322d; } .file-icon.text { background: #666; } .file-icon.file { background: #999; }
+.op-link { color: #CC0E3A; cursor: pointer; font-size: 13px; background: none; border: none; padding: 0; text-decoration: none; }
+.op-link:hover { text-decoration: underline; }
+
+/* 复审记录 */
+.review-log-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.review-log-table th, .review-log-table td { padding: 9px 12px; border: 1px solid #f0f0f0; text-align: left; }
+.review-log-table th { background: #fafafa; font-weight: 600; color: #333; }
+.review-log-table tr:hover { background: #fafafa; }
+.conclusion-tag { display: inline-block; padding: 2px 8px; border-radius: 4px; font-size: 12px; line-height: 1.6; }
+.conclusion-continue { background: #f6ffed; color: #389e0d; border: 1px solid #b7eb8f; }
+.conclusion-revise { background: #fff7e6; color: #d46b08; border: 1px solid #ffd591; }
+.conclusion-void { background: #fff1f0; color: #cf1322; border: 1px solid #ffa39e; }
+
+/* 右侧：复审操作面板 */
+.review-panel { width: 380px; min-width: 340px; background: #fff; border-radius: 8px; box-shadow: 0 2px 8px rgba(0,0,0,0.06); display: flex; flex-direction: column; overflow: hidden; }
+.review-panel-body { flex: 1; overflow-y: auto; padding: 20px; }
+.review-panel-title { font-size: 16px; font-weight: 600; color: #333; margin: 0 0 4px 0; }
+.review-panel-sub { font-size: 12px; color: #999; margin-bottom: 16px; }
+
+.status-tag { display: inline-block; padding: 2px 8px; border-radius: 4px; font-size: 12px; line-height: 1.6; }
+.status-pending_review { background: #fff7e6; color: #fa8c16; border: 1px solid #ffd591; }
+
+/* 复审信息摘要 */
+.review-meta { background: #fafafa; border-radius: 6px; padding: 12px; margin-bottom: 16px; }
+.review-meta-row { display: flex; justify-content: space-between; font-size: 12px; padding: 4px 0; color: #666; }
+.review-meta-row .rm-value { color: #333; font-weight: 500; }
+
+/* 结论选择 */
+.form-item { margin-bottom: 16px; }
+.form-item > label { display: block; margin-bottom: 7px; font-size: 13px; color: #333; font-weight: 500; }
+.form-item > label .req { color: #CC0E3A; margin-left: 2px; }
+.conclusion-options { display: flex; flex-direction: column; gap: 8px; }
+.conclusion-option { display: flex; align-items: flex-start; gap: 9px; padding: 10px 12px; border: 1px solid #e0e0e0; border-radius: 6px; cursor: pointer; transition: all 0.2s; }
+.conclusion-option:hover { border-color: #CC0E3A; }
+.conclusion-option.active { border-color: #CC0E3A; background: #fff5f7; }
+.conclusion-option input { margin-top: 3px; }
+.conclusion-option .co-main { flex: 1; }
+.conclusion-option .co-title { font-size: 13px; font-weight: 600; color: #333; }
+.conclusion-option .co-desc { font-size: 12px; color: #999; margin-top: 2px; line-height: 1.5; }
+
+.form-input, .form-textarea { width: 100%; box-sizing: border-box; padding: 8px 11px; border: 1px solid #d9d9d9; border-radius: 6px; font-size: 13px; background: #fff; color: #333; font-family: inherit; }
+.form-input:focus, .form-textarea:focus { border-color: #CC0E3A; outline: none; box-shadow: 0 0 0 2px rgba(204,14,58,0.1); }
+.form-textarea { resize: vertical; min-height: 70px; }
+.form-hint { font-size: 12px; color: #999; margin-top: 4px; line-height: 1.5; }
+
+/* 电子签名区 */
+.esign-block { margin-top: 4px; padding: 14px; border: 1px solid #ffe0e8; border-radius: 8px; background: #fffafb; }
+.esign-title { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
+.esign-badge { background: #CC0E3A; color: #fff; font-size: 11px; padding: 2px 8px; border-radius: 3px; font-weight: 600; }
+.esign-sub { font-size: 11px; color: #999; }
+.esign-identity { margin-bottom: 12px; }
+.esign-identity-row { display: flex; align-items: center; gap: 8px; font-size: 12px; padding: 3px 0; }
+.esign-label { color: #999; width: 62px; flex-shrink: 0; }
+.esign-value { color: #333; font-weight: 500; }
+.esign-meta { color: #aaa; font-size: 11px; }
+.esign-pwd-wrap { display: flex; gap: 6px; }
+.esign-pwd-wrap input { flex: 1; }
+.esign-pwd-toggle { background: #fff; border: 1px solid #d9d9d9; border-radius: 6px; cursor: pointer; padding: 0 12px; }
+.esign-declare { display: flex; align-items: flex-start; gap: 7px; font-size: 12px; color: #666; margin-top: 10px; cursor: pointer; line-height: 1.6; }
+.esign-declare input { margin-top: 2px; }
+
+/* 按钮 */
+.review-panel-footer { padding: 12px 20px; border-top: 1px solid #f0f0f0; display: flex; gap: 8px; }
+.btn-default { flex: 1; padding: 8px 0; background: #fff; color: #666; border: 1px solid #d9d9d9; border-radius: 6px; cursor: pointer; font-size: 13px; }
+.btn-default:hover { border-color: #999; }
+.btn-primary { flex: 2; padding: 8px 0; background: #CC0E3A; color: #fff; border: 1px solid #CC0E3A; border-radius: 6px; cursor: pointer; font-size: 13px; transition: background 0.2s; }
+.btn-primary:hover { background: #a00b2f; }
+.btn-primary:disabled { background: #d9a6b4; border-color: #d9a6b4; cursor: not-allowed; }
+
+.loading-state, .empty-data { text-align: center; padding: 60px 20px; color: #999; }
+.empty-data .empty-icon { font-size: 40px; margin-bottom: 10px; }
+</style>
+{/block}
+
+{block name="content"}
+<div class="review-workbench">
+    <!-- 左侧：文档内容 -->
+    <div class="doc-panel">
+        <div class="doc-panel-header">
+            <a class="back-btn" href="/dms/doc_review/index">← 返回列表</a>
+            <div class="doc-panel-title">
+                <h2>📄 {{ docInfo.doc_name || '文档复审' }}</h2>
+                <div class="doc-code">{{ docInfo.doc_code || '' }} · 版本 {{ docInfo.doc_version || '' }}</div>
+            </div>
+            <span class="status-tag status-pending_review">待复审</span>
+        </div>
+
+        <div class="detail-tabs">
+            <div class="detail-tab" :class="{active: activeTab === 'basic'}" @click="activeTab = 'basic'">基本信息</div>
+            <div class="detail-tab" :class="{active: activeTab === 'content'}" @click="activeTab = 'content'; $nextTick(() => { if(!docViewerInitialized) initDocViewer(); })">正文内容</div>
+            <div class="detail-tab" :class="{active: activeTab === 'attachments'}" @click="activeTab = 'attachments'">附件列表</div>
+            <div class="detail-tab" :class="{active: activeTab === 'logs'}" @click="activeTab = 'logs'; loadReviewLogs()">复审记录</div>
+        </div>
+
+        <div class="detail-tab-body">
+            <div v-if="loading" class="loading-state">⏳ 正在加载文档详情...</div>
+
+            <!-- 基本信息 -->
+            <div v-else-if="activeTab === 'basic'" class="info-grid">
+                <div class="info-item"><span class="label">文档编号</span><span class="value">{{ docInfo.doc_code || '-' }}</span></div>
+                <div class="info-item"><span class="label">文档名称</span><span class="value">{{ docInfo.doc_name || '-' }}</span></div>
+                <div class="info-item"><span class="label">文档版本</span><span class="value">{{ docInfo.doc_version || '-' }}</span></div>
+                <div class="info-item"><span class="label">文档分类</span><span class="value">{{ docInfo.category_name || '-' }}</span></div>
+                <div class="info-item"><span class="label">文档类型</span><span class="value">{{ docInfo.doc_type || '-' }}</span></div>
+                <div class="info-item"><span class="label">文件密级</span><span class="value">{{ docInfo.security_level_text || '-' }}</span></div>
+                <div class="info-item"><span class="label">生效日期</span><span class="value">{{ docInfo.expected_effect_date || '-' }}</span></div>
+                <div class="info-item"><span class="label">起草人</span><span class="value">{{ docInfo.drafter_name || '-' }}</span></div>
+                <div class="info-item"><span class="label">起草部门</span><span class="value">{{ docInfo.drafter_dept_name || '-' }}</span></div>
+                <div class="info-item"><span class="label">所属部门</span><span class="value">{{ docInfo.owner_dept_name || '-' }}</span></div>
+                <div class="info-item full" v-if="docInfo.doc_purpose"><span class="label">文件目的</span><span class="value">{{ docInfo.doc_purpose }}</span></div>
+                <div class="info-item full" v-if="docInfo.apply_scope"><span class="label">适用范围</span><span class="value">{{ docInfo.apply_scope }}</span></div>
+            </div>
+
+            <!-- 正文内容 -->
+            <div v-else-if="activeTab === 'content'" class="doc-viewer-area">
+                <div v-if="docLoading" class="doc-loading"><div class="spinner"></div><div>正在准备文档预览...</div></div>
+                <div v-else-if="!docReady" class="doc-no-template"><div style="font-size:48px;">📄</div><div>暂无可预览的文档正文</div></div>
+                <iframe v-show="docReady" :src="collaboraUrl" :key="iframeKey"></iframe>
+            </div>
+
+            <!-- 附件列表 -->
+            <div v-else-if="activeTab === 'attachments'">
+                <table class="att-table" v-if="docInfo.attachments && docInfo.attachments.length > 0">
+                    <thead><tr><th>附件名称</th><th>格式</th><th>大小</th><th>版本</th><th>上传时间</th><th>操作</th></tr></thead>
+                    <tbody>
+                        <tr v-for="att in docInfo.attachments" :key="att.id">
+                            <td><span class="file-icon" :class="fileIconClass(att.file_extension)">{{ (att.file_extension || '?').toUpperCase().substring(0,4) }}</span>{{ att.attachment_name || att.original_filename }}</td>
+                            <td>{{ att.file_extension || '-' }}</td>
+                            <td>{{ formatFileSize(att.file_size) }}</td>
+                            <td>{{ att.version || '-' }}</td>
+                            <td>{{ att.create_time || '-' }}</td>
+                            <td><button class="op-link" @click="downloadAttachment(att.id)">下载</button></td>
+                        </tr>
+                    </tbody>
+                </table>
+                <div v-else class="empty-data"><div class="empty-icon">📎</div><div>暂无附件</div></div>
+            </div>
+
+            <!-- 复审记录 -->
+            <div v-else-if="activeTab === 'logs'">
+                <table class="review-log-table" v-if="reviewLogs.length > 0">
+                    <thead><tr><th>复审时间</th><th>结论</th><th>复审人</th><th>意见</th><th>签名编号</th><th>下次应复审</th></tr></thead>
+                    <tbody>
+                        <tr v-for="log in reviewLogs" :key="log.id">
+                            <td>{{ log.review_time || '-' }}</td>
+                            <td><span class="conclusion-tag" :class="'conclusion-' + log.conclusion">{{ log.conclusion_text || log.conclusion }}</span></td>
+                            <td>{{ log.reviewer_name || '-' }}</td>
+                            <td>{{ log.opinion || '-' }}</td>
+                            <td style="font-family:monospace;font-size:12px;">{{ log.signature_no || '-' }}</td>
+                            <td>{{ log.next_review_date || '-' }}</td>
+                        </tr>
+                    </tbody>
+                </table>
+                <div v-else class="empty-data"><div class="empty-icon">📋</div><div>暂无复审记录</div></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 右侧：复审操作面板 -->
+    <div class="review-panel">
+        <div class="review-panel-body">
+            <h3 class="review-panel-title">提交复审结论</h3>
+            <div class="review-panel-sub">复审结论需电子签名确认，与起草文档审批同一签名模式</div>
+
+            <!-- 复审信息摘要 -->
+            <div class="review-meta">
+                <div class="review-meta-row"><span>生效日期</span><span class="rm-value">{{ docInfo.expected_effect_date || '-' }}</span></div>
+                <div class="review-meta-row"><span>复核周期</span><span class="rm-value">{{ docInfo.review_cycle ? (docInfo.review_cycle + ' 天') : '-' }}</span></div>
+                <div class="review-meta-row"><span>上次复审</span><span class="rm-value">{{ docInfo.last_review_date || '-' }}</span></div>
+                <div class="review-meta-row"><span>应复审日期</span><span class="rm-value" style="color:#d46b08;">{{ docInfo.due_date || '-' }}</span></div>
+            </div>
+
+            <!-- 结论选择 -->
+            <div class="form-item">
+                <label>复审结论 <span class="req">*</span></label>
+                <div class="conclusion-options">
+                    <label class="conclusion-option" :class="{active: form.conclusion === 'continue'}">
+                        <input type="radio" value="continue" v-model="form.conclusion">
+                        <div class="co-main"><div class="co-title">继续有效</div><div class="co-desc">文档内容无需变更，复核周期重新计时</div></div>
+                    </label>
+                    <label class="conclusion-option" :class="{active: form.conclusion === 'revise'}">
+                        <input type="radio" value="revise" v-model="form.conclusion">
+                        <div class="co-main"><div class="co-title">需要修订</div><div class="co-desc">文档内容需修订，复审后请发起修订升版</div></div>
+                    </label>
+                    <label class="conclusion-option" :class="{active: form.conclusion === 'void'}">
+                        <input type="radio" value="void" v-model="form.conclusion">
+                        <div class="co-main"><div class="co-title">建议作废</div><div class="co-desc">文档已不适用，复审后请发起文件废止</div></div>
+                    </label>
+                </div>
+            </div>
+
+            <!-- 意见 -->
+            <div class="form-item">
+                <label>复审意见</label>
+                <textarea class="form-textarea" v-model="form.opinion" maxlength="500" placeholder="选填，填写复审依据或说明"></textarea>
+            </div>
+
+            <!-- 电子签名区 -->
+            <div class="esign-block">
+                <div class="esign-title"><span class="esign-badge">电子签名</span><span class="esign-sub">符合 21 CFR Part 11 / GMP 要求</span></div>
+                <div class="esign-identity">
+                    <div class="esign-identity-row"><span class="esign-label">签名人</span><span class="esign-value">{{ signInfo.real_name || '—' }}</span><span class="esign-meta">{{ signInfo.username }}</span></div>
+                    <div class="esign-identity-row" v-if="signInfo.position"><span class="esign-label">岗位</span><span class="esign-value">{{ signInfo.position }}</span></div>
+                    <div class="esign-identity-row"><span class="esign-label">签名含义</span><span class="esign-value">复审结论确认：{{ conclusionText }}</span></div>
+                </div>
+                <div class="form-item" style="margin-bottom:0;">
+                    <label>登录密码 <span class="req">*</span></label>
+                    <div class="esign-pwd-wrap">
+                        <input :type="pwdVisible ? 'text' : 'password'" v-model="form.signPassword" placeholder="请输入当前账号登录密码以完成签名" autocomplete="new-password" @keydown.enter.prevent="submitReview">
+                        <button type="button" class="esign-pwd-toggle" @click="pwdVisible = !pwdVisible" :title="pwdVisible ? '隐藏密码' : '显示密码'">{{ pwdVisible ? '🙈' : '👁' }}</button>
+                    </div>
+                    <div class="form-hint">重新输入密码以示确认签名意愿，密码不会保存</div>
+                </div>
+                <label class="esign-declare">
+                    <input type="checkbox" v-model="form.signDeclared">
+                    <span>本人确认以上复审结论真实有效，此电子签名与手写签名具有同等法律效力，并愿承担相应责任。</span>
+                </label>
+            </div>
+        </div>
+
+        <div class="review-panel-footer">
+            <button class="btn-default" @click="goBack">取消</button>
+            <button class="btn-primary" :disabled="submitting || !form.conclusion || !form.signDeclared" @click="submitReview">
+                {{ submitting ? '签名并提交中...' : '签名并提交复审' }}
+            </button>
+        </div>
+    </div>
+</div>
+{/block}
+
+{block name="script"}
+<script>
+(function () {
+    'use strict';
+
+    var DOC_ID = {$doc_id};
+
+    Object.assign(window.appConfig.data, {
+        docId: DOC_ID,
+        loading: true,
+        activeTab: 'basic',
+        docInfo: {},
+
+        // 正文预览
+        docLoading: false,
+        docReady: false,
+        collaboraUrl: '',
+        iframeKey: 0,
+        docViewerInitialized: false,
+
+        // 复审记录
+        reviewLogs: [],
+
+        // 签名身份
+        signInfo: { user_id: 0, username: '', real_name: '', position: '' },
+        pwdVisible: false,
+
+        // 提交表单
+        submitting: false,
+        form: { conclusion: '', opinion: '', signPassword: '', signDeclared: false }
+    });
+
+    window.appConfig.computed = Object.assign(window.appConfig.computed || {}, {
+        conclusionText() {
+            const map = { continue: '继续有效', revise: '需要修订', void: '建议作废' };
+            return this.form.conclusion ? map[this.form.conclusion] : '—';
+        }
+    });
+
+    Object.assign(window.appConfig.methods, {
+        loadDetail() {
+            this.loading = true;
+            axios.get('/dms/doc_review/getDetail', { params: { id: this.docId } }).then(res => {
+                const d = res.data || {};
+                if (d.code === 200) {
+                    this.docInfo = d.data || {};
+                } else if (d.code === 401) {
+                    window.location.href = '/qrs/login/index';
+                } else {
+                    window.antd.message.error(d.msg || '加载详情失败');
+                }
+            }).catch(() => {
+                window.antd.message.error('加载失败，请检查网络');
+            }).finally(() => { this.loading = false; });
+        },
+
+        loadSignInfo() {
+            axios.get('/dms/doc_review/getSignInfo').then(res => {
+                if (res.data && res.data.code === 200) {
+                    this.signInfo = res.data.data || {};
+                }
+            }).catch(() => {});
+        },
+
+        loadReviewLogs() {
+            axios.get('/dms/doc_review/getReviewLogs', { params: { id: this.docId } }).then(res => {
+                if (res.data && res.data.code === 200) {
+                    this.reviewLogs = res.data.data || [];
+                }
+            }).catch(() => {});
+        },
+
+        submitReview() {
+            if (this.submitting) return;
+            if (!this.form.conclusion) { window.antd.message.warning('请选择复审结论'); return; }
+            if (!this.form.signPassword) { window.antd.message.warning('请输入签名密码'); return; }
+            if (!this.form.signDeclared) { window.antd.message.warning('请勾选电子签名声明'); return; }
+
+            this.submitting = true;
+            axios.post('/dms/doc_review/submit', {
+                draft_id: this.docId,
+                conclusion: this.form.conclusion,
+                opinion: this.form.opinion,
+                sign_password: this.form.signPassword,
+                sign_meaning: ''
+            }).then(res => {
+                const r = res.data || {};
+                if (r.code === 200) {
+                    window.antd.message.success(r.msg || '复审完成');
+                    // 引导：revise / void 提示后续动作
+                    if (r.data && r.data.conclusion === 'revise') {
+                        setTimeout(() => {
+                            if (confirm('复审完成，结论「需要修订」。\n是否立即前往 GxP 文档列表对该文档发起修订？')) {
+                                window.location.href = '/dms/gxp_document/index';
+                            } else {
+                                window.location.href = '/dms/doc_review/index';
+                            }
+                        }, 600);
+                    } else if (r.data && r.data.conclusion === 'void') {
+                        setTimeout(() => {
+                            if (confirm('复审完成，结论「建议作废」。\n是否立即前往文件废止模块发起废止？')) {
+                                window.location.href = '/dms/doc_abolish/index';
+                            } else {
+                                window.location.href = '/dms/doc_review/index';
+                            }
+                        }, 600);
+                    } else {
+                        setTimeout(() => { window.location.href = '/dms/doc_review/index'; }, 600);
+                    }
+                } else {
+                    window.antd.message.error(r.msg || '复审提交失败');
+                    // 签名密码错误等情况：保留表单让用户改正后重试
+                    this.submitting = false;
+                }
+            }).catch(() => {
+                window.antd.message.error('提交失败，请检查网络');
+                this.submitting = false;
+            });
+        },
+
+        goBack() { window.location.href = '/dms/doc_review/index'; },
+
+        /* ---------- 正文预览（复用起草文档同一套 Collabora） ---------- */
+        initDocViewer() {
+            if (this.docViewerInitialized) return;
+            this.docViewerInitialized = true;
+            if (!this.docInfo.work_file_path) { this.docLoading = false; this.docReady = false; return; }
+            this.docLoading = true;
+            axios.post('/dms/doc_draft/createWorkCopy', { draft_id: this.docId }, { timeout: 60000 }).then(res => {
+                if (res.data && res.data.code === 200 && res.data.data) {
+                    this.buildCollaboraUrl();
+                    this.docReady = true;
+                } else {
+                    this.docLoading = false;
+                    window.antd.message.warning('无法准备文档预览：' + ((res.data && res.data.msg) || '未知错误'));
+                }
+            }).catch(() => {
+                this.docLoading = false;
+                window.antd.message.error('文档预览准备失败');
+            });
+        },
+
+        buildCollaboraUrl() {
+            var collaboraHost = 'http://localhost:9980';
+            var wopiHost = window.WOPI_HOST || 'host.docker.internal';
+            var wopiPort = window.location.port || '8085';
+            var wopiSrcUrl = 'http://' + wopiHost + ':' + wopiPort + '/wopi/handleDocDraft/' + this.docId + '?readonly=1';
+            this.collaboraUrl = collaboraHost + '/browser/dist/cool.html?WOPISrc=' + encodeURIComponent(wopiSrcUrl) + '&lang=zh-CN';
+            this.docLoading = false;
+        },
+
+        /* ---------- 附件 ---------- */
+        downloadAttachment(attachmentId) {
+            window.open('/dms/gxp_document/download?attachment_id=' + attachmentId);
+        },
+
+        fileIconClass(ext) {
+            if (!ext) return 'file';
+            ext = ext.toLowerCase().replace('.', '');
+            if (['doc','docx','dotx'].includes(ext)) return 'word';
+            if (['xls','xlsx','xltx','csv'].includes(ext)) return 'excel';
+            if (['ppt','pptx','potx'].includes(ext)) return 'ppt';
+            if (['pdf'].includes(ext)) return 'pdf';
+            if (['txt','md','log'].includes(ext)) return 'text';
+            return 'file';
+        },
+
+        formatFileSize(bytes) {
+            if (!bytes || bytes <= 0) return '-';
+            const units = ['B','KB','MB','GB'];
+            let idx = 0, size = bytes;
+            while (size >= 1024 && idx < units.length - 1) { size /= 1024; idx++; }
+            return size.toFixed(idx === 0 ? 0 : 1) + ' ' + units[idx];
+        }
+    });
+
+    window.appConfig.mounted = function () {
+        this.loadDetail();
+        this.loadSignInfo();
+    };
+})();
+</script>
+{/block}

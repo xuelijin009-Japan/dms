@@ -1,0 +1,228 @@
+{extend name="common/layout" /}
+
+{block name="title"}GxP文档同步 - WeKnora知识库{/block}
+
+{block name="current_top_menu"}knowledge{/block}
+
+{block name="current_menu"}weknora_sync{/block}
+
+{block name="css"}
+<style>
+.wk-sync-page { padding: 20px; font-size: 14px; }
+.wk-card { background: #fff; border-radius: 8px; box-shadow: 0 2px 8px rgba(0,0,0,.06); margin-bottom: 16px; overflow: hidden; }
+.wk-card-head { padding: 14px 20px; border-bottom: 1px solid #f0f0f0; display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.wk-card-head h3 { margin: 0; font-size: 15px; font-weight: 600; color: #333; }
+.wk-card-body { padding: 18px 20px; }
+.wk-stats { display: flex; gap: 28px; flex-wrap: wrap; }
+.wk-stat { min-width: 110px; }
+.wk-stat .n { font-size: 24px; font-weight: 600; color: #CC0E3A; line-height: 1.3; }
+.wk-stat .l { font-size: 12px; color: #999; margin-top: 2px; }
+.wk-stat.ok .n { color: #52c41a; }
+.wk-stat.warn .n { color: #fa8c16; }
+
+.wk-btn { padding: 7px 16px; border-radius: 6px; font-size: 13px; cursor: pointer; border: 1px solid #d9d9d9; background: #fff; color: #555; }
+.wk-btn:hover { border-color: #CC0E3A; color: #CC0E3A; }
+.wk-btn.primary { background: #CC0E3A; border-color: #CC0E3A; color: #fff; }
+.wk-btn.primary:hover { background: #a00b2f; color: #fff; }
+.wk-btn:disabled { opacity: .5; cursor: not-allowed; }
+
+.wk-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.wk-table th, .wk-table td { padding: 10px 12px; border-bottom: 1px solid #f0f0f0; text-align: left; vertical-align: top; }
+.wk-table th { background: #fafafa; font-weight: 600; color: #333; white-space: nowrap; }
+.wk-table tr:hover td { background: #fafcff; }
+.wk-tag { display: inline-block; padding: 1px 8px; border-radius: 3px; font-size: 12px; }
+.wk-tag.success { background: #f6ffed; color: #52c41a; }
+.wk-tag.partial { background: #fff7e6; color: #fa8c16; }
+.wk-tag.failed { background: #fff2f0; color: #ff4d4f; }
+.wk-tag.pending { background: #f5f5f5; color: #999; }
+.wk-files { font-size: 12px; color: #888; line-height: 1.7; }
+.wk-files .fi { display: inline-block; background: #fafafa; border: 1px solid #f0f0f0; border-radius: 3px; padding: 1px 6px; margin: 0 4px 4px 0; }
+.wk-progress { margin-top: 12px; font-size: 13px; color: #666; line-height: 1.9; }
+.wk-log { max-height: 220px; overflow-y: auto; background: #fafafa; border: 1px solid #f0f0f0; border-radius: 6px; padding: 10px 12px; font-size: 12px; font-family: Consolas, Monaco, monospace; line-height: 1.8; color: #555; margin-top: 10px; }
+</style>
+{/block}
+
+{block name="page_data"}
+            // ---- WeKnora GxP文档同步页响应式字段 ----
+            kbId: '{$kbId|htmlspecialchars}',
+            kbName: '{$kbName|htmlspecialchars}',
+            wkSyncOverview: { total: 0, synced: 0, pending: 0 },
+            wkSyncItems: [],
+            wkSyncing: false,
+            wkLastRun: null,
+            wkLogs: [],
+{/block}
+
+{block name="content"}
+<div class="wk-sync-page">
+    <!-- 概览 -->
+    <div class="wk-card">
+        <div class="wk-card-head">
+            <h3>GxP 生效文档 → WeKnora「{{ kbName || 'GMP知识库' }}」同步</h3>
+            <div style="display:flex;gap:8px;">
+                <button class="wk-btn" @click="wkLoadOverview" :disabled="wkSyncing">刷新</button>
+                <button class="wk-btn primary" @click="wkRunSync(false)" :disabled="wkSyncing">
+                    {{ wkSyncing ? '同步中…' : '增量同步' }}
+                </button>
+                <button class="wk-btn" @click="wkRunSync(true)" :disabled="wkSyncing">强制全量重传</button>
+            </div>
+        </div>
+        <div class="wk-card-body">
+            <div class="wk-stats">
+                <div class="wk-stat">
+                    <div class="n">{{ wkSyncOverview.total }}</div>
+                    <div class="l">生效 GxP 文档</div>
+                </div>
+                <div class="wk-stat ok">
+                    <div class="n">{{ wkSyncOverview.synced }}</div>
+                    <div class="l">已同步成功</div>
+                </div>
+                <div class="wk-stat warn">
+                    <div class="n">{{ wkSyncOverview.pending }}</div>
+                    <div class="l">未同步 / 待处理</div>
+                </div>
+                <div class="wk-stat">
+                    <div class="n">{{ wkFileCount() }}</div>
+                    <div class="l">待同步文件数</div>
+                </div>
+            </div>
+
+            <div class="wk-progress" v-if="wkLastRun">
+                最近一次同步：成功 {{ wkLastRun.synced }} · 跳过 {{ wkLastRun.skipped }} · 失败 {{ wkLastRun.failed }}
+                · 目标知识库 {{ wkLastRun.kb_name }}
+            </div>
+            <div class="wk-log" v-if="wkLogs.length">
+                <div v-for="(l, i) in wkLogs" :key="i">{{ l }}</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 文档明细 -->
+    <div class="wk-card">
+        <div class="wk-card-head">
+            <h3>同步明细</h3>
+            <span style="font-size:12px;color:#999;">同步口径与「GxP文档」页面一致：已生效、未废止、未到期待复审</span>
+        </div>
+        <div style="overflow-x:auto;">
+            <table class="wk-table">
+                <thead>
+                    <tr>
+                        <th style="width:150px;">文档编码</th>
+                        <th>文档名称</th>
+                        <th style="width:70px;">版本</th>
+                        <th style="width:140px;">分类</th>
+                        <th style="width:110px;">生效日期</th>
+                        <th style="width:230px;">文件</th>
+                        <th style="width:90px;">状态</th>
+                        <th style="width:150px;">同步时间</th>
+                        <th style="width:80px;">操作</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr v-for="it in wkSyncItems" :key="it.doc_id">
+                        <td>{{ it.doc_code || '-' }}</td>
+                        <td>{{ it.doc_name }}</td>
+                        <td>{{ it.doc_version || '-' }}</td>
+                        <td>{{ it.category || '-' }}</td>
+                        <td>{{ (it.effective_date || '-').slice(0, 10) }}</td>
+                        <td>
+                            <div class="wk-files">
+                                <span class="fi" v-for="(f, i) in it.files" :key="i">{{ f.name }}</span>
+                                <span v-if="!it.files.length" style="color:#ff4d4f;">无可同步文件</span>
+                            </div>
+                        </td>
+                        <td>
+                            <span class="wk-tag" :class="it.status">{{ wkStatusText(it.status) }}</span>
+                        </td>
+                        <td>{{ (it.synced_at || '-').slice(0, 16) }}</td>
+                        <td>
+                            <button class="wk-btn" style="padding:3px 10px;font-size:12px;"
+                                    @click="wkRunSync(false, it.doc_id)" :disabled="wkSyncing">同步</button>
+                        </td>
+                    </tr>
+                    <tr v-if="!wkSyncItems.length">
+                        <td colspan="9" style="text-align:center;color:#999;padding:24px;">暂无生效的 GxP 文档</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{/block}
+
+{block name="page_script"}
+// ===== WeKnora GxP文档同步页（方法挂载到布局根实例） =====
+Object.assign(window.appConfig.methods, {
+
+    wkStatusText: function (s) {
+        return { success: '已同步', partial: '部分成功', failed: '失败', pending: '未同步' }[s] || s;
+    },
+
+    wkAppendLog: function (msg) {
+        const t = new Date().toTimeString().slice(0, 8);
+        this.wkLogs.push('[' + t + '] ' + msg);
+    },
+
+    wkFileCount: function () {
+        return this.wkSyncItems.reduce(function (s, it) { return s + (it.file_count || 0); }, 0);
+    },
+
+    wkLoadOverview: function () {
+        const self = this;
+        axios.get('/dms/weknora/syncOverview').then(function (res) {
+            const d = res.data || {};
+            if (d.code === 200 && d.data) {
+                self.wkSyncOverview = { total: d.data.total, synced: d.data.synced, pending: d.data.pending };
+                self.wkSyncItems = d.data.items || [];
+            } else {
+                self.wkAppendLog('加载失败：' + (d.msg || '未知错误'));
+            }
+        }).catch(function (e) {
+            self.wkAppendLog('加载失败：' + (e.message || '网络错误'));
+        });
+    },
+
+    wkRunSync: function (force, docId) {
+        if (this.wkSyncing) return;
+        const self = this;
+        this.wkSyncing = true;
+        this.wkLogs = [];
+        this.wkAppendLog((force ? '开始强制全量同步' : '开始增量同步') + (docId ? '（文档 ID ' + docId + '）' : ''));
+
+        const fd = new FormData();
+        fd.append('force', force ? 1 : 0);
+        if (docId) fd.append('doc_ids', docId);
+
+        axios.post('/dms/weknora/syncRun', fd, { timeout: 600000 }).then(function (res) {
+            const d = res.data || {};
+            self.wkSyncing = false;
+            if (d.code === 200 && d.data) {
+                self.wkLastRun = d.data;
+                self.wkAppendLog('同步完成：成功 ' + d.data.synced + '，跳过 ' + d.data.skipped + '，失败 ' + d.data.failed);
+                (d.data.details || []).forEach(function (x) {
+                    self.wkAppendLog('  [' + x.status + '] ' + x.doc_code + ' ' + x.doc_name + ' — ' + x.message);
+                });
+                self.wkLoadOverview();
+            } else {
+                self.wkAppendLog('同步失败：' + (d.msg || '未知错误'));
+            }
+        }).catch(function (e) {
+            self.wkSyncing = false;
+            self.wkAppendLog('同步请求异常：' + (e.message || '网络错误'));
+        });
+    }
+});
+
+// 页面初始化
+window.appConfig.mounted = function () {
+    const lists = (this.menuConfig && this.menuConfig[this.currentTopMenu]) || [];
+    if (lists.length && lists[0].children && !Object.keys(this.expandedMenus || {}).length) {
+        this.expandedMenus[lists[0].key] = true;
+    }
+    if (typeof this.loadActiveLogo === 'function') this.loadActiveLogo();
+    if (typeof this.loadMessages === 'function') this.loadMessages();
+    if (typeof this.startMsgPolling === 'function') this.startMsgPolling();
+
+    this.wkLoadOverview();
+};
+{/block}

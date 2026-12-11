@@ -1,0 +1,925 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{block name="title"}产品信息管理系统{/block}</title>
+    
+    <!-- 使用本地JS文件 -->
+    <link rel="stylesheet" href="/static3/css/product-management.css">
+    
+    {block name="css"}{/block}
+    
+    <style>
+    /* Ant Design 样式简化版 */
+    .ant-btn { display: inline-block; padding: 4px 15px; border: 1px solid #d9d9d9; border-radius: 2px; background: #fff; cursor: pointer; transition: all 0.3s; }
+    .ant-btn:hover { color: #CC0E3A; border-color: #CC0E3A; }
+    .ant-btn-primary { background: #CC0E3A; border-color: #CC0E3A; color: #fff; }
+    .ant-btn-primary:hover { background: #a00b2f; border-color: #a00b2f; }
+    .ant-btn-default { background: #fff; border-color: #d9d9d9; color: #333; }
+    .ant-btn-default:hover { background: #f0f0f0; border-color: #999; }
+    .form-actions { display: flex; gap: 12px; margin-top: 24px; }
+    .ant-input { padding: 4px 11px; border: 1px solid #d9d9d9; border-radius: 2px; width: 100%; }
+    .ant-input:focus { border-color: #CC0E3A; outline: none; box-shadow: 0 0 0 2px rgba(204, 14, 58, 0.1); }
+    .ant-table, .package-table { width: 100%; border-collapse: collapse; }
+    .required::after { content: ' *'; color: #CC0E3A; }
+    .ant-table th, .ant-table td, .package-table th, .package-table td { padding: 12px 8px; border: 1px solid #f0f0f0; text-align: left; }
+    .ant-table th, .package-table th { background: #fafafa; font-weight: 600; }
+    .ant-table tbody tr:hover, .package-table tbody tr:hover { background: #fafafa; }
+    .ant-pagination { display: flex; gap: 8px; margin-top: 16px; justify-content: flex-end; }
+    .ant-pagination-item { padding: 4px 8px; border: 1px solid #d9d9d9; cursor: pointer; border-radius: 2px; }
+    .ant-pagination-item:hover { border-color: #CC0E3A; color: #CC0E3A; }
+    .ant-pagination-item-active { background: #CC0E3A; color: #fff; border-color: #CC0E3A; }
+    .ant-modal-mask { position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,0.45); z-index: 1000; }
+    .ant-modal-wrap { position: fixed; top: 0; left: 0; right: 0; bottom: 0; z-index: 1000; display: flex; align-items: center; justify-content: center; }
+    .ant-modal { background: #fff; border-radius: 8px; padding: 24px; max-width: 600px; width: 90%; max-height: 80vh; overflow-y: auto; }
+    .ant-modal-header { margin-bottom: 16px; font-size: 18px; font-weight: 600; display: flex; justify-content: space-between; align-items: center; }
+    .ant-modal-body { margin-top: 16px; }
+    .ant-modal-footer { margin-top: 24px; display: flex; gap: 8px; justify-content: flex-end; }
+    .ant-modal-close { background: none; border: none; font-size: 24px; cursor: pointer; color: #999; }
+    .ant-modal-close:hover { color: #CC0E3A; }
+    .ant-modal-form { width: 100%; }
+    .ant-modal-form .form-item-modal { margin-bottom: 16px; }
+    .ant-modal-form .form-item-modal label { display: block; margin-bottom: 4px; font-weight: 500; }
+    .ant-modal-form .form-item-modal input, .ant-modal-form .form-item-modal select { width: 100%; }
+    .ant-form-item { margin-bottom: 16px; }
+    /* 附件上传区域样式 */
+    .upload-area { border: 2px dashed #D1D5DB; border-radius: 8px; padding: 32px; cursor: pointer; transition: all 0.3s; }
+    .upload-area:hover { border-color: #CC0E3A; background: #FFF5F7; }
+    .upload-area-dragover { border-color: #CC0E3A; background: #FFF5F7; }
+    .ant-form-item-label { display: block; margin-bottom: 4px; }
+    .ant-select { width: 100%; padding: 4px 11px; border: 1px solid #d9d9d9; border-radius: 2px; }
+    .empty-hint { color: #999; font-style: italic; padding: 16px; text-align: center; }
+    .form-section { margin-bottom: 24px; padding: 16px; background: #fff; border-radius: 4px; box-shadow: 0 2px 8px rgba(0,0,0,0.05); }
+    .form-section h3 { margin: 0 0 16px 0; font-size: 16px; font-weight: 600; color: #333; }
+    /* form-row 使用 grid 两列均分（display/grid-template-columns 由 product-management.css 提供） */
+    .form-row { gap: 24px; margin-bottom: 16px; }
+    .form-row > .ant-form-item { margin-bottom: 0; }
+    .section-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; }
+    .section-header h3 { margin: 0; }
+    .btn-add { padding: 4px 12px; background: #CC0E3A; border: none; border-radius: 4px; color: #fff; cursor: pointer; font-size: 14px; }
+    .btn-add:hover { background: #a00b2f; }
+    .ant-message { position: fixed; top: 20px; left: 50%; transform: translateX(-50%); z-index: 2000; padding: 10px 16px; background: #fff; border-radius: 4px; box-shadow: 0 4px 12px rgba(0,0,0,0.15); }
+    .page-title { font-size: 20px; font-weight: 600; margin-bottom: 24px; color: #333; }
+    .form-container { max-width: 1200px; margin: 0 auto; padding: 24px; }
+    .logout-btn { padding: 6px 20px; background: #CC0E3A; border: none; border-radius: 6px; color: #fff; cursor: pointer; transition: all 0.3s; font-size: 14px; font-weight: 500; }
+    .logout-btn:hover { background: #a00b2f; transform: translateY(-1px); box-shadow: 0 4px 8px rgba(204, 14, 58, 0.3); }
+
+    /* ==================== 顶部消息中心 ==================== */
+    .message-icon.active { color: #CC0E3A; }
+    .top-navbar .message-badge.dot { font-size: 10px; padding: 0 5px; min-width: 26px; border-radius: 10px; }
+    .top-navbar .message-badge { pointer-events: none; z-index: 2; }
+    .message-icon { position: relative; }
+
+    .msg-panel {
+        position: absolute; top: calc(100% + 12px); right: -10px; width: 400px;
+        background: #fff; border-radius: 8px; box-shadow: 0 8px 32px rgba(0,0,0,0.16);
+        border: 1px solid #eee; z-index: 1500; cursor: default;
+        display: flex; flex-direction: column; overflow: hidden;
+        animation: msgPanelIn .18s ease-out;
+    }
+    @keyframes msgPanelIn { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: translateY(0); } }
+
+    .msg-panel-header { display: flex; align-items: center; justify-content: space-between; padding: 0 12px; border-bottom: 1px solid #f0f0f0; flex-shrink: 0; }
+    .msg-tabs { display: flex; gap: 4px; }
+    .msg-tab {
+        position: relative; padding: 12px 10px; font-size: 13px; color: #666; cursor: pointer;
+        border-bottom: 2px solid transparent; transition: all .2s; user-select: none;
+        display: flex; align-items: center; gap: 4px;
+    }
+    .msg-tab:hover { color: #CC0E3A; }
+    .msg-tab.active { color: #CC0E3A; font-weight: 600; border-bottom-color: #CC0E3A; }
+    .msg-tab-count {
+        background: #ff4d4f; color: #fff; font-size: 10px; line-height: 14px;
+        min-width: 15px; height: 15px; padding: 0 4px; border-radius: 8px;
+        display: inline-flex; align-items: center; justify-content: center; font-weight: 400;
+    }
+    .msg-refresh {
+        background: none; border: none; font-size: 16px; color: #999; cursor: pointer;
+        padding: 4px 6px; border-radius: 4px; transition: all .2s; line-height: 1;
+    }
+    .msg-refresh:hover:not(:disabled) { color: #CC0E3A; background: #fff5f7; }
+    .msg-refresh:disabled { cursor: wait; opacity: .6; }
+
+    .msg-panel-body { max-height: 420px; overflow-y: auto; }
+    .msg-panel-body::-webkit-scrollbar { width: 6px; }
+    .msg-panel-body::-webkit-scrollbar-thumb { background: #ddd; border-radius: 3px; }
+    .msg-panel-body::-webkit-scrollbar-thumb:hover { background: #bbb; }
+
+    .msg-list { padding: 4px 0; }
+    .msg-item {
+        display: flex; align-items: flex-start; gap: 10px; padding: 12px 14px;
+        cursor: pointer; transition: background .15s; border-left: 3px solid transparent;
+    }
+    .msg-item:hover { background: #fafafa; }
+    .msg-item.read { opacity: .6; }
+    .msg-item.read:hover { opacity: .85; }
+    .msg-item.overdue { border-left-color: #ff4d4f; }
+    .msg-item.linkable:hover { background: #fff5f7; }
+
+    .msg-item-icon {
+        width: 30px; height: 30px; border-radius: 50%; flex-shrink: 0;
+        display: flex; align-items: center; justify-content: center; font-size: 14px; margin-top: 2px;
+    }
+    .msg-item-icon.approval { background: #fff7e6; }
+    .msg-item-icon.system { background: #e6f7ff; }
+
+    .msg-item-main { flex: 1; min-width: 0; }
+    .msg-item-title { display: flex; align-items: center; gap: 6px; margin-bottom: 3px; }
+    .msg-title-text {
+        font-size: 13px; font-weight: 500; color: #333;
+        overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; min-width: 0;
+    }
+    .msg-tag {
+        background: #fff1f0; color: #ff4d4f; border: 1px solid #ffccc7;
+        font-size: 10px; padding: 0 5px; border-radius: 3px; flex-shrink: 0; line-height: 16px;
+    }
+    .msg-item-desc { font-size: 12px; color: #666; margin-bottom: 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .msg-desc-clamp {
+        display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
+        white-space: normal; overflow: hidden; line-height: 1.5; max-height: 3em;
+    }
+    .msg-item-meta { display: flex; gap: 12px; font-size: 11px; color: #999; flex-wrap: wrap; }
+    .msg-item-meta .warn { color: #ff4d4f; }
+    .msg-item-arrow { color: #ccc; font-size: 18px; align-self: center; flex-shrink: 0; }
+    .msg-item:hover .msg-item-arrow { color: #CC0E3A; }
+
+    .msg-empty { padding: 44px 20px; text-align: center; color: #999; font-size: 13px; }
+    .msg-empty-icon { display: block; font-size: 32px; margin-bottom: 10px; opacity: .5; }
+
+    .msg-panel-footer {
+        display: flex; align-items: center; justify-content: space-between;
+        padding: 9px 14px; border-top: 1px solid #f0f0f0; background: #fafafa;
+        font-size: 12px; flex-shrink: 0;
+    }
+    .msg-panel-footer a { color: #CC0E3A; text-decoration: none; }
+    .msg-panel-footer a:hover { text-decoration: underline; }
+    </style>
+</head>
+<body>
+    <div id="app" class="container">
+        <!-- 顶部菜单栏 -->
+        <div class="top-navbar">
+            <img :src="navLogoSrc" alt="Logo" class="logo" @error="navLogoSrc='/images/logo.png'">
+            
+            <div class="nav-menu">
+                <a href="/qrs/dashboard/index" class="nav-item" :class="{active: currentTopMenu === 'home'}">首页</a>
+                <a href="javascript:void(0)" @click="switchTopMenu('basic')" class="nav-item" :class="{active: currentTopMenu === 'basic'}">基础配置</a>
+                <a href="javascript:void(0)" @click="switchTopMenu('data_management')" class="nav-item" :class="{active: currentTopMenu === 'data_management'}">数据管理</a>
+                <a href="javascript:void(0)" @click="switchTopMenu('statistical_analysis')" class="nav-item" :class="{active: currentTopMenu === 'statistical_analysis'}">统计分析</a>
+                <a href="javascript:void(0)" @click="switchTopMenu('review_analysis')" class="nav-item" :class="{active: currentTopMenu === 'review_analysis'}">回顾分析</a>
+                <a href="javascript:void(0)" @click="switchTopMenu('file_lifecycle')" class="nav-item" :class="{active: currentTopMenu === 'file_lifecycle'}">文件全生命周期</a>
+                <a href="javascript:void(0)" @click="switchTopMenu('knowledge')" class="nav-item" :class="{active: currentTopMenu === 'knowledge'}">知识库</a>
+                <a href="javascript:void(0)" @click="switchTopMenu('ai_basic')" class="nav-item" :class="{active: currentTopMenu === 'ai_basic'}">AI基础配置</a>
+            </div>
+            
+            <div class="nav-right">
+                <!-- 消息中心：审批提醒 + 系统消息 -->
+                <div class="message-icon" :class="{active: msgPanelOpen}" @click="toggleMsgPanel">
+                    <span>🔔</span>
+                    <span class="message-badge" v-if="msgTotalCount > 0" :class="{dot: msgTotalCount > 99}">{{ msgTotalCount > 99 ? '99+' : msgTotalCount }}</span>
+
+                    <!-- 下拉面板 -->
+                    <div class="msg-panel" v-if="msgPanelOpen" @click.stop>
+                        <div class="msg-panel-header">
+                            <div class="msg-tabs">
+                                <div class="msg-tab" :class="{active: msgTab === 'approval'}" @click="switchMsgTab('approval')">
+                                    审批提醒
+                                    <span class="msg-tab-count" v-if="msgApprovalCount > 0">{{ msgApprovalCount }}</span>
+                                </div>
+                                <div class="msg-tab" :class="{active: msgTab === 'system'}" @click="switchMsgTab('system')">
+                                    系统消息
+                                    <span class="msg-tab-count" v-if="msgSystemCount > 0">{{ msgSystemCount }}</span>
+                                </div>
+                            </div>
+                            <button class="msg-refresh" @click="loadMessages(true)" :disabled="msgLoading" :title="msgLoading ? '刷新中' : '刷新'">
+                                {{ msgLoading ? '⟳' : '↻' }}
+                            </button>
+                        </div>
+
+                        <div class="msg-panel-body">
+                            <!-- 加载中 -->
+                            <div class="msg-empty" v-if="msgLoading && !msgPanelReady">
+                                <span class="msg-empty-icon">⏳</span>正在加载...
+                            </div>
+
+                            <!-- 审批提醒 -->
+                            <template v-else-if="msgTab === 'approval'">
+                                <div class="msg-empty" v-if="msgApprovals.length === 0">
+                                    <span class="msg-empty-icon">✅</span>
+                                    <div>暂无待您审批的文件</div>
+                                </div>
+                                <div v-else class="msg-list">
+                                    <div class="msg-item"
+                                         v-for="item in msgApprovals"
+                                         :key="'ap-' + item.id"
+                                         :class="{read: item.is_read === 1, overdue: item.overdue === 1}"
+                                         @click="openApproval(item)">
+                                        <div class="msg-item-icon approval">✅</div>
+                                        <div class="msg-item-main">
+                                            <div class="msg-item-title">
+                                                <span class="msg-title-text">{{ item.doc_name }}</span>
+                                                <span class="msg-tag" v-if="item.is_read === 0">待处理</span>
+                                            </div>
+                                            <div class="msg-item-desc">
+                                                {{ item.doc_code || '无编号' }} · {{ item.node_name }}
+                                            </div>
+                                            <div class="msg-item-desc" v-if="item.summary" style="color:#999;">
+                                                {{ item.summary }}
+                                            </div>
+                                            <div class="msg-item-meta">
+                                                <span>{{ item.task_type === 'production_batch' ? '发起' : '起草' }}：{{ item.drafter_name || '—' }}</span>
+                                                <span v-if="item.deadline" :class="{warn: item.overdue === 1}">
+                                                    截止 {{ formatDateTime(item.deadline) }}
+                                                </span>
+                                                <span v-else>提交 {{ formatDateTime(item.create_time) }}</span>
+                                            </div>
+                                        </div>
+                                        <div class="msg-item-arrow">›</div>
+                                    </div>
+                                </div>
+                                <div class="msg-panel-footer" v-if="msgApprovals.length > 0">
+                                    <a href="javascript:void(0)" @click="markAllApprovals" v-if="msgApprovalCount > 0">全部标为已读</a>
+                                    <span style="color:#bbb;">共 {{ msgApprovals.length }} 条待办</span>
+                                </div>
+                            </template>
+
+                            <!-- 系统消息 -->
+                            <template v-else>
+                                <div class="msg-empty" v-if="msgSystems.length === 0">
+                                    <span class="msg-empty-icon">📭</span>
+                                    <div>暂无系统消息</div>
+                                </div>
+                                <div v-else class="msg-list">
+                                    <div class="msg-item"
+                                         v-for="item in msgSystems"
+                                         :key="'sys-' + item.id"
+                                         :class="{read: item.is_read === 1, linkable: !!item.link_url}"
+                                         @click="openSystemMessage(item)">
+                                        <div class="msg-item-icon system">🔔</div>
+                                        <div class="msg-item-main">
+                                            <div class="msg-item-title">
+                                                <span class="msg-title-text">{{ item.title }}</span>
+                                                <span class="msg-tag" v-if="item.is_read === 0">未读</span>
+                                            </div>
+                                            <div class="msg-item-desc msg-desc-clamp">{{ item.content || '—' }}</div>
+                                            <div class="msg-item-meta">
+                                                <span>{{ item.create_time_text || formatDateTime(item.create_time) }}</span>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="msg-panel-footer" v-if="msgSystems.length > 0">
+                                    <a href="javascript:void(0)" @click="markAllSystems" v-if="msgSystemCount > 0">全部标为已读</a>
+                                    <span style="color:#bbb;">共 {{ msgSystems.length }} 条</span>
+                                </div>
+                            </template>
+                        </div>
+                    </div>
+                </div>
+                <div class="user-avatar">
+                    <span>👤</span>
+                </div>
+                <button class="logout-btn" @click="handleLogout" title="退出登录">退出</button>
+            </div>
+        </div>
+        
+        <!-- 主体内容区 -->
+        <div class="main-content">
+            <!-- 左侧菜单栏 -->
+            <div class="left-sidebar">
+                <ul class="sidebar-menu">
+                    <li class="menu-item" v-for="menu in currentMenuList" :key="menu.key">
+                        <div class="menu-item-title" @click="menu.children && toggleMenu(menu.key)">
+                            <span>
+                                <span class="menu-item-icon">{{ menu.icon }}</span>
+                                {{ menu.title }}
+                            </span>
+                            <span v-if="menu.children">{{ expandedMenus[menu.key] ? '▼' : '▶' }}</span>
+                        </div>
+                        <ul v-if="menu.children" class="menu-submenu" :class="{expanded: expandedMenus[menu.key]}">
+                            <li class="menu-submenu-item" 
+                                v-for="submenu in menu.children" 
+                                :key="submenu.key"
+                                :class="{active: currentMenu === submenu.key}">
+                                <a v-if="submenu.url" :href="submenu.url" style="text-decoration: none; color: inherit;">{{ submenu.title }}</a>
+                                <span v-else>{{ submenu.title }}</span>
+                            </li>
+                        </ul>
+                    </li>
+                </ul>
+            </div>
+            
+            <!-- 右侧内容区域 -->
+            <div class="right-content">
+                {block name="content"}{/block}
+            </div>
+        </div>
+    </div>
+    
+    <!-- Vue 3 本地文件 -->
+    <script src="/static3/js/vue.global.prod.js"></script>
+    
+    <!-- Axios 本地文件 -->
+    <script src="/static3/js/axios.min.js"></script>
+    
+    <script>
+    window.antd = {
+        message: {
+            success: function(msg) { showMessage(msg, 'success'); },
+            error: function(msg) { showMessage(msg, 'error'); },
+            warning: function(msg) { showMessage(msg, 'warning'); },
+            info: function(msg) { showMessage(msg, 'info'); }
+        },
+        Modal: {
+            confirm: function(options) {
+                if (confirm(options.content)) {
+                    options.onOk && options.onOk();
+                }
+            }
+        }
+    };
+    
+    function showMessage(msg, type) {
+        const div = document.createElement('div');
+        div.className = 'ant-message';
+        div.style.cssText = 'position: fixed; top: 20px; left: 50%; transform: translateX(-50%); z-index: 2000; padding: 10px 16px; background: #fff; border-radius: 4px; box-shadow: 0 4px 12px rgba(0,0,0,0.15);';
+        
+        const colors = {
+            success: '#52c41a', error: '#ff4d4f', warning: '#faad14', info: '#1890ff'
+        };
+        
+        div.innerHTML = '<span style="color: ' + colors[type] + '; margin-right: 8px;">' + 
+            (type === 'success' ? '✓' : type === 'error' ? '✗' : 'i') + '</span>' + msg;
+        
+        document.body.appendChild(div);
+        
+        setTimeout(function() {
+            div.style.opacity = '0';
+            setTimeout(function() { document.body.removeChild(div); }, 300);
+        }, 2000);
+    }
+    </script>
+    
+    <script>
+    window.appConfig = {
+        data: {
+            currentTopMenu: '{block name="current_top_menu"}basic{/block}',
+            expandedMenus: {},
+            currentMenu: '{block name="current_menu"}product_main_data{/block}',
+            navLogoSrc: '/images/logo.png',
+
+            // ==================== 页面级扩展数据 ====================
+            // 各页面通过 page_data 模板块在此注入自身的响应式字段，
+            // 必须在 Vue 实例创建前存在，否则不会被纳入响应式系统。
+            {block name="page_data"}{/block}
+
+            // ==================== 顶部消息中心 ====================
+            msgPanelOpen: false,      // 下拉面板是否展开
+            msgTab: 'approval',       // 当前 tab：approval 审批提醒 / system 系统消息
+            msgLoading: false,
+            msgPanelReady: false,     // 是否已完成过一次加载（用于区分"加载中"与"空"）
+            msgApprovalCount: 0,      // 未读审批提醒数（角标来源之一）
+            msgSystemCount: 0,        // 未读系统消息数（角标来源之一）
+            msgTotalCount: 0,         // 角标总数
+            msgApprovals: [],         // 审批提醒列表
+            msgSystems: [],           // 系统消息列表
+            _msgTimer: null,          // 轮询定时器
+
+            menuConfig: {
+                home: [],                data_management: [
+                    {
+                        key: 'data_management_group',
+                        title: '数据管理',
+                        icon: '📁',
+                        children: [
+                            { key: 'data_category', title: '数据分类管理', url: '/qrs/data_category/index' },
+                            { key: 'data_item', title: '数据项管理', url: '/qrs/data_item/index' },
+                            { key: 'material_data_category', title: '物料数据分类管理', url: '/qrs/material_data_category/index' },
+                            { key: 'material_data_item', title: '物料数据项管理', url: '/qrs/material_data_item/index' },
+                            { key: 'batch_data', title: '成品批次数据', url: '/qrs/batch_data/index' },
+                            { key: 'material_batch_data', title: '物料批次数据', url: '/qrs/material_batch_data/index' },
+                            { key: 'env_monitor_data', title: '环境监测数据管理', url: '/qrs/env_monitor_data/index' },
+                            { key: 'surface_microbe_sample', title: '表面微生物采样', url: '/qrs/surface_microbe_sample/index' },
+                            { key: 'record_data', title: '记录数据管理', url: '/qrs/record_data/index' }
+                        ]
+                    }
+                ],
+                statistical_analysis: [
+                    {
+                        key: 'statistical_analysis_group',
+                        title: '统计分析',
+                        icon: '📈',
+                        children: [
+                            { key: 'spc_individual_chart', title: '单值控制图', url: '/qrs/spc_individual_chart/index' },
+                            { key: 'spc_boxplot_chart', title: '箱型图', url: '/qrs/spc_boxplot_chart/index' },
+                            { key: 'spc_run_chart', title: '运行图', url: '/qrs/spc_run_chart/index' },
+                            { key: 'spc_histogram_chart', title: '直方图', url: '/qrs/spc_histogram_chart/index' },
+                            { key: 'cleanroom_heatmap', title: '洁净区热力图/日历图', url: '/qrs/cleanroom_heatmap/index' },
+                            { key: 'spc_pareto_chart', title: '帕累托图', url: '/qrs/spc_pareto_chart/index' },
+                            { key: 'spc_sixinone_chart', title: '六合一图', url: '/qrs/spc_sixinone_chart/index' },
+                            { key: 'spc_bar_chart', title: '柱状图', url: '/qrs/spc_bar_chart/index' },
+                            { key: 'spc_capability_chart', title: '能力分析图', url: '/qrs/spc_capability_chart/index' }
+                        ]
+                    }
+                ],
+                review_analysis: [
+                    {
+                        key: 'review_plan_group',
+                        title: '回顾分析',
+                        icon: '📊',
+                        children: [
+                            { key: 'review_plan', title: '回顾计划', url: '/qrs/review_plan/index' },
+                            { key: 'review_plan_folder', title: '文件夹管理', url: '/qrs/review_plan_folder/index' }
+                        ]
+                    },
+                    {
+                        key: 'template_config',
+                        title: '模板配置',
+                        icon: '📋',
+                        children: [
+                            { key: 'qrs_template', title: '模板管理', url: '/qrs/qrs_template/index' }
+                        ]
+                    }
+                ],
+                file_lifecycle: [
+                    {
+                        key: 'doc_management',
+                        title: '文档管理',
+                        icon: '📁',
+                        children: [
+                            { key: 'doc_draft', title: '文档起草', url: '/dms/doc_draft/index' },
+                            { key: 'doc_category', title: '文档分类', url: '/dms/doc_category/index' },
+                            { key: 'doc_review', title: '复审管理', url: '/dms/doc_review/index' },
+                            { key: 'gxp_document', title: 'GxP文档', url: '/dms/gxp_document/index' },
+                            { key: 'doc_distribution', title: '文件分发', url: '/dms/doc_distribution/index' },
+                            { key: 'doc_print', title: '受控打印', url: '/dms/doc_print/index' },
+                            { key: 'doc_recycle', title: '文件回收', url: '/dms/doc_recycle/index' },
+                            { key: 'doc_abolish', title: '文件废止', url: '/dms/doc_abolish/index' }
+                        ]
+                    },
+                    {
+                        key: 'record_management',
+                        title: '记录管理',
+                        icon: '📋',
+                        children: [
+                            { key: 'record_management', title: '记录管理', url: '/dms/record_manage/record' },
+                            { key: 'record_production_batch', title: '生产批记录管理', url: '/dms/record_manage/production_batch' }
+                        ]
+                    },
+                    {
+                        key: 'archive_management',
+                        title: '档案管理',
+                        icon: '🗄️',
+                        children: [
+                            { key: 'archive_cabinet', title: '档案柜管理', url: '/dms/archive_cabinet/index' },
+                            { key: 'archive_box', title: '档案盒管理', url: '/dms/archive_box/index' },
+                            { key: 'archive_file', title: '档案管理', url: '/dms/archive_file/index' },
+                            { key: 'archive_borrow', title: '档案借阅', url: '/dms/archive_borrow/index' }
+                        ]
+                    }
+                ],
+                ai_basic: [
+                    {
+                        key: 'ai_config',
+                        title: 'AI配置',
+                        icon: '🤖',
+                        children: [
+                            { key: 'ai_model_config', title: '模型配置', url: '/qrs/ai_model_config/index' }
+                        ]
+                    }
+                ],
+                knowledge: [
+                    {
+                        key: 'weknora_group',
+                        title: 'WeKnora知识库',
+                        icon: '🧠',
+                        children: [
+                            { key: 'weknora_chat', title: '智能对话', url: '/dms/weknora/chat' },
+                            { key: 'weknora_wiki', title: 'Wiki', url: '/dms/weknora/wiki' },
+                            { key: 'weknora_sync', title: 'GxP文档同步', url: '/dms/weknora/sync' }
+                        ]
+                    },
+                    {
+                        key: 'knowledge_group',
+                        title: '知识库',
+                        icon: '📚',
+                        children: [
+                            { key: 'kb_answer', title: '回答中心', url: '/dms/knowledge/answer' },
+                            { key: 'kb_search', title: '知识检索', url: '/dms/knowledge/search' },
+                            { key: 'kb_graph', title: '知识图谱', url: '/dms/knowledge/graph' },
+                            { key: 'kb_manage', title: '知识库管理', url: '/dms/knowledge/manage' },
+                            { key: 'kb_hot', title: '热门问题', url: '/dms/knowledge/hot' },
+                            { key: 'kb_favorites', title: '我的收藏', url: '/dms/knowledge/favorites' }
+                        ]
+                    }
+                ],
+                basic: [
+                    {
+                        key: 'data_integration',
+                        title: '数据集成',
+                        icon: '📊',
+                        children: [
+                            { key: 'data_category', title: '数据分类', url: '' },
+                            { key: 'product_main_data', title: '产品主数据', url: '/qrs/product_main_data/index' },
+                            { key: 'data_record', title: '数据记录', url: '/qrs/data_record/index' },
+                            { key: 'data_entry', title: '数据录入', url: '/qrs/data_entry/index' },
+                            { key: 'data_import', title: '数据导入', url: '' }
+                        ]
+                    },
+                    {
+                        key: 'facility_equipment',
+                        title: '设施设备',
+                        icon: '🏭',
+                        children: [
+                            { key: 'area_management', title: '厂区楼宇管理', url: '/qrs/area_management/index' },
+                            { key: 'clean_zone', title: '洁净区/功能区管理', url: '/qrs/clean_zone/index' },
+                            { key: 'room_area', title: '房间/区域管理', url: '' },
+                            { key: 'env_monitor_point', title: '环境监测点位管理', url: '/qrs/env_monitor_point/index' },
+                            { key: 'microbe_monitor_point', title: '微生物监测点管理', url: '/qrs/microbe_monitor_point/index' },
+                            { key: 'operation_record_template', title: '记录模板管理', url: '/qrs/operation_record_template/index' }
+                        ]
+                    },
+                    {
+                        key: 'public_engineering',
+                        title: '公用工程管理',
+                        icon: '🔧',
+                        children: [
+                            { key: 'public_system', title: '公用系统管理', url: '/qrs/public_system/index' }
+                        ]
+                    },
+                    {
+                        key: 'quality_data',
+                        title: '质量数据',
+                        icon: '📋',
+                        children: [
+                            { key: 'nonconforming_product', title: '不合格品数据记录', url: '/qrs/nonconforming_product/index' },
+                            { key: 'oos_oot_data', title: 'OOS/OOT数据记录', url: '/qrs/oos_oot_data/index' },
+                            { key: 'deviation_capa', title: '偏差/CAPA数据记录', url: '/qrs/deviation_capa/index' },
+                            { key: 'change_data', title: '变更数据记录', url: '/qrs/change_data/index' },
+                            { key: 'stability_data', title: '稳定性考察数据记录', url: '/qrs/stability_data/index' },
+                            { key: 'complaint_data', title: '投诉数据记录', url: '/qrs/complaint_data/index' },
+                            { key: 'return_recall_data', title: '退货召回数据记录', url: '/qrs/return_recall_data/index' },
+                            { key: 'verification_data', title: '验证数据记录', url: '/qrs/verification_data/index' },
+                            { key: 'sop_document', title: 'SOP文档数据', url: '/qrs/sop_document/index' }
+                        ]
+                    },
+                    {
+                        key: 'process_engine',
+                        title: '流程引擎',
+                        icon: '⚙️',
+                        children: [
+                            { key: 'process_management', title: '流程管理', url: '/qrs/process_management/index' }
+                        ]
+                    }
+                ]
+            }
+        },
+        methods: {
+            toggleMenu(menu) {
+                this.expandedMenus[menu] = !this.expandedMenus[menu];
+            },
+            switchTopMenu(topMenu) {
+                this.currentTopMenu = topMenu;
+                this.expandedMenus = {};
+                const menuList = this.menuConfig[topMenu] || [];
+                if (menuList.length > 0 && menuList[0].children) {
+                    this.expandedMenus[menuList[0].key] = true;
+                }
+            },
+            handleLogout() {
+                if (confirm('确定要退出登录吗？')) {
+                    window.location.href = '/qrs/login/logout';
+                }
+            },
+
+            /* ==================== 顶部消息中心：审批提醒 / 系统消息 ==================== */
+
+            // 展开/收起面板
+            toggleMsgPanel() {
+                this.msgPanelOpen = !this.msgPanelOpen;
+                if (this.msgPanelOpen) {
+                    // 每次打开都拉一次最新数据，避免角标与实际不符
+                    this.loadMessages(true);
+                }
+            },
+
+            // 切换 tab
+            switchMsgTab(tab) {
+                this.msgTab = tab;
+            },
+
+            // 加载消息（force=true 时即使已在加载中也重新拉取）
+            loadMessages(force) {
+                if (this.msgLoading && !force) return Promise.resolve();
+                this.msgLoading = true;
+                return axios.get('/dms/message/summary')
+                    .then(res => {
+                        if (res.data && res.data.code === 200 && res.data.data) {
+                            const d = res.data.data;
+                            this.msgApprovals    = d.approvals || [];
+                            this.msgSystems      = d.systems || [];
+                            this.msgApprovalCount = Number(d.approval_count) || 0;
+                            this.msgSystemCount   = Number(d.system_count) || 0;
+                            this.msgTotalCount    = Number(d.total_count) || 0;
+                        }
+                        this.msgPanelReady = true;
+                    })
+                    .catch(err => {
+                        // 未登录/网络异常不打扰用户，仅控制台留痕
+                        console.warn('[消息中心] 加载失败:', err && err.message);
+                        this.msgPanelReady = true;
+                    })
+                    .finally(() => {
+                        this.msgLoading = false;
+                    });
+            },
+
+            // 只刷新角标（轮询用，开销小）
+            refreshMsgBadge() {
+                if (this.msgLoading) return;
+                axios.get('/dms/message/summary')
+                    .then(res => {
+                        if (res.data && res.data.code === 200 && res.data.data) {
+                            const d = res.data.data;
+                            // 面板展开时同步刷新列表，否则只更新角标数字
+                            if (this.msgPanelOpen) {
+                                this.msgApprovals     = d.approvals || [];
+                                this.msgSystems       = d.systems || [];
+                            }
+                            this.msgApprovalCount = Number(d.approval_count) || 0;
+                            this.msgSystemCount   = Number(d.system_count) || 0;
+                            this.msgTotalCount    = Number(d.total_count) || 0;
+                        }
+                    })
+                    .catch(() => {});
+            },
+
+            // 点击审批提醒：先标记已读（角标 -1），再跳转到对应的审批界面
+            openApproval(item) {
+                const linkUrl = item.link_url || ('/dms/doc_draft/draft?id=' + item.draft_id);
+
+                // 已读的不再重复计减，直接跳转
+                if (item.is_read === 1) {
+                    window.location.href = linkUrl;
+                    return;
+                }
+
+                // 本地先行乐观更新，让角标立刻 -1（网络失败时以服务端返回为准回滚）
+                const prevApproval = this.msgApprovalCount;
+                this.msgApprovalCount = Math.max(0, this.msgApprovalCount - 1);
+                this.msgTotalCount = Math.max(0, this.msgTotalCount - 1);
+
+                axios.post('/dms/message/readApproval', { task_id: item.id })
+                    .then(res => {
+                        if (res.data && res.data.code === 200 && res.data.data) {
+                            // 以服务端数字为准，避免并发或重复点击导致偏差
+                            this.msgApprovalCount = Number(res.data.data.approval_count) || 0;
+                            this.msgTotalCount = this.msgApprovalCount + this.msgSystemCount;
+                        } else {
+                            // 标记失败：回滚角标，但仍允许跳转（用户确实要看这条）
+                            this.msgApprovalCount = prevApproval;
+                            this.msgTotalCount = this.msgApprovalCount + this.msgSystemCount;
+                        }
+                    })
+                    .catch(() => {
+                        this.msgApprovalCount = prevApproval;
+                        this.msgTotalCount = this.msgApprovalCount + this.msgSystemCount;
+                    })
+                    .finally(() => {
+                        window.location.href = linkUrl;
+                    });
+            },
+
+            // 点击系统消息：标记已读，有链接则跳转
+            openSystemMessage(item) {
+                if (item.is_read === 1) {
+                    if (item.link_url) window.location.href = item.link_url;
+                    return;
+                }
+
+                const prevSystem = this.msgSystemCount;
+                this.msgSystemCount = Math.max(0, this.msgSystemCount - 1);
+                this.msgTotalCount = Math.max(0, this.msgTotalCount - 1);
+
+                axios.post('/dms/message/readSystem', { id: item.id })
+                    .then(res => {
+                        if (res.data && res.data.code === 200 && res.data.data) {
+                            this.msgSystemCount = Number(res.data.data.system_count) || 0;
+                            this.msgTotalCount = this.msgApprovalCount + this.msgSystemCount;
+                        } else {
+                            this.msgSystemCount = prevSystem;
+                            this.msgTotalCount = this.msgApprovalCount + this.msgSystemCount;
+                        }
+                    })
+                    .catch(() => {
+                        this.msgSystemCount = prevSystem;
+                        this.msgTotalCount = this.msgApprovalCount + this.msgSystemCount;
+                    })
+                    .finally(() => {
+                        if (item.link_url) window.location.href = item.link_url;
+                    });
+            },
+
+            // 审批提醒全部标为已读
+            markAllApprovals() {
+                axios.post('/dms/message/readAllApprovals')
+                    .then(res => {
+                        if (res.data && res.data.code === 200) {
+                            this.msgApprovalCount = 0;
+                            this.msgTotalCount = this.msgSystemCount;
+                            // 列表内的已读状态同步刷新
+                            this.msgApprovals = this.msgApprovals.map(a => Object.assign({}, a, { is_read: 1 }));
+                            if (window.antd && antd.message) antd.message.success(res.data.msg || '已全部标为已读');
+                        } else {
+                            if (window.antd && antd.message) antd.message.error((res.data && res.data.msg) || '操作失败');
+                        }
+                    })
+                    .catch(() => {
+                        if (window.antd && antd.message) antd.message.error('操作失败，请稍后重试');
+                    });
+            },
+
+            // 系统消息全部标为已读
+            markAllSystems() {
+                axios.post('/dms/message/readAllSystems')
+                    .then(res => {
+                        if (res.data && res.data.code === 200) {
+                            this.msgSystemCount = 0;
+                            this.msgTotalCount = this.msgApprovalCount;
+                            this.msgSystems = this.msgSystems.map(s => Object.assign({}, s, { is_read: 1 }));
+                            if (window.antd && antd.message) antd.message.success(res.data.msg || '已全部标为已读');
+                        } else {
+                            if (window.antd && antd.message) antd.message.error((res.data && res.data.msg) || '操作失败');
+                        }
+                    })
+                    .catch(() => {
+                        if (window.antd && antd.message) antd.message.error('操作失败，请稍后重试');
+                    });
+            },
+
+            // 时间格式化：兼容 "YYYY-MM-DD HH:mm:ss" 与带 T 的 ISO 串
+            formatDateTime(val) {
+                if (!val) return '';
+                const s = String(val).replace('T', ' ');
+                // 简化输出：同一天只显示 时分，跨天显示 月-日 时:分
+                const m = s.match(/^(\d{4})-(\d{2})-(\d{2})[ ](\d{2}):(\d{2})/);
+                if (!m) return s;
+                const now = new Date();
+                const isToday = Number(m[1]) === now.getFullYear()
+                    && Number(m[2]) === (now.getMonth() + 1)
+                    && Number(m[3]) === now.getDate();
+                return isToday ? (m[4] + ':' + m[5]) : (m[2] + '-' + m[3] + ' ' + m[4] + ':' + m[5]);
+            },
+
+            // 启动角标轮询（60 秒一次，页面可见时才拉，减少无谓请求）
+            startMsgPolling() {
+                if (this._msgTimer) return;
+                this._msgTimer = setInterval(() => {
+                    if (!document.hidden) this.refreshMsgBadge();
+                }, 60000);
+            },
+
+            // 全局：加载系统激活Logo并同步到导航栏
+            loadActiveLogo() {
+                axios.get('/admin/system_settings/getInfo').then(res => {
+                    if (res.data && res.data.code === 200 && res.data.data) {
+                        const activeLogo = res.data.data.active_logo;
+                        if (activeLogo && activeLogo.logo_url) {
+                            this.navLogoSrc = activeLogo.logo_url + '?t=' + Date.now();
+                        }
+                        // 同步系统名称到浏览器标题（保持当前页面标题的子模块部分）
+                        const systemName = res.data.data.system_name;
+                        if (systemName) {
+                            const currentTitle = document.title;
+                            const sep = currentTitle.lastIndexOf(' - ');
+                            if (sep !== -1) {
+                                document.title = currentTitle.substring(0, sep) + ' - ' + systemName;
+                            }
+                        }
+                    }
+                }).catch(function() {
+                    // 静默失败，不影响页面功能
+                });
+            }
+        },
+        mounted: function() {
+            const menuList = this.menuConfig[this.currentTopMenu] || [];
+            if (menuList.length > 0 && menuList[0].children) {
+                this.expandedMenus[menuList[0].key] = true;
+            }
+        }
+    };
+    
+    // ==================== 页面级扩展脚本 ====================
+    // 各页面在此注入自身的合并逻辑（Object.assign 到 appConfig.methods 等），
+    // 必须在下方 createApp 之前执行，才能被 Vue 实例采用。
+    {block name="page_script"}{/block}
+    </script>
+    
+    {block name="script"}{/block}
+    
+    <script>
+    // 全局 axios 拦截器：处理 401 未登录响应
+    if (typeof axios !== 'undefined') {
+        axios.interceptors.response.use(
+            function(response) {
+                // 检查 JSON 响应中的 401 code（后端 echo json_encode + exit 场景）
+                if (response.data && response.data.code === 401) {
+                    var redirect = response.data.redirect || '/qrs/login/index';
+                    alert(response.data.msg || '未登录或登录已过期，请重新登录');
+                    window.location.href = redirect;
+                    return Promise.reject(new Error('未登录'));
+                }
+                return response;
+            },
+            function(error) {
+                if (error.response && error.response.status === 401) {
+                    window.location.href = '/qrs/login/index';
+                    return Promise.reject(error);
+                }
+                return Promise.reject(error);
+            }
+        );
+    }
+
+    if (typeof Vue !== 'undefined' && Vue.createApp && window.appConfig) {
+        const { createApp } = Vue;
+        
+        const app = createApp({
+            data() { return window.appConfig.data; },
+            computed: Object.assign({
+                currentMenuList() { return this.menuConfig[this.currentTopMenu] || []; }
+            }, window.appConfig.computed || {}),
+            methods: window.appConfig.methods,
+            mounted() {
+                window.__vueApp = this;
+                // 默认展开当前顶级菜单下的第一个菜单分组
+                // 说明：各页面若自定义了 appConfig.mounted，会覆盖本文件中的默认 mounted，
+                // 导致左侧菜单初始处于折叠态、各页面表现不一致，故在此统一兜底展开。
+                const __menuList = (this.menuConfig && this.menuConfig[this.currentTopMenu]) || [];
+                if (__menuList.length > 0 && __menuList[0].children && !Object.keys(this.expandedMenus || {}).length) {
+                    this.expandedMenus[__menuList[0].key] = true;
+                }
+                if (window.appConfig.mounted) {
+                    window.appConfig.mounted.call(this);
+                }
+                // 无论哪个页面，加载完成后都自动同步激活Logo和系统名称
+                if (typeof this.loadActiveLogo === 'function') {
+                    this.loadActiveLogo();
+                }
+
+                // 顶部消息中心：首次拉取角标（不展开面板也显示未读数），并启动轮询
+                if (typeof this.loadMessages === 'function') {
+                    this.loadMessages();
+                }
+                if (typeof this.startMsgPolling === 'function') {
+                    this.startMsgPolling();
+                }
+
+                // 点击面板外部收起消息面板
+                if (!window.__msgOutsideBound) {
+                    window.__msgOutsideBound = true;
+                    document.addEventListener('click', function (e) {
+                        const vm = window.__vueApp;
+                        if (!vm || !vm.msgPanelOpen) return;
+                        const box = e.target.closest ? e.target.closest('.message-icon') : null;
+                        if (!box) vm.msgPanelOpen = false;
+                    });
+                }
+
+                // 离开页面前清理定时器
+                window.addEventListener('beforeunload', function () {
+                    const vm = window.__vueApp;
+                    if (vm && vm._msgTimer) {
+                        clearInterval(vm._msgTimer);
+                        vm._msgTimer = null;
+                    }
+                });
+            }
+        });
+
+        app.directive('click-outside', {
+            mounted(el, binding) {
+                el.__clickOutsideHandler__ = function(event) {
+                    if (!el.contains(event.target)) { binding.value(event); }
+                };
+                document.addEventListener('click', el.__clickOutsideHandler__);
+            },
+            unmounted(el) {
+                document.removeEventListener('click', el.__clickOutsideHandler__);
+            }
+        });
+
+        // 注册页面级自定义组件（如递归树节点等）
+        if (window.appConfig.components) {
+            Object.keys(window.appConfig.components).forEach(name => {
+                app.component(name, window.appConfig.components[name]);
+            });
+        }
+
+        app.mount('#app');
+    }
+    </script>
+</body>
+</html>

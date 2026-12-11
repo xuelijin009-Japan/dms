@@ -1,0 +1,215 @@
+{extend name="common/layout" /}
+
+{block name="title"}记录回收 - 文件全生命周期管理系统{/block}
+
+{block name="current_top_menu"}file_lifecycle{/block}
+
+{block name="current_menu"}record_recycle{/block}
+
+{block name="css"}
+<style>
+/* =============================================
+   记录管理 - 记录回收
+   视觉规范沿用 gxp_document（白卡面板 + 方角红按钮）
+   ============================================= */
+.record-page { display: flex; height: calc(100vh - 60px); gap: 16px; padding: 16px; }
+
+.doc-list-panel { flex: 1; background: #fff; border-radius: 8px; box-shadow: 0 2px 8px rgba(0,0,0,0.06); display: flex; flex-direction: column; overflow: hidden; min-width: 0; }
+.list-header { padding: 16px 20px; border-bottom: 1px solid #f0f0f0; }
+.list-header h3 { margin: 0 0 12px 0; font-size: 16px; font-weight: 600; color: #333; }
+.list-header .header-subtitle { font-size: 13px; color: #999; font-weight: normal; margin-left: 8px; }
+
+/* 搜索区域 */
+.search-row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.search-input-wrapper { display: flex; flex: 1; min-width: 250px; max-width: 450px; }
+.search-input {
+    flex: 1; padding: 7px 12px; border: 1px solid #d9d9d9; border-radius: 6px 0 0 6px;
+    font-size: 14px; transition: border-color 0.2s; background: #fff;
+}
+.search-input:focus { border-color: #CC0E3A; outline: none; box-shadow: 0 0 0 2px rgba(204,14,58,0.1); }
+.search-input::placeholder { color: #bbb; }
+.search-btn {
+    padding: 7px 20px; background: #CC0E3A; color: #fff; border: 1px solid #CC0E3A;
+    border-radius: 0 6px 6px 0; cursor: pointer; font-size: 14px; white-space: nowrap;
+    transition: background 0.2s;
+}
+.search-btn:hover { background: #a00b2f; }
+
+/* 操作栏 */
+.action-bar { display: flex; align-items: center; justify-content: space-between; padding: 10px 20px; border-bottom: 1px solid #f0f0f0; }
+.action-bar-left { display: flex; align-items: center; gap: 8px; }
+.action-bar-right { display: flex; align-items: center; gap: 8px; font-size: 13px; color: #999; }
+.action-btn {
+    display: inline-flex; align-items: center; gap: 4px; padding: 6px 14px;
+    border: 1px solid #d9d9d9; border-radius: 6px; background: #fff; cursor: pointer;
+    font-size: 13px; transition: all 0.2s; text-decoration: none;
+}
+.action-btn:hover { border-color: #CC0E3A; color: #CC0E3A; }
+
+/* 表格 */
+.list-body { flex: 1; overflow: auto; padding: 0; }
+.doc-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.doc-table th, .doc-table td { padding: 10px 12px; border-bottom: 1px solid #f0f0f0; text-align: left; white-space: nowrap; }
+.doc-table th { background: #fafafa; font-weight: 600; color: #333; position: sticky; top: 0; z-index: 1; }
+.doc-table tbody tr { transition: background 0.15s; }
+.doc-table tbody tr:hover { background: #fafafa; }
+.doc-name-link { color: #CC0E3A; cursor: pointer; text-decoration: none; font-weight: 500; }
+.doc-name-link:hover { text-decoration: underline; }
+.barcode-text { font-family: Consolas, Monaco, monospace; font-size: 12px; color: #666; background: #fafafa; padding: 2px 6px; border-radius: 3px; }
+
+/* 状态标签 */
+.status-tag { display: inline-block; padding: 2px 8px; border-radius: 4px; font-size: 12px; line-height: 1.6; }
+.status-issued { background: #fff7e6; color: #fa8c16; border: 1px solid #ffd591; }
+.status-recycled { background: #f6ffed; color: #389e0d; border: 1px solid #b7eb8f; }
+.status-destroyed { background: #f5f5f5; color: #999; border: 1px solid #d9d9d9; }
+.status-lost { background: #fff2f0; color: #ff4d4f; border: 1px solid #ffccc7; }
+
+/* 操作列 */
+.op-link { color: #CC0E3A; cursor: pointer; margin-right: 8px; font-size: 13px; background: none; border: none; padding: 0; text-decoration: none; }
+.op-link:hover { text-decoration: underline; }
+
+/* 提示条 */
+.tip-bar { padding: 8px 20px; background: #fffbf0; border-bottom: 1px solid #ffe8b3; font-size: 12px; color: #ad6800; }
+
+/* 加载与空态 */
+.loading-mask { text-align: center; padding: 60px 0; color: #999; font-size: 14px; }
+.empty-data { text-align: center; padding: 60px 20px; color: #999; }
+.empty-data .empty-icon { font-size: 48px; margin-bottom: 12px; }
+</style>
+{/block}
+
+{block name="content"}
+<div class="record-page">
+    <div class="doc-list-panel">
+        <!-- 头部：标题 + 搜索 -->
+        <div class="list-header">
+            <h3>记录回收 <span class="header-subtitle">已发放记录副本回收台账</span></h3>
+            <div class="search-row">
+                <div class="search-input-wrapper">
+                    <input type="text" class="search-input" placeholder="请输入记录编号 / 名称 / 条形码" v-model="searchKeyword" @keyup.enter="searchList">
+                    <button class="search-btn" @click="searchList">搜索</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- 提示条 -->
+        <div class="tip-bar">
+            回收以纸质副本（条形码）为最小单位清点；旧版作废记录须全部回收后方可归档。
+        </div>
+
+        <!-- 操作栏 -->
+        <div class="action-bar">
+            <div class="action-bar-left">
+                <button class="action-btn" @click="loadList">↻ 刷新</button>
+            </div>
+            <div class="action-bar-right">共 {{ total }} 条待回收副本</div>
+        </div>
+
+        <!-- 列表 -->
+        <div class="list-body">
+            <div v-if="loading" class="loading-mask">加载中...</div>
+
+            <table class="doc-table" v-else>
+                <thead>
+                    <tr>
+                        <th width="50">序号</th>
+                        <th>记录编号</th>
+                        <th>记录名称</th>
+                        <th width="80">版本</th>
+                        <th>记录分类</th>
+                        <th>条形码</th>
+                        <th>归属部门</th>
+                        <th>发放人</th>
+                        <th width="150">发放时间</th>
+                        <th width="100">回收状态</th>
+                        <th width="80">操作</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr v-for="(item, idx) in listData" :key="item.id">
+                        <td>{{ idx + 1 }}</td>
+                        <td>
+                            <a class="doc-name-link" @click="viewDetail(item)">{{ item.doc_code || '—' }}</a>
+                        </td>
+                        <td>{{ item.doc_name || '—' }}</td>
+                        <td>{{ item.doc_version || '—' }}</td>
+                        <td>{{ item.category_name || '—' }}</td>
+                        <td><span class="barcode-text">{{ item.barcode || '—' }}</span></td>
+                        <td>{{ item.owner_dept_name || '—' }}</td>
+                        <td>{{ item.print_username || '—' }}</td>
+                        <td>{{ item.issue_time || '—' }}</td>
+                        <td>
+                            <span class="status-tag" :class="'status-' + item.recycle_status">{{ item.recycle_status_text }}</span>
+                        </td>
+                        <td>
+                            <button class="op-link" @click="viewDetail(item)">详情</button>
+                        </td>
+                    </tr>
+                    <tr v-if="listData.length === 0">
+                        <td colspan="11" class="empty-data">
+                            <div class="empty-icon">♻️</div>
+                            <div>暂无待回收的记录副本</div>
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{/block}
+
+{block name="script"}
+<script>
+(function () {
+    'use strict';
+
+    Object.assign(window.appConfig.data, {
+        searchKeyword: '',
+        listData: [],
+        total: 0,
+        loading: false
+    });
+
+    Object.assign(window.appConfig.methods, {
+        /** 加载记录回收列表 */
+        loadList() {
+            this.loading = true;
+            axios.get('/dms/record_manage/recycleList', {
+                params: { keyword: this.searchKeyword }
+            }).then(res => {
+                const d = res.data || {};
+                if (d.code === 200) {
+                    const payload = d.data || {};
+                    this.listData = payload.list || [];
+                    this.total = payload.total || 0;
+                } else {
+                    this.listData = [];
+                    this.total = 0;
+                    antd.message.error(d.msg || '加载失败');
+                }
+            }).catch(() => {
+                this.listData = [];
+                this.total = 0;
+                antd.message.error('加载失败，请检查网络');
+            }).finally(() => {
+                this.loading = false;
+            });
+        },
+
+        searchList() {
+            this.loadList();
+        },
+
+        /** 查看记录文档详情 */
+        viewDetail(item) {
+            if (!item.draft_id) { return; }
+            window.location.href = '/dms/gxp_document/detail?id=' + item.draft_id;
+        }
+    });
+
+    window.appConfig.mounted = function () {
+        this.loadList();
+    };
+})();
+</script>
+{/block}

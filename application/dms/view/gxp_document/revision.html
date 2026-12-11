@@ -1,0 +1,1472 @@
+{extend name="common/layout" /}
+
+{block name="title"}文档修订 - 文件全生命周期管理系统{/block}
+
+{block name="current_top_menu"}file_lifecycle{/block}
+
+{block name="current_menu"}gxp_document{/block}
+
+{block name="css"}
+<style>
+/* 修订页整体布局 */
+.revision-page { display: flex; flex-direction: column; height: calc(100vh - 60px); }
+
+/* 顶部操作栏 */
+.revision-topbar { display: flex; align-items: center; justify-content: space-between; padding: 8px 16px; background: #fff; border-bottom: 1px solid #f0f0f0; flex-shrink: 0; }
+.revision-topbar-left { display: flex; align-items: center; gap: 12px; }
+.revision-topbar-left .back-btn { background: none; border: none; font-size: 18px; cursor: pointer; color: #666; padding: 4px 8px; }
+.revision-topbar-left .back-btn:hover { color: #CC0E3A; }
+.revision-topbar-left .doc-title { font-size: 16px; font-weight: 600; color: #333; max-width: 400px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.revision-topbar-left .revision-badge { background: #fa8c16; color: #fff; padding: 2px 8px; border-radius: 4px; font-size: 12px; font-weight: 600; }
+.revision-topbar-left .version-info { font-size: 13px; color: #666; }
+.revision-topbar-left .version-info .old-version { text-decoration: line-through; color: #999; }
+.revision-topbar-left .version-info .arrow { color: #fa8c16; margin: 0 4px; }
+.revision-topbar-left .version-info .new-version { color: #CC0E3A; font-weight: 600; }
+.revision-topbar-right { display: flex; align-items: center; gap: 8px; }
+.top-btn { padding: 6px 16px; border-radius: 4px; cursor: pointer; font-size: 13px; border: 1px solid #d9d9d9; background: #fff; transition: all 0.2s; }
+.top-btn:hover { border-color: #CC0E3A; color: #CC0E3A; }
+.top-btn-primary { background: #CC0E3A; color: #fff; border-color: #CC0E3A; }
+.top-btn-primary:hover { background: #a00b2f; border-color: #a00b2f; color: #fff; }
+.top-btn-success { background: #52c41a; color: #fff; border-color: #52c41a; }
+.top-btn-success:hover { background: #3da50e; border-color: #3da50e; color: #fff; }
+.top-btn-warning { background: #fa8c16; color: #fff; border-color: #fa8c16; }
+.top-btn-warning:hover { background: #d87a10; }
+.top-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+/* 主体区域 */
+.revision-body { display: flex; flex: 1; overflow: hidden; }
+
+/* 左侧Tab */
+.revision-tabs { width: 160px; min-width: 160px; background: #fafafa; border-right: 1px solid #f0f0f0; overflow-y: auto; flex-shrink: 0; }
+.revision-tab { display: flex; align-items: center; gap: 8px; padding: 14px 16px; cursor: pointer; font-size: 13px; color: #666; border-left: 3px solid transparent; transition: all 0.2s; user-select: none; }
+.revision-tab:hover { background: #f0f0f0; color: #333; }
+.revision-tab.active { background: #fff; color: #CC0E3A; border-left-color: #CC0E3A; font-weight: 600; }
+.revision-tab .tab-icon { font-size: 16px; width: 20px; text-align: center; }
+.revision-tab .tab-badge { background: #ff4d4f; color: #fff; font-size: 10px; padding: 0 5px; border-radius: 10px; margin-left: auto; }
+
+/* 右侧内容 */
+.revision-content { flex: 1; overflow-y: auto; padding: 20px 24px; background: #fff; }
+
+/* Tab面板 */
+.tab-panel { display: none; }
+.tab-panel.active { display: block; }
+
+/* 表单样式 */
+.form-section { margin-bottom: 24px; }
+.form-section-title { font-size: 15px; font-weight: 600; color: #333; margin-bottom: 16px; padding-bottom: 8px; border-bottom: 1px solid #f0f0f0; }
+.form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.form-grid.full { grid-template-columns: 1fr; }
+.form-field { display: flex; flex-direction: column; }
+.form-field.full-width { grid-column: 1 / -1; }
+.form-field label { font-size: 13px; color: #666; margin-bottom: 4px; font-weight: 500; }
+.form-field label.required::after { content: ' *'; color: #CC0E3A; }
+.form-field input, .form-field select, .form-field textarea {
+    padding: 6px 12px; border: 1px solid #d9d9d9; border-radius: 4px; font-size: 13px; transition: border-color 0.2s;
+}
+.form-field input:focus, .form-field select:focus, .form-field textarea:focus {
+    border-color: #CC0E3A; outline: none; box-shadow: 0 0 0 2px rgba(204,14,58,0.1);
+}
+.form-field textarea { min-height: 80px; resize: vertical; font-family: inherit; }
+.form-field input:disabled, .form-field select:disabled { background: #f5f5f5; cursor: not-allowed; }
+.form-field .field-hint { font-size: 11px; color: #999; margin-top: 2px; }
+
+/* Collabora 文档查看器 */
+.doc-viewer-area {
+    position: relative;
+    background: #e8e8e8;
+    min-height: 600px;
+    height: calc(100vh - 220px);
+    border-radius: 4px;
+    overflow: hidden;
+    border: 1px solid #d9d9d9;
+}
+.doc-viewer-area iframe {
+    width: 100%;
+    height: 100%;
+    border: none;
+    display: block;
+    min-height: 600px;
+}
+.doc-loading {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    height: 100%;
+    min-height: 400px;
+    color: #666;
+}
+.doc-loading .spinner {
+    width: 40px; height: 40px;
+    border: 3px solid #f3f3f3;
+    border-top: 3px solid #CC0E3A;
+    border-radius: 50%;
+    animation: docspin 1s linear infinite;
+    margin-bottom: 16px;
+}
+@keyframes docspin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+.doc-no-template {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    height: 100%;
+    min-height: 400px;
+    color: #999;
+    padding: 40px;
+    text-align: center;
+}
+.doc-no-template .icon { font-size: 64px; margin-bottom: 16px; }
+
+/* 附件列表 */
+.attachment-item { display: flex; align-items: center; padding: 10px 12px; border: 1px solid #f0f0f0; border-radius: 4px; margin-bottom: 8px; gap: 12px; transition: background 0.2s; }
+.attachment-item:hover { background: #fafafa; }
+.attachment-icon { font-size: 24px; width: 36px; text-align: center; flex-shrink: 0; }
+.attachment-info { flex: 1; min-width: 0; }
+.attachment-info .file-name { font-size: 13px; font-weight: 500; color: #333; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.attachment-info .file-meta { font-size: 11px; color: #999; margin-top: 2px; }
+.attachment-actions { display: flex; gap: 8px; flex-shrink: 0; }
+.attachment-actions button { padding: 3px 10px; font-size: 12px; border: 1px solid #d9d9d9; border-radius: 3px; background: #fff; cursor: pointer; }
+.attachment-actions button:hover { border-color: #CC0E3A; color: #CC0E3A; }
+.attachment-actions button.danger:hover { border-color: #ff4d4f; color: #ff4d4f; }
+
+/* 上传区域 */
+.upload-drop-zone { border: 2px dashed #d9d9d9; border-radius: 8px; padding: 32px; text-align: center; cursor: pointer; transition: all 0.3s; }
+.upload-drop-zone:hover, .upload-drop-zone.dragover { border-color: #CC0E3A; background: #fff5f7; }
+
+/* 关联文件 */
+.related-doc-item { display: flex; align-items: center; padding: 10px 12px; border: 1px solid #f0f0f0; border-radius: 4px; margin-bottom: 8px; gap: 12px; }
+.related-doc-item:hover { background: #fafafa; }
+
+/* 审批流程 */
+.flow-node-item { display: flex; align-items: flex-start; gap: 12px; padding: 12px 16px; margin-bottom: 8px; background: #fff; border: 1px solid #e8e8e8; border-radius: 8px; transition: all 0.2s; }
+.flow-node-item:hover { border-color: #1890ff; box-shadow: 0 2px 8px rgba(24,144,255,0.1); }
+.flow-node-item.disabled { opacity: 0.5; background: #f5f5f5; }
+.flow-node-item.required { border-left: 3px solid #1890ff; }
+.flow-node-order { width: 28px; height: 28px; border-radius: 50%; background: #1890ff; color: #fff; display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 600; flex-shrink: 0; }
+.flow-node-item.disabled .flow-node-order { background: #d9d9d9; }
+.flow-node-content { flex: 1; }
+.flow-node-row { margin-bottom: 6px; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.flow-node-row label { font-size: 12px; color: #666; min-width: 70px; flex-shrink: 0; }
+
+/* 审计日志 */
+.audit-log-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+.audit-log-table th, .audit-log-table td { padding: 8px 10px; border-bottom: 1px solid #f0f0f0; text-align: left; }
+.audit-log-table th { background: #fafafa; font-weight: 600; color: #333; }
+.audit-log-table tr:hover { background: #fafafa; }
+
+/* 版本比对面板 */
+.version-compare-panel { margin-bottom: 16px; }
+.version-compare-toolbar { display: flex; align-items: center; gap: 12px; padding: 12px 16px; background: #fafafa; border: 1px solid #e8e8e8; border-radius: 6px; margin-bottom: 16px; }
+.version-compare-toolbar label { font-size: 13px; color: #666; font-weight: 500; white-space: nowrap; }
+.version-compare-toolbar select { padding: 6px 12px; border: 1px solid #d9d9d9; border-radius: 4px; font-size: 13px; min-width: 200px; }
+.version-compare-toolbar select:focus { border-color: #CC0E3A; outline: none; }
+.version-compare-toolbar .compare-btn { padding: 6px 16px; background: #CC0E3A; color: #fff; border: none; border-radius: 4px; cursor: pointer; font-size: 13px; }
+.version-compare-toolbar .compare-btn:hover { background: #a00b2f; }
+.version-compare-toolbar .compare-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+.diff-container { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.diff-panel { border: 1px solid #e8e8e8; border-radius: 6px; overflow: hidden; }
+.diff-panel-header { padding: 8px 12px; background: #fafafa; border-bottom: 1px solid #e8e8e8; font-size: 13px; font-weight: 600; color: #333; display: flex; justify-content: space-between; align-items: center; }
+.diff-panel-header .version-tag { background: #CC0E3A; color: #fff; padding: 1px 6px; border-radius: 3px; font-size: 11px; }
+.diff-panel-header .version-tag.old { background: #999; }
+.diff-panel-body { padding: 16px; min-height: 400px; max-height: 600px; overflow-y: auto; font-size: 14px; line-height: 1.8; }
+
+/* Diff 高亮样式（高饱和醒目色，差异处一眼可见） */
+.diff-added {
+    background: #bbf7d0;
+    color: #14532d;
+    font-weight: 700;
+    padding: 2px 8px;
+    border-radius: 4px;
+    box-shadow: inset 0 0 0 2px #22c55e;
+}
+.diff-removed {
+    background: #fecaca;
+    color: #7f1d1d;
+    font-weight: 700;
+    text-decoration: line-through;
+    padding: 2px 8px;
+    border-radius: 4px;
+    box-shadow: inset 0 0 0 2px #ef4444;
+}
+.diff-modified {
+    background: #fde68a;
+    color: #713f12;
+    font-weight: 700;
+    padding: 2px 8px;
+    border-radius: 4px;
+    box-shadow: inset 0 0 0 2px #f59e0b;
+}
+/* 差异占位符（在另一栏提示"此处有删除/新增"） */
+.diff-placeholder-added {
+    background: #ecfdf5;
+    color: #047857;
+    border: 2px dashed #10b981;
+    border-radius: 4px;
+    padding: 2px 8px;
+    font-style: italic;
+    font-weight: 600;
+}
+.diff-placeholder-removed {
+    background: #fef2f2;
+    color: #b91c1c;
+    border: 2px dashed #ef4444;
+    border-radius: 4px;
+    padding: 2px 8px;
+    font-style: italic;
+    font-weight: 600;
+}
+.diff-legend { display: flex; gap: 16px; margin-top: 12px; padding: 8px 12px; background: #fafafa; border-radius: 4px; font-size: 12px; color: #666; flex-wrap: wrap; }
+.diff-legend span { display: flex; align-items: center; gap: 4px; }
+.diff-legend .legend-box { display: inline-block; width: 16px; height: 12px; border-radius: 2px; }
+.diff-legend .legend-added { background: #bbf7d0; border: 2px solid #22c55e; }
+.diff-legend .legend-removed { background: #fecaca; border: 2px solid #ef4444; }
+.diff-legend .legend-modified { background: #fde68a; border: 2px solid #f59e0b; }
+
+/* 版本比对 Collabora 双视图 */
+.compare-viewer-container { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 16px; }
+.compare-viewer-panel { border: 1px solid #d9d9d9; border-radius: 6px; overflow: hidden; background: #e8e8e8; }
+.compare-viewer-panel .compare-viewer-header { padding: 8px 14px; background: #fafafa; border-bottom: 1px solid #d9d9d9; font-size: 13px; font-weight: 600; color: #333; display: flex; justify-content: space-between; align-items: center; }
+.compare-viewer-panel .compare-viewer-header .version-tag { display: inline-block; padding: 1px 8px; border-radius: 3px; font-size: 11px; font-weight: 600; color: #fff; }
+.compare-viewer-panel .compare-viewer-header .version-tag.old { background: #999; }
+.compare-viewer-panel .compare-viewer-header .version-tag.new { background: #CC0E3A; }
+.compare-viewer-panel iframe { width: 100%; height: 65vh; min-height: 450px; border: none; display: block; }
+.compare-viewer-loading { display: flex; flex-direction: column; align-items: center; justify-content: center; height: 65vh; min-height: 450px; color: #666; gap: 10px; }
+.compare-viewer-loading .spinner { width: 36px; height: 36px; border: 3px solid #f3f3f3; border-top: 3px solid #CC0E3A; border-radius: 50%; animation: docspin 1s linear infinite; }
+.compare-viewer-empty { display: flex; flex-direction: column; align-items: center; justify-content: center; height: 65vh; min-height: 450px; color: #999; gap: 8px; font-size: 14px; }
+.compare-viewer-empty .icon { font-size: 48px; }
+.compare-diff-summary { margin-top: 16px; border: 1px solid #e8e8e8; border-radius: 6px; overflow: hidden; }
+.compare-diff-summary .summary-header { padding: 10px 14px; background: #fafafa; border-bottom: 1px solid #e8e8e8; font-size: 13px; font-weight: 600; color: #333; cursor: pointer; display: flex; align-items: center; gap: 8px; user-select: none; }
+.compare-diff-summary .summary-header:hover { background: #f0f0f0; }
+.compare-diff-summary .summary-body { padding: 12px 14px; max-height: 400px; overflow-y: auto; }
+
+/* 开关组件 */
+.switch { position: relative; display: inline-block; width: 40px; height: 20px; }
+.switch input { opacity: 0; width: 0; height: 0; }
+.switch .slider { position: absolute; cursor: pointer; top: 0; left: 0; right: 0; bottom: 0; background: #ccc; border-radius: 20px; transition: 0.3s; }
+.switch .slider:before { position: absolute; content: ''; height: 16px; width: 16px; left: 2px; bottom: 2px; background: #fff; border-radius: 50%; transition: 0.3s; }
+.switch input:checked + .slider { background: #CC0E3A; }
+.switch input:checked + .slider:before { transform: translateX(20px); }
+.switch-row { display: flex; align-items: center; gap: 8px; }
+</style>
+{/block}
+
+{block name="content"}
+<div class="revision-page">
+    <!-- 顶部操作栏 -->
+    <div class="revision-topbar">
+        <div class="revision-topbar-left">
+            <button class="back-btn" @click="goBack" title="返回GxP文档列表">←</button>
+            <span class="doc-title">{{ draftData.doc_name || '文档修订' }}</span>
+            <span class="revision-badge">修订中</span>
+            <span class="version-info" v-if="sourceVersion">
+                <span class="old-version">{{ sourceVersion }}</span>
+                <span class="arrow">→</span>
+                <span class="new-version">{{ draftData.doc_version }}</span>
+            </span>
+        </div>
+        <div class="revision-topbar-right">
+            <span style="font-size: 12px; color: #999;" v-if="lastAutoSave">自动保存于 {{ lastAutoSave }}</span>
+            <button class="top-btn" @click="saveDraft" :disabled="saving">
+                {{ saving ? '保存中...' : '💾 保存' }}
+            </button>
+            <button class="top-btn top-btn-success" @click="submitForReview" v-if="canSubmit" :disabled="submitting">
+                {{ submitting ? '提交中...' : '✓ 提交审核' }}
+            </button>
+            <button class="top-btn top-btn-warning" @click="withdrawDraft" v-if="canWithdraw">撤回</button>
+        </div>
+    </div>
+
+    <!-- 主体 -->
+    <div class="revision-body">
+        <!-- 左侧Tab -->
+        <div class="revision-tabs">
+            <div class="revision-tab" :class="{active: activeTab === 'compare'}" @click="activeTab = 'compare'">
+                <span class="tab-icon">🔍</span> 版本比对
+            </div>
+            <div class="revision-tab" :class="{active: activeTab === 'basic'}" @click="activeTab = 'basic'">
+                <span class="tab-icon">📋</span> 基础信息
+            </div>
+            <div class="revision-tab" :class="{active: activeTab === 'content'}" @click="switchTab('content')">
+                <span class="tab-icon">📝</span> 正文内容
+            </div>
+            <div class="revision-tab" :class="{active: activeTab === 'attachment'}" @click="switchTab('attachment')">
+                <span class="tab-icon">📎</span> 附件资料
+                <span class="tab-badge" v-if="attachments.length > 0">{{ attachments.length }}</span>
+            </div>
+            <div class="revision-tab" :class="{active: activeTab === 'related'}" @click="switchTab('related')">
+                <span class="tab-icon">🔗</span> 关联文件
+                <span class="tab-badge" v-if="relatedDocs.length > 0">{{ relatedDocs.length }}</span>
+            </div>
+            <div class="revision-tab" :class="{active: activeTab === 'approval'}" @click="switchTab('approval')">
+                <span class="tab-icon">✅</span> 审批流程
+            </div>
+            <div class="revision-tab" :class="{active: activeTab === 'audit'}" @click="switchTab('audit')">
+                <span class="tab-icon">📊</span> 操作记录
+            </div>
+        </div>
+
+        <!-- 右侧内容 -->
+        <div class="revision-content">
+
+            <!-- Tab 0: 版本比对（默认显示） -->
+            <div class="tab-panel" :class="{active: activeTab === 'compare'}">
+                <div class="form-section">
+                    <div class="form-section-title">🔍 历史版本比对</div>
+                    <p style="color: #666; font-size: 13px; margin-bottom: 16px;">
+                        选择一个历史版本与当前修订进行对比，差异将以不同颜色标记：<span class="diff-added">新增内容</span>、<span class="diff-removed">删除内容</span>、<span class="diff-modified">修改内容</span>
+                    </p>
+
+                    <!-- 版本选择工具栏 -->
+                    <div class="version-compare-toolbar">
+                        <label>历史版本：</label>
+                        <select v-model="compareVersionId">
+                            <option value="">请选择要对比的历史版本</option>
+                            <option v-for="v in versionHistory" :key="v.id" :value="v.id">
+                                {{ v.doc_version }} - {{ v.status_text }} ({{ v.drafter_name }}, {{ v.create_time }})
+                            </option>
+                        </select>
+                        <button class="compare-btn" @click="compareVersions" :disabled="!compareVersionId || comparing">
+                            {{ comparing ? '对比中...' : '开始对比' }}
+                        </button>
+                    </div>
+
+                    <!-- 对比结果：Collabora 双视图 -->
+                    <div v-if="compareViewersReady || diffResult" class="version-compare-panel">
+                        <div class="compare-viewer-container">
+                            <!-- 左侧：历史版本 Collabora 预览 -->
+                            <div class="compare-viewer-panel">
+                                <div class="compare-viewer-header">
+                                    <span>📄 历史版本</span>
+                                    <span class="version-tag old">{{ diffResult ? diffResult.oldVersion : compareOldVersionLabel }}</span>
+                                </div>
+                                <div v-if="compareOldLoading" class="compare-viewer-loading">
+                                    <div class="spinner"></div>
+                                    <div>正在加载历史版本文档...</div>
+                                </div>
+                                <div v-else-if="!compareOldViewerReady" class="compare-viewer-empty">
+                                    <div class="icon">📄</div>
+                                    <div>无法加载历史版本文档</div>
+                                </div>
+                                <iframe v-show="compareOldViewerReady" :src="compareOldCollaboraUrl"
+                                        :key="'old-' + compareVersionId" @load="compareOldLoading = false"></iframe>
+                            </div>
+                            <!-- 右侧：当前修订 Collabora 预览 -->
+                            <div class="compare-viewer-panel">
+                                <div class="compare-viewer-header">
+                                    <span>📝 当前修订</span>
+                                    <span class="version-tag new">{{ diffResult ? diffResult.newVersion : compareNewVersionLabel }}</span>
+                                </div>
+                                <div v-if="compareNewLoading" class="compare-viewer-loading">
+                                    <div class="spinner"></div>
+                                    <div>正在加载当前修订文档...</div>
+                                </div>
+                                <div v-else-if="!compareNewViewerReady" class="compare-viewer-empty">
+                                    <div class="icon">📝</div>
+                                    <div>无法加载当前修订文档</div>
+                                </div>
+                                <iframe v-show="compareNewViewerReady" :src="compareNewCollaboraUrl"
+                                        :key="'new-' + draftId" @load="compareNewLoading = false"></iframe>
+                            </div>
+                        </div>
+                        <!-- 文本差异摘要（文本 diff 可能稍后加载） -->
+                        <div class="compare-diff-summary" v-if="diffResult">
+                            <div class="summary-header" @click="showDiffDetail = !showDiffDetail">
+                                <span>{{ showDiffDetail ? '▼' : '▶' }} 文本差异摘要</span>
+                            </div>
+                            <div class="summary-body" v-show="showDiffDetail">
+                                <div class="diff-container">
+                                    <div class="diff-panel">
+                                        <div class="diff-panel-header">
+                                            <span>历史版本</span>
+                                            <span class="version-tag old">{{ diffResult.oldVersion }}</span>
+                                        </div>
+                                        <div class="diff-panel-body" v-html="diffResult.oldHtml"></div>
+                                    </div>
+                                    <div class="diff-panel">
+                                        <div class="diff-panel-header">
+                                            <span>当前修订</span>
+                                            <span class="version-tag new">{{ diffResult.newVersion }}</span>
+                                        </div>
+                                        <div class="diff-panel-body" v-html="diffResult.newHtml"></div>
+                                    </div>
+                                </div>
+                                <div class="diff-legend">
+                                    <span><span class="legend-box legend-added"></span> 新增内容</span>
+                                    <span><span class="legend-box legend-removed"></span> 删除内容</span>
+                                    <span><span class="legend-box legend-modified"></span> 修改内容</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 无对比时的提示 -->
+                    <div v-if="!diffResult && !comparing && !compareViewersReady" style="text-align: center; padding: 40px; color: #999;">
+                        <div style="font-size: 48px; margin-bottom: 12px;">🔍</div>
+                        <div>请选择历史版本并点击"开始对比"</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Tab 1: 基础信息 -->
+            <div class="tab-panel" :class="{active: activeTab === 'basic'}">
+                <div class="form-section">
+                    <div class="form-section-title">基本信息</div>
+                    <div class="form-grid">
+                        <div class="form-field">
+                            <label class="required">文件名称</label>
+                            <input type="text" v-model="draftData.doc_name" placeholder="请输入文件名称" maxlength="200">
+                        </div>
+                        <div class="form-field">
+                            <label>文件编号</label>
+                            <input type="text" v-model="draftData.doc_code" placeholder="文件编号" disabled>
+                            <span class="field-hint">修订时文件编号保持不变</span>
+                        </div>
+                        <div class="form-field">
+                            <label>版本号</label>
+                            <input type="text" v-model="draftData.doc_version" placeholder="版本号" disabled>
+                            <span class="field-hint">版本号已自动升版</span>
+                        </div>
+                        <div class="form-field">
+                            <label>文档分类</label>
+                            <input type="text" :value="draftData.category_name" disabled>
+                        </div>
+                        <div class="form-field">
+                            <label>文档类型</label>
+                            <select v-model="draftData.doc_type">
+                                <option value="">请选择类型</option>
+                                <option value="management">管理文件</option>
+                                <option value="technical">技术文件</option>
+                                <option value="sop">标准操作规程</option>
+                                <option value="record">记录表单</option>
+                                <option value="inspection">检验规程</option>
+                                <option value="process">工艺规程</option>
+                                <option value="validation">验证文件</option>
+                                <option value="external">外来文件</option>
+                            </select>
+                        </div>
+                        <div class="form-field">
+                            <label>密级</label>
+                            <select v-model="draftData.security_level">
+                                <option value="public">公开</option>
+                                <option value="internal">内部</option>
+                                <option value="controlled">受控</option>
+                                <option value="confidential">机密</option>
+                                <option value="top_secret">绝密</option>
+                            </select>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="form-section">
+                    <div class="form-section-title">文件描述</div>
+                    <div class="form-grid">
+                        <div class="form-field full-width">
+                            <label>文件目的</label>
+                            <textarea v-model="draftData.doc_purpose" placeholder="请输入文件目的"></textarea>
+                        </div>
+                        <div class="form-field full-width">
+                            <label>适用范围</label>
+                            <textarea v-model="draftData.apply_scope" placeholder="请输入适用范围"></textarea>
+                        </div>
+                        <div class="form-field full-width">
+                            <label>文件摘要</label>
+                            <textarea v-model="draftData.doc_summary" placeholder="请输入文件摘要"></textarea>
+                        </div>
+                        <div class="form-field">
+                            <label>关键词</label>
+                            <input type="text" v-model="draftData.keywords" placeholder="多个关键词用逗号分隔">
+                        </div>
+                        <div class="form-field">
+                            <label>预计生效日期</label>
+                            <input type="date" v-model="draftData.expected_effect_date">
+                        </div>
+                    </div>
+                </div>
+
+                <div class="form-section">
+                    <div class="form-section-title">管理选项</div>
+                    <div class="form-grid">
+                        <div class="form-field">
+                            <label>是否需要培训</label>
+                            <div class="switch-row">
+                                <label class="switch">
+                                    <input type="checkbox" v-model="draftData.need_training" :true-value="1" :false-value="0">
+                                    <span class="slider"></span>
+                                </label>
+                                <span>{{ draftData.need_training ? '是' : '否' }}</span>
+                            </div>
+                        </div>
+                        <div class="form-field">
+                            <label>是否需要定期复核</label>
+                            <div class="switch-row">
+                                <label class="switch">
+                                    <input type="checkbox" v-model="draftData.need_periodic_review" :true-value="1" :false-value="0">
+                                    <span class="slider"></span>
+                                </label>
+                                <span>{{ draftData.need_periodic_review ? '是' : '否' }}</span>
+                            </div>
+                        </div>
+                        <div class="form-field" v-if="draftData.need_periodic_review">
+                            <label>复核周期（天）</label>
+                            <input type="number" v-model.number="draftData.review_cycle" placeholder="如：365">
+                        </div>
+                        <div class="form-field">
+                            <label>是否允许打印</label>
+                            <div class="switch-row">
+                                <label class="switch">
+                                    <input type="checkbox" v-model="draftData.allow_print" :true-value="1" :false-value="0">
+                                    <span class="slider"></span>
+                                </label>
+                                <span>{{ draftData.allow_print ? '是' : '否' }}</span>
+                            </div>
+                        </div>
+                        <div class="form-field">
+                            <label>是否允许下载</label>
+                            <div class="switch-row">
+                                <label class="switch">
+                                    <input type="checkbox" v-model="draftData.allow_download" :true-value="1" :false-value="0">
+                                    <span class="slider"></span>
+                                </label>
+                                <span>{{ draftData.allow_download ? '是' : '否' }}</span>
+                            </div>
+                        </div>
+                        <div class="form-field full-width">
+                            <label>备注说明</label>
+                            <textarea v-model="draftData.remark" placeholder="请输入备注说明"></textarea>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Tab 2: 正文内容（Collabora Online） -->
+            <div class="tab-panel" :class="{active: activeTab === 'content'}">
+                <div class="form-section">
+                    <div class="form-section-title" style="display: flex; justify-content: space-between; align-items: center;">
+                        <span>📝 正文编辑</span>
+                        <div style="display: flex; gap: 8px; align-items: center;">
+                            <span v-if="docFileName" style="font-size:12px;color:#999;margin-right:8px">{{ docFileName }}</span>
+                            <button class="top-btn" @click="refreshDocument" :disabled="docRefreshing" style="font-size: 12px;">
+                                {{ docRefreshing ? '加载中...' : '重新加载' }}
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="doc-viewer-area" ref="docViewer">
+                        <!-- 加载中 -->
+                        <div v-if="docLoading" class="doc-loading">
+                            <div class="spinner"></div>
+                            <div>{{ docLoadingText }}</div>
+                        </div>
+
+                        <!-- 无文档 -->
+                        <div v-else-if="!docReady" class="doc-no-template">
+                            <div class="icon">📄</div>
+                            <div style="font-size:16px;margin-bottom:8px;">暂无可编辑文档</div>
+                            <div v-if="draftData.copy_from_id">正在准备修订文档，请点击"重新加载"按钮</div>
+                            <div v-else>文档准备中，请点击"重新加载"按钮</div>
+                        </div>
+
+                        <!-- Collabora 文档编辑器 -->
+                        <iframe v-show="docReady" :src="collaboraUrl" :key="iframeKey"
+                                ref="docIframe" @load="onDocLoad"></iframe>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Tab 3: 附件资料 -->
+            <div class="tab-panel" :class="{active: activeTab === 'attachment'}">
+                <div class="form-section">
+                    <div class="form-section-title">📎 附件资料（从原文档继承）</div>
+
+                    <!-- 上传区域 -->
+                    <div class="upload-drop-zone"
+                         :class="{dragover: uploadDragover}"
+                         @click="triggerUpload"
+                         @dragover.prevent="uploadDragover = true"
+                         @dragleave="uploadDragover = false"
+                         @drop.prevent="handleFileDrop"
+                         style="margin-bottom: 16px; padding: 20px;">
+                        <div style="font-size: 32px; margin-bottom: 8px;">📤</div>
+                        <div style="color: #666; font-size: 13px;">点击或拖拽上传新附件</div>
+                        <div style="color: #999; font-size: 12px; margin-top: 4px;">支持常见文件格式，最大 50MB</div>
+                    </div>
+                    <input type="file" ref="fileInput" style="display: none;" @change="handleFileSelect">
+
+                    <!-- 附件列表 -->
+                    <div v-if="attachments.length === 0" style="text-align: center; padding: 24px; color: #999;">
+                        暂无附件
+                    </div>
+                    <div v-for="att in attachments" :key="att.id" class="attachment-item">
+                        <span class="attachment-icon">{{ getFileIcon(att.file_extension) }}</span>
+                        <div class="attachment-info">
+                            <div class="file-name">{{ att.original_filename || att.attachment_name }}</div>
+                            <div class="file-meta">
+                                <span>{{ att.file_extension }}</span>
+                                <span>{{ formatFileSize(att.file_size) }}</span>
+                                <span>{{ att.attachment_type }}</span>
+                            </div>
+                        </div>
+                        <div class="attachment-actions">
+                            <button @click="downloadAttachment(att.id)">下载</button>
+                            <button class="danger" @click="deleteAttachment(att.id)">删除</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Tab 4: 关联文件 -->
+            <div class="tab-panel" :class="{active: activeTab === 'related'}">
+                <div class="form-section">
+                    <div class="form-section-title">🔗 关联文件（从原文档继承）</div>
+
+                    <!-- 添加关联文件 -->
+                    <div style="display: flex; gap: 8px; margin-bottom: 16px;">
+                        <input type="text" v-model="newRelatedKeyword" placeholder="搜索已生效文档..." style="flex: 1; padding: 6px 12px; border: 1px solid #d9d9d9; border-radius: 4px;">
+                        <select v-model="newRelatedType" style="padding: 6px 12px; border: 1px solid #d9d9d9; border-radius: 4px;">
+                            <option value="">选择类型</option>
+                            <option value="sop">SOP</option>
+                            <option value="record_form">记录表单</option>
+                            <option value="inspection">检验规程</option>
+                            <option value="process">工艺规程</option>
+                            <option value="validation_plan">验证方案</option>
+                            <option value="validation_report">验证报告</option>
+                            <option value="external_regulation">外部法规</option>
+                            <option value="deviation">偏差</option>
+                            <option value="change">变更</option>
+                            <option value="capa">CAPA</option>
+                        </select>
+                        <button class="top-btn top-btn-primary" @click="searchAndAddRelated" :disabled="!newRelatedKeyword">搜索添加</button>
+                    </div>
+
+                    <!-- 搜索结果 -->
+                    <div v-if="relatedSearchResults.length > 0" style="margin-bottom: 16px; border: 1px solid #e8e8e8; border-radius: 6px; padding: 8px;">
+                        <div style="font-size: 12px; color: #999; margin-bottom: 8px;">搜索结果（点击添加）：</div>
+                        <div v-for="doc in relatedSearchResults" :key="doc.id"
+                             @click="addRelatedDoc(doc)"
+                             style="padding: 8px; cursor: pointer; border-bottom: 1px solid #f0f0f0; font-size: 13px;">
+                            <strong>{{ doc.doc_code }}</strong> - {{ doc.doc_name }} ({{ doc.doc_version }})
+                        </div>
+                    </div>
+
+                    <!-- 关联文件列表 -->
+                    <div v-if="relatedDocs.length === 0" style="text-align: center; padding: 24px; color: #999;">
+                        暂无关联文件
+                    </div>
+                    <div v-for="rel in relatedDocs" :key="rel.id" class="related-doc-item">
+                        <span style="font-size: 18px;">🔗</span>
+                        <div style="flex: 1;">
+                            <div style="font-size: 13px; font-weight: 500;">{{ rel.related_doc_code }} - {{ rel.related_doc_name }}</div>
+                            <div style="font-size: 11px; color: #999;">{{ rel.related_type }} | {{ rel.related_doc_version }}</div>
+                        </div>
+                        <button class="top-btn" style="padding: 3px 10px; font-size: 12px;" @click="removeRelatedDoc(rel.id)">移除</button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Tab 5: 审批流程 -->
+            <div class="tab-panel" :class="{active: activeTab === 'approval'}">
+                <div class="form-section">
+                    <div class="form-section-title">✅ 审批流程</div>
+                    <p style="color: #666; font-size: 13px; margin-bottom: 16px;">
+                        修订审批流程继承自原文档分类配置。如需修改，请在提交审核前调整。
+                    </p>
+
+                    <div v-if="approvalNodes.length === 0" style="text-align: center; padding: 24px; color: #999;">
+                        暂未配置审批流程
+                    </div>
+                    <div class="flow-node-list">
+                        <div v-for="(node, idx) in approvalNodes" :key="idx"
+                             class="flow-node-item"
+                             :class="{disabled: !node.enabled, required: node.required}">
+                            <div class="flow-node-order">{{ node.node_order }}</div>
+                            <div class="flow-node-content">
+                                <div class="flow-node-row">
+                                    <strong style="font-size: 14px;">{{ node.node_name }}</strong>
+                                    <span v-if="node.required" style="color: #CC0E3A; font-size: 12px;">（必选）</span>
+                                    <span v-if="!node.enabled" style="color: #999; font-size: 12px;">（已禁用）</span>
+                                </div>
+                                <div class="flow-node-row">
+                                    <label>处理角色：</label>
+                                    <span style="font-size: 13px;">{{ node.handler_role }}</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Tab 6: 操作记录 -->
+            <div class="tab-panel" :class="{active: activeTab === 'audit'}">
+                <div class="form-section">
+                    <div class="form-section-title">📊 操作记录</div>
+                    <table class="audit-log-table" v-if="auditLogs.length > 0">
+                        <thead>
+                            <tr>
+                                <th width="120">操作时间</th>
+                                <th width="100">操作类型</th>
+                                <th>操作内容</th>
+                                <th width="80">操作人</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr v-for="log in auditLogs" :key="log.id">
+                                <td>{{ log.operate_time }}</td>
+                                <td>{{ log.operate_type }}</td>
+                                <td>{{ log.operate_object }}</td>
+                                <td>{{ log.operator_name }}</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                    <div v-else style="text-align: center; padding: 24px; color: #999;">
+                        暂无操作记录
+                    </div>
+                </div>
+            </div>
+
+        </div>
+    </div>
+</div>
+{/block}
+
+{block name="script"}
+<script>
+// =============================================
+// 修订页面数据
+// =============================================
+const revisionPageData = {
+    draftId: {$doc_id|default=0},
+    activeTab: 'compare',
+    draftData: {
+        id: 0, doc_name: '', doc_code: '', doc_version: '', category_id: null,
+        category_name: '', doc_type: '', security_level: 'internal',
+        doc_purpose: '', apply_scope: '', doc_summary: '', keywords: '',
+        expected_effect_date: '', need_training: 0, need_periodic_review: 0,
+        review_cycle: null, allow_print: 1, allow_download: 1, remark: '',
+        status: 'draft', copy_from_id: 0, create_method: 'revision',
+    },
+    sourceVersion: '',
+    contentBody: '',
+    wordCount: 0,
+    // Collabora 文档查看相关
+    docLoading: false,
+    docLoadingText: '正在准备文档...',
+    docReady: false,
+    collaboraUrl: '',
+    docFileName: '',
+    docRefreshing: false,
+    iframeKey: 0,
+    docViewerInitialized: false,
+    attachments: [],
+    relatedDocs: [],
+    approvalNodes: [],
+    auditLogs: [],
+    saving: false,
+    submitting: false,
+    lastAutoSave: '',
+    uploadDragover: false,
+    // 版本比对
+    versionHistory: [],
+    compareVersionId: '',
+    comparing: false,
+    diffResult: null,
+    // 版本比对 Collabora 双视图
+    compareOldViewerReady: false,
+    compareOldCollaboraUrl: '',
+    compareOldLoading: false,
+    compareNewViewerReady: false,
+    compareNewCollaboraUrl: '',
+    compareNewLoading: false,
+    compareOldVersionLabel: '',
+    compareNewVersionLabel: '',
+    showDiffDetail: false,
+    compareViewersReady: false,
+    // 关联文件搜索
+    newRelatedKeyword: '',
+    newRelatedType: '',
+    relatedSearchResults: [],
+    // 自动保存定时器
+    autoSaveTimer: null,
+};
+
+// =============================================
+// 修订页面方法
+// =============================================
+const revisionPageMethods = {
+    /** 初始化 */
+    initRevision() {
+        if (this.draftId > 0) {
+            this.draftData.id = this.draftId;
+            this.loadDraftDetail();
+        }
+    },
+
+    /** 加载草稿详情 */
+    loadDraftDetail() {
+        axios.get('/dms/doc_draft/getDetail', {
+            params: { id: this.draftId }
+        }).then(res => {
+            if (res.data.code === 200) {
+                const data = res.data.data;
+                // 确保 id 始终正确（防止 Object.keys 循环覆盖）
+                this.draftData.id = this.draftId;
+                // 填充表单数据
+                Object.keys(this.draftData).forEach(key => {
+                    if (data[key] !== undefined && data[key] !== null) {
+                        this.draftData[key] = data[key];
+                    }
+                });
+                // 正文内容
+                if (data.content && data.content.content_body) {
+                    this.contentBody = data.content.content_body;
+                    this.wordCount = this.stripHtml(this.contentBody).length;
+                }
+                // 附件
+                this.attachments = data.attachments || [];
+                // 关联文件
+                this.relatedDocs = data.related_docs || [];
+                // 审批节点
+                if (data.custom_approval_flow) {
+                    let flow = typeof data.custom_approval_flow === 'string'
+                        ? JSON.parse(data.custom_approval_flow) : data.custom_approval_flow;
+                    this.approvalNodes = flow.nodes || [];
+                }
+                // 记录来源版本
+                if (data.copy_from_id) {
+                    this.loadSourceVersion(data.copy_from_id);
+                }
+                // 加载版本历史
+                this.loadVersionHistory();
+                // 加载审计日志
+                this.loadAuditLogs();
+                // 启动自动保存
+                this.startAutoSave();
+
+                // 如果当前在正文内容 tab，初始化 Collabora 文档查看器
+                if (this.activeTab === 'content') {
+                    this.$nextTick(() => {
+                        this.initDocViewer();
+                    });
+                }
+            } else {
+                antd.message.error(res.data.msg || '加载失败');
+            }
+        }).catch(err => {
+            console.error('加载草稿详情失败:', err);
+            antd.message.error('加载失败');
+        });
+    },
+
+    /** 加载源文档版本号 */
+    loadSourceVersion(sourceId) {
+        axios.get('/dms/doc_draft/getDetail', {
+            params: { id: sourceId }
+        }).then(res => {
+            if (res.data.code === 200) {
+                this.sourceVersion = res.data.data.doc_version || '';
+            }
+        }).catch(() => {});
+    },
+
+    /** 加载版本历史 */
+    loadVersionHistory() {
+        if (!this.draftData.doc_code) return;
+        axios.get('/dms/gxp_document/getVersionHistory', {
+            params: { doc_code: this.draftData.doc_code, current_id: this.draftId }
+        }).then(res => {
+            if (res.data.code === 200) {
+                this.versionHistory = res.data.data || [];
+            }
+        });
+    },
+
+    /** 加载审计日志 */
+    loadAuditLogs() {
+        axios.get('/dms/doc_draft/getAuditLogs', {
+            params: { draft_id: this.draftId, page: 1, limit: 50 }
+        }).then(res => {
+            if (res.data.code === 200) {
+                this.auditLogs = res.data.data.list || [];
+            }
+        }).catch(() => {});
+    },
+
+    /** 切换Tab */
+    switchTab(tab) {
+        this.activeTab = tab;
+        // 切换到正文内容 tab 时，延迟初始化 Collabora 文档查看器
+        if (tab === 'content' && this.draftId > 0 && !this.docViewerInitialized) {
+            this.$nextTick(() => {
+                this.initDocViewer();
+            });
+        }
+    },
+
+    /** 保存草稿 */
+    saveDraft() {
+        this.saving = true;
+        const data = { ...this.draftData };
+        // Collabora 模式下正文通过 .docx 文件保存，无需传递 content_body
+        data.content_type = 'docx';
+
+        axios.post('/dms/doc_draft/save', data).then(res => {
+            if (res.data.code === 200) {
+                antd.message.success('保存成功');
+                if (!this.draftData.id && res.data.data.id) {
+                    this.draftId = res.data.data.id;
+                    this.draftData.id = res.data.data.id;
+                }
+            } else {
+                antd.message.error(res.data.msg || '保存失败');
+            }
+        }).catch(err => {
+            console.error('保存失败:', err);
+            antd.message.error('保存失败');
+        }).finally(() => {
+            this.saving = false;
+        });
+    },
+
+    /** 提交审核 */
+    submitForReview() {
+        if (!confirm('确定要提交审核吗？提交后将进入审批流程。')) return;
+        this.submitting = true;
+
+        // 先保存再提交（Collabora 模式下正文通过 .docx 文件保存）
+        const data = { ...this.draftData };
+        data.content_type = 'docx';
+
+        axios.post('/dms/doc_draft/save', data).then(res => {
+            if (res.data.code === 200) {
+                // 保存成功后提交审核
+                return axios.post('/dms/doc_draft/submitReview', {
+                    id: this.draftId,
+                    opinion: '文档修订提交'
+                });
+            } else {
+                throw new Error(res.data.msg || '保存失败');
+            }
+        }).then(res => {
+            if (res && res.data.code === 200) {
+                antd.message.success('提交审核成功');
+                setTimeout(() => { this.goBack(); }, 1500);
+            } else if (res) {
+                antd.message.error(res.data.msg || '提交失败');
+            }
+        }).catch(err => {
+            antd.message.error(err.message || '提交失败');
+        }).finally(() => {
+            this.submitting = false;
+        });
+    },
+
+    /** 撤回 */
+    withdrawDraft() {
+        const reason = prompt('请输入撤回原因：');
+        if (!reason) return;
+        axios.post('/dms/doc_draft/withdraw', {
+            id: this.draftId,
+            reason: reason
+        }).then(res => {
+            if (res.data.code === 200) {
+                antd.message.success('撤回成功');
+                this.draftData.status = 'withdrawn';
+            } else {
+                antd.message.error(res.data.msg || '撤回失败');
+            }
+        });
+    },
+
+    // ========== Collabora 文档查看器 ==========
+
+    /** 初始化文档查看器 */
+    initDocViewer() {
+        if (this.docViewerInitialized) return;
+        if (!this.draftId) return;
+
+        this.docViewerInitialized = true;
+        this.docLoading = true;
+        this.docLoadingText = '正在准备文档...';
+        this.createWorkCopy();
+    },
+
+    /** 创建工作副本 */
+    createWorkCopy() {
+        this.docLoadingText = '正在准备文档...';
+        console.log('[createWorkCopy] 开始创建, draft_id=' + this.draftId);
+
+        axios.post('/dms/doc_draft/createWorkCopy', {
+            draft_id: this.draftId
+        }, {
+            timeout: 60000
+        }).then(res => {
+            console.log('[createWorkCopy] 响应:', res.data);
+            if (res.data.code === 200) {
+                const data = res.data.data;
+                this.docFileName = data.file_name;
+                this.buildCollaboraUrl();
+                this.docReady = true;
+            } else {
+                antd.message.warning(res.data.msg || '无法准备文档，请检查是否已选择模板或上传文件');
+            }
+        }).catch(err => {
+            console.error('[createWorkCopy] 失败:', err);
+            if (err.code === 'ECONNABORTED') {
+                antd.message.error('文档加载超时（60s），请重试');
+            } else {
+                antd.message.error('文档加载失败：' + (err.message || '未知错误'));
+            }
+        }).finally(() => {
+            this.docLoading = false;
+        });
+    },
+
+    /** 构建 Collabora URL */
+    buildCollaboraUrl(cacheBust) {
+        // ★ WOPI 主机必须容器内可达，见 gxp_document/detail.html 同名方法注释
+        const collaboraHost = 'http://localhost:9980';
+        const wopiHost = window.WOPI_HOST || 'host.docker.internal';
+        const wopiPort = window.location.port || '8085';
+        let wopiSrcUrl = 'http://' + wopiHost + ':' + wopiPort + '/wopi/handleDocDraft/' + this.draftId;
+        if (cacheBust) {
+            wopiSrcUrl += '/v' + Date.now();
+        }
+        const wopiSrc = encodeURIComponent(wopiSrcUrl);
+        this.collaboraUrl = collaboraHost + '/browser/dist/cool.html?WOPISrc=' + wopiSrc + '&lang=zh-CN';
+        console.log('[buildCollaboraUrl] WOPI Src:', decodeURIComponent(wopiSrc));
+        console.log('[buildCollaboraUrl] 完整 Collabora URL:', this.collaboraUrl);
+    },
+
+    /** Collabora iframe 加载完成 */
+    onDocLoad() {
+        console.log('[onDocLoad] Collabora iframe 加载完成, 时间:', new Date().toLocaleTimeString(), 'iframeKey:', this.iframeKey);
+    },
+
+    /** 重新加载文档 */
+    refreshDocument() {
+        if (!this.draftId) {
+            antd.message.warning('请先保存草稿');
+            return;
+        }
+
+        this.docRefreshing = true;
+        console.log('[refreshDocument] 开始重新加载, draft_id=' + this.draftId);
+
+        // 先尝试 createWorkCopy（修订草稿已有 work_file_path 时会直接返回）
+        axios.post('/dms/doc_draft/createWorkCopy', {
+            draft_id: this.draftId
+        }, {
+            timeout: 60000
+        }).then(res => {
+            if (res.data && res.data.code === 200 && res.data.data) {
+                antd.message.success('文档已加载');
+                // 强制销毁旧 Collabora 会话
+                this.docReady = false;
+                this.collaboraUrl = 'about:blank';
+                this.docFileName = res.data.data.file_name;
+                this.docLoading = true;
+                this.docLoadingText = '文档已加载，正在刷新...';
+                this.$nextTick(() => {
+                    setTimeout(() => {
+                        this.iframeKey++;
+                        this.buildCollaboraUrl(true);
+                        this.docReady = true;
+                        this.docLoading = false;
+                    }, 500);
+                });
+            } else {
+                const msg = (res.data && res.data.msg) ? res.data.msg : '加载失败，请检查后端日志';
+                antd.message.error(msg);
+            }
+        }).catch(err => {
+            console.error('[refreshDocument] 失败:', err);
+            if (err.code === 'ECONNABORTED') {
+                antd.message.error('请求超时（60s），请重试');
+            } else {
+                antd.message.error('加载文档失败：' + (err.message || '未知错误'));
+            }
+        }).finally(() => {
+            this.docRefreshing = false;
+        });
+    },
+
+    /** 去除HTML标签计算纯文本 */
+    stripHtml(html) {
+        const tmp = document.createElement('div');
+        tmp.innerHTML = html;
+        return tmp.textContent || tmp.innerText || '';
+    },
+
+    /** 启动自动保存 */
+    startAutoSave() {
+        if (this.autoSaveTimer) clearInterval(this.autoSaveTimer);
+        this.autoSaveTimer = setInterval(() => {
+            if (this.draftId > 0) {
+                // Collabora 模式下自动保存仅更新 last_save_time，正文通过 .docx 文件保存
+                axios.post('/dms/doc_draft/autoSave', {
+                    id: this.draftId,
+                    content_type: 'docx'
+                }).then(res => {
+                    if (res.data.code === 200) {
+                        this.lastAutoSave = new Date().toLocaleTimeString();
+                    }
+                }).catch(() => {});
+            }
+        }, 60000); // 每60秒自动保存
+    },
+
+    // ========== 版本比对 ==========
+
+    /** 执行版本比对 - 使用 Collabora 双视图 + 文本差异摘要 */
+    compareVersions() {
+        if (!this.compareVersionId) {
+            antd.message.warning('请选择要对比的历史版本');
+            return;
+        }
+        this.comparing = true;
+        this.diffResult = null;
+        this.showDiffDetail = false;
+
+        // 重置 Collabora 视图状态
+        this.compareViewersReady = false;
+        this.compareOldViewerReady = false;
+        this.compareOldLoading = true;
+        this.compareOldCollaboraUrl = '';
+        this.compareNewViewerReady = false;
+        this.compareNewLoading = true;
+        this.compareNewCollaboraUrl = '';
+
+        // 1) 确保两个版本都有 work_file_path（并行调用 createWorkCopy）
+        Promise.all([
+            axios.post('/dms/doc_draft/createWorkCopy', { draft_id: this.compareVersionId }, { timeout: 60000 }),
+            axios.post('/dms/doc_draft/createWorkCopy', { draft_id: this.draftId }, { timeout: 60000 })
+        ]).then(([oldCopyRes, newCopyRes]) => {
+            if (oldCopyRes.data.code !== 200 || newCopyRes.data.code !== 200) {
+                const msg = (oldCopyRes.data.code !== 200 ? oldCopyRes.data.msg : newCopyRes.data.msg) || '无法准备文档';
+                antd.message.error(msg);
+                this.comparing = false;
+                return;
+            }
+
+            // 2) 构建两个版本的 Collabora URL（只读模式）
+            this.compareOldVersionLabel = 'V' + this.compareVersionId;
+            this.compareNewVersionLabel = this.draftData.doc_version || '当前修订';
+            this.buildCompareCollaboraUrls();
+            this.compareOldViewerReady = true;
+            this.compareNewViewerReady = true;
+            this.compareViewersReady = true;
+
+            // 3) 并行获取文本内容用于差异摘要
+            Promise.all([
+                axios.get('/dms/gxp_document/getVersionContent', { params: { draft_id: this.compareVersionId } }),
+                axios.get('/dms/gxp_document/getVersionContent', { params: { draft_id: this.draftId } })
+            ]).then(([oldRes, newRes]) => {
+                if (oldRes.data.code === 200 && newRes.data.code === 200) {
+                    const oldData = oldRes.data.data;
+                    const newData = newRes.data.data;
+                    const oldHtml = oldData.content_html || '';
+                    const newHtml = newData.content_html || '';
+                    const diff = this.computeDiff(oldHtml, newHtml);
+                    this.diffResult = {
+                        oldVersion: oldData.draft ? oldData.draft.doc_version : '历史版本',
+                        newVersion: this.draftData.doc_version || '当前修订',
+                        oldHtml: diff.oldHtml,
+                        newHtml: diff.newHtml,
+                    };
+                }
+            }).catch(() => {
+                console.warn('[compareVersions] 文本差异提取失败，仅显示文档视图');
+            });
+        }).catch(err => {
+            console.error('[compareVersions] 准备文档失败:', err);
+            antd.message.error('准备文档失败：' + (err.message || '未知错误'));
+        }).finally(() => {
+            this.comparing = false;
+        });
+    },
+
+    /** 构建版本比对的 Collabora URL（双只读模式） */
+    buildCompareCollaboraUrls() {
+        // ★ WOPI 主机必须容器内可达，见 gxp_document/detail.html 同名方法注释
+        const collaboraHost = 'http://localhost:9980';
+        const wopiHost = window.WOPI_HOST || 'host.docker.internal';
+        const wopiPort = window.location.port || '8085';
+        const wopiBase = 'http://' + wopiHost + ':' + wopiPort;
+        const ts = Date.now();
+
+        // 历史版本（只读 + cache buster）
+        const oldWopiSrc = encodeURIComponent(
+            wopiBase + '/wopi/handleDocDraft/' + this.compareVersionId + '/v' + ts + '?readonly=1'
+        );
+        this.compareOldCollaboraUrl = collaboraHost + '/browser/dist/cool.html?WOPISrc=' + oldWopiSrc + '&lang=zh-CN';
+
+        // 当前修订（只读 + 不同 cache buster 避免冲突）
+        const newWopiSrc = encodeURIComponent(
+            wopiBase + '/wopi/handleDocDraft/' + this.draftId + '/v' + (ts + 1) + '?readonly=1'
+        );
+        this.compareNewCollaboraUrl = collaboraHost + '/browser/dist/cool.html?WOPISrc=' + newWopiSrc + '&lang=zh-CN';
+    },
+
+    /** 简易HTML Diff算法 - 基于段落级别的比较 */
+    computeDiff(oldHtml, newHtml) {
+        // 将HTML按段落/行分割
+        const oldText = this.htmlToParagraphs(oldHtml);
+        const newText = this.htmlToParagraphs(newHtml);
+
+        // 使用LCS（最长公共子序列）进行diff
+        const lcs = this.lcsDiff(oldText, newText);
+
+        // 构建带标记的HTML
+        let oldResult = '';
+        let newResult = '';
+
+        lcs.forEach(item => {
+            if (item.type === 'equal') {
+                oldResult += '<p>' + this.escapeHtml(item.oldLine) + '</p>';
+                newResult += '<p>' + this.escapeHtml(item.newLine) + '</p>';
+            } else if (item.type === 'removed') {
+                oldResult += '<p class="diff-removed">− ' + this.escapeHtml(item.oldLine) + '</p>';
+                newResult += '<p class="diff-placeholder-removed">（此处有内容被删除）</p>';
+            } else if (item.type === 'added') {
+                oldResult += '<p class="diff-placeholder-added">（此处有新增内容）</p>';
+                newResult += '<p class="diff-added">+ ' + this.escapeHtml(item.newLine) + '</p>';
+            } else if (item.type === 'modified') {
+                oldResult += '<p class="diff-modified">− ' + this.escapeHtml(item.oldLine) + '</p>';
+                newResult += '<p class="diff-modified">+ ' + this.escapeHtml(item.newLine) + '</p>';
+            }
+        });
+
+        return { oldHtml: oldResult || '<p style="color:#999;">（无内容）</p>', newHtml: newResult || '<p style="color:#999;">（无内容）</p>' };
+    },
+
+    /** HTML转段落数组 */
+    htmlToParagraphs(html) {
+        if (!html) return [];
+        // 去掉HTML标签，按换行/段落分割
+        const tmp = document.createElement('div');
+        tmp.innerHTML = html;
+        const text = tmp.innerText || tmp.textContent || '';
+        return text.split(/\n+/).map(line => line.trim()).filter(line => line.length > 0);
+    },
+
+    /** LCS Diff 算法 */
+    lcsDiff(oldLines, newLines) {
+        const m = oldLines.length;
+        const n = newLines.length;
+        const result = [];
+
+        // 构建LCS表
+        const dp = Array(m + 1).fill(null).map(() => Array(n + 1).fill(0));
+        for (let i = 1; i <= m; i++) {
+            for (let j = 1; j <= n; j++) {
+                if (oldLines[i-1] === newLines[j-1]) {
+                    dp[i][j] = dp[i-1][j-1] + 1;
+                } else {
+                    dp[i][j] = Math.max(dp[i-1][j], dp[i][j-1]);
+                }
+            }
+        }
+
+        // 回溯生成diff
+        let i = m, j = n;
+        const diffs = [];
+        while (i > 0 || j > 0) {
+            if (i > 0 && j > 0 && oldLines[i-1] === newLines[j-1]) {
+                diffs.unshift({ type: 'equal', oldLine: oldLines[i-1], newLine: newLines[j-1] });
+                i--; j--;
+            } else if (j > 0 && (i === 0 || dp[i][j-1] >= dp[i-1][j])) {
+                diffs.unshift({ type: 'added', newLine: newLines[j-1] });
+                j--;
+            } else if (i > 0) {
+                diffs.unshift({ type: 'removed', oldLine: oldLines[i-1] });
+                i--;
+            }
+        }
+
+        // 合并连续的 removed 段 + added 段为 modified（使"修改"识别更准确）
+        const merged = [];
+        let k = 0;
+        while (k < diffs.length) {
+            if (diffs[k].type === 'removed') {
+                const removedRun = [];
+                while (k < diffs.length && diffs[k].type === 'removed') { removedRun.push(diffs[k]); k++; }
+                const addedRun = [];
+                while (k < diffs.length && diffs[k].type === 'added') { addedRun.push(diffs[k]); k++; }
+                const paired = Math.min(removedRun.length, addedRun.length);
+                for (let p = 0; p < paired; p++) {
+                    merged.push({ type: 'modified', oldLine: removedRun[p].oldLine, newLine: addedRun[p].newLine });
+                }
+                for (let p = paired; p < removedRun.length; p++) merged.push(removedRun[p]);
+                for (let p = paired; p < addedRun.length; p++) merged.push(addedRun[p]);
+            } else {
+                merged.push(diffs[k]);
+                k++;
+            }
+        }
+
+        return merged;
+    },
+
+    /** HTML转义 */
+    escapeHtml(text) {
+        const div = document.createElement('div');
+        div.textContent = text;
+        return div.innerHTML;
+    },
+
+    // ========== 附件管理 ==========
+
+    triggerUpload() {
+        this.$refs.fileInput && this.$refs.fileInput.click();
+    },
+
+    handleFileSelect(e) {
+        const file = e.target.files[0];
+        if (file) this.uploadFile(file);
+    },
+
+    handleFileDrop(e) {
+        this.uploadDragover = false;
+        const file = e.dataTransfer.files[0];
+        if (file) this.uploadFile(file);
+    },
+
+    uploadFile(file) {
+        const formData = new FormData();
+        formData.append('draft_id', this.draftId);
+        formData.append('attachment_file', file);
+        formData.append('attachment_name', file.name.replace(/\.[^.]+$/, ''));
+        formData.append('attachment_type', 'other');
+
+        axios.post('/dms/doc_draft/uploadAttachment', formData, {
+            headers: { 'Content-Type': 'multipart/form-data' }
+        }).then(res => {
+            if (res.data.code === 200) {
+                antd.message.success('上传成功');
+                this.attachments.push(res.data.data);
+            } else {
+                antd.message.error(res.data.msg || '上传失败');
+            }
+        }).catch(() => {
+            antd.message.error('上传失败');
+        });
+    },
+
+    downloadAttachment(id) {
+        window.open('/dms/gxp_document/download?attachment_id=' + id);
+    },
+
+    deleteAttachment(id) {
+        if (!confirm('确定要删除此附件吗？')) return;
+        axios.post('/dms/doc_draft/deleteAttachment', { id }).then(res => {
+            if (res.data.code === 200) {
+                this.attachments = this.attachments.filter(a => a.id !== id);
+                antd.message.success('删除成功');
+            } else {
+                antd.message.error(res.data.msg || '删除失败');
+            }
+        });
+    },
+
+    // ========== 关联文件 ==========
+
+    searchAndAddRelated() {
+        if (!this.newRelatedKeyword) return;
+        axios.get('/dms/doc_draft/searchDocuments', {
+            params: { keyword: this.newRelatedKeyword, limit: 5 }
+        }).then(res => {
+            if (res.data.code === 200) {
+                this.relatedSearchResults = res.data.data || [];
+                if (this.relatedSearchResults.length === 0) {
+                    antd.message.info('未找到匹配的文档');
+                }
+            }
+        });
+    },
+
+    addRelatedDoc(doc) {
+        if (!this.newRelatedType) {
+            antd.message.warning('请先选择关联类型');
+            return;
+        }
+        axios.post('/dms/doc_draft/addRelatedDoc', {
+            draft_id: this.draftId,
+            related_doc_id: doc.id,
+            related_doc_code: doc.doc_code,
+            related_doc_name: doc.doc_name,
+            related_type: this.newRelatedType,
+        }).then(res => {
+            if (res.data.code === 200) {
+                this.relatedDocs.push(res.data.data);
+                this.relatedSearchResults = [];
+                this.newRelatedKeyword = '';
+                antd.message.success('添加成功');
+            } else {
+                antd.message.error(res.data.msg || '添加失败');
+            }
+        });
+    },
+
+    removeRelatedDoc(id) {
+        if (!confirm('确定要移除此关联文件吗？')) return;
+        axios.post('/dms/doc_draft/removeRelatedDoc', { id }).then(res => {
+            if (res.data.code === 200) {
+                this.relatedDocs = this.relatedDocs.filter(r => r.id !== id);
+                antd.message.success('移除成功');
+            } else {
+                antd.message.error(res.data.msg || '移除失败');
+            }
+        });
+    },
+
+    // ========== 工具方法 ==========
+
+    getFileIcon(ext) {
+        if (!ext) return '📄';
+        ext = ext.toLowerCase().replace('.', '');
+        if (['doc', 'docx', 'dotx'].includes(ext)) return '📝';
+        if (['xls', 'xlsx', 'csv'].includes(ext)) return '📊';
+        if (['ppt', 'pptx'].includes(ext)) return '📑';
+        if (['pdf'].includes(ext)) return '📕';
+        if (['jpg', 'jpeg', 'png', 'gif', 'bmp'].includes(ext)) return '🖼️';
+        return '📄';
+    },
+
+    formatFileSize(bytes) {
+        if (!bytes || bytes <= 0) return '-';
+        const units = ['B', 'KB', 'MB', 'GB'];
+        let idx = 0, size = bytes;
+        while (size >= 1024 && idx < units.length - 1) { size /= 1024; idx++; }
+        return size.toFixed(idx === 0 ? 0 : 1) + ' ' + units[idx];
+    },
+
+    goBack() {
+        window.location.href = '/dms/gxp_document/index';
+    },
+};
+
+// 合并到全局配置
+Object.assign(window.appConfig.data, revisionPageData);
+Object.assign(window.appConfig.methods, revisionPageMethods);
+
+// 计算属性
+window.appConfig.computed = Object.assign(window.appConfig.computed || {}, {
+    canSubmit() {
+        var hasId = this.draftData.id || this.draftId;
+        var status = this.draftData.status || 'draft';
+        return hasId && ['draft', 'saved', 'withdrawn', 'rejected'].includes(status);
+    },
+    canWithdraw() {
+        var hasId = this.draftData.id || this.draftId;
+        var status = this.draftData.status;
+        return hasId && ['pending_review', 'reviewing'].includes(status);
+    },
+});
+
+// 页面加载时初始化
+window.appConfig.mounted = function() {
+    this.initRevision();
+};
+</script>
+{/block}

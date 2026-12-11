@@ -1,0 +1,1671 @@
+{extend name="common/layout" /}
+
+{block name="title"}生产批记录管理 - 文件全生命周期管理系统{/block}
+
+{block name="current_top_menu"}file_lifecycle{/block}
+
+{block name="current_menu"}record_production_batch{/block}
+
+{block name="css"}
+<style>
+/* =============================================
+   记录管理 - 生产批记录管理
+   视觉规范沿用 record_issue / record_reprint（白卡面板 + 方角红按钮）
+   ============================================= */
+.record-page { display: flex; height: calc(100vh - 60px); gap: 16px; padding: 16px; }
+
+.doc-list-panel { flex: 1; background: #fff; border-radius: 8px; box-shadow: 0 2px 8px rgba(0,0,0,0.06); display: flex; flex-direction: column; overflow: hidden; min-width: 0; }
+.list-header { padding: 16px 20px; border-bottom: 1px solid #f0f0f0; }
+.list-header h3 { margin: 0 0 12px 0; font-size: 16px; font-weight: 600; color: #333; }
+.list-header .header-subtitle { font-size: 13px; color: #999; font-weight: normal; margin-left: 8px; }
+
+/* 搜索区域 */
+.search-row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.search-input-wrapper { display: flex; flex: 1; min-width: 250px; max-width: 450px; }
+.search-input {
+    flex: 1; padding: 7px 12px; border: 1px solid #d9d9d9; border-radius: 6px 0 0 6px;
+    font-size: 14px; transition: border-color 0.2s; background: #fff;
+}
+.search-input:focus { border-color: #CC0E3A; outline: none; box-shadow: 0 0 0 2px rgba(204,14,58,0.1); }
+.search-input::placeholder { color: #bbb; }
+.search-btn {
+    padding: 7px 20px; background: #CC0E3A; color: #fff; border: 1px solid #CC0E3A;
+    border-radius: 0 6px 6px 0; cursor: pointer; font-size: 14px; white-space: nowrap;
+    transition: background 0.2s;
+}
+.search-btn:hover { background: #a00b2f; }
+.search-select {
+    padding: 7px 12px; border: 1px solid #d9d9d9; border-radius: 6px;
+    font-size: 13px; background: #fff; color: #333; min-width: 130px;
+}
+.search-select:focus { border-color: #CC0E3A; outline: none; box-shadow: 0 0 0 2px rgba(204,14,58,0.1); }
+.search-date {
+    padding: 6px 10px; border: 1px solid #d9d9d9; border-radius: 6px;
+    font-size: 13px; background: #fff; color: #333;
+}
+.search-date:focus { border-color: #CC0E3A; outline: none; box-shadow: 0 0 0 2px rgba(204,14,58,0.1); }
+.date-sep { color: #bbb; font-size: 13px; }
+
+/* 操作栏 */
+.action-bar { display: flex; align-items: center; justify-content: space-between; padding: 10px 20px; border-bottom: 1px solid #f0f0f0; }
+.action-bar-left { display: flex; align-items: center; gap: 8px; }
+.action-bar-right { display: flex; align-items: center; gap: 8px; font-size: 13px; color: #999; }
+.action-btn {
+    display: inline-flex; align-items: center; gap: 4px; padding: 6px 14px;
+    border: 1px solid #d9d9d9; border-radius: 6px; background: #fff; cursor: pointer;
+    font-size: 13px; transition: all 0.2s; text-decoration: none;
+}
+.action-btn:hover { border-color: #CC0E3A; color: #CC0E3A; }
+.btn-primary {
+    display: inline-flex; align-items: center; gap: 4px; padding: 7px 18px;
+    background: #CC0E3A; color: #fff; border: 1px solid #CC0E3A; border-radius: 6px;
+    cursor: pointer; font-size: 13px; transition: background 0.2s;
+}
+.btn-primary:hover { background: #a00b2f; }
+.btn-primary:disabled { background: #d9a6b4; border-color: #d9a6b4; cursor: not-allowed; }
+
+/* 表格 */
+.list-body { flex: 1; overflow: auto; padding: 0; }
+.doc-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.doc-table th, .doc-table td { padding: 10px 12px; border-bottom: 1px solid #f0f0f0; text-align: left; white-space: nowrap; }
+.doc-table th { background: #fafafa; font-weight: 600; color: #333; position: sticky; top: 0; z-index: 1; }
+.doc-table tbody tr { transition: background 0.15s; }
+.doc-table tbody tr:hover { background: #fafafa; }
+.doc-name-link { color: #CC0E3A; cursor: pointer; text-decoration: none; font-weight: 500; }
+.doc-name-link:hover { text-decoration: underline; }
+
+/* 状态标签 */
+.status-tag { display: inline-block; padding: 2px 8px; border-radius: 4px; font-size: 12px; line-height: 1.6; }
+.status-pending_review { background: #fff7e6; color: #fa8c16; border: 1px solid #ffd591; }
+.status-reviewing { background: #e6f7ff; color: #1890ff; border: 1px solid #91d5ff; }
+.status-pending_issue { background: #f6ffed; color: #389e0d; border: 1px solid #b7eb8f; }
+
+/* 操作列 */
+.op-link { color: #CC0E3A; cursor: pointer; margin-right: 8px; font-size: 13px; background: none; border: none; padding: 0; text-decoration: none; }
+.op-link:hover { text-decoration: underline; }
+.op-link.danger { color: #ff4d4f; }
+.op-empty { color: #ccc; font-size: 12px; }
+
+/* 提示条 */
+.tip-bar { padding: 8px 20px; background: #f0f7ff; border-bottom: 1px solid #d0e4ff; font-size: 12px; color: #0958d9; }
+
+/* 加载与空态 */
+.loading-mask { text-align: center; padding: 60px 0; color: #999; font-size: 14px; }
+.empty-data { text-align: center; padding: 60px 20px; color: #999; }
+.empty-data .empty-icon { font-size: 48px; margin-bottom: 12px; }
+
+/* ============ 弹窗 ============ */
+.modal-mask { position: fixed; inset: 0; background: rgba(0,0,0,0.45); z-index: 1000; display: flex; align-items: center; justify-content: center; }
+.modal-box { background: #fff; border-radius: 8px; width: 720px; max-width: 94vw; max-height: 86vh; box-shadow: 0 8px 32px rgba(0,0,0,0.16); display: flex; flex-direction: column; }
+.modal-box.wide { width: 880px; }
+.modal-header { padding: 16px 20px; border-bottom: 1px solid #f0f0f0; font-size: 16px; font-weight: 600; color: #333; display: flex; align-items: center; justify-content: space-between; }
+.modal-close { background: none; border: none; font-size: 20px; color: #999; cursor: pointer; line-height: 1; }
+.modal-close:hover { color: #CC0E3A; }
+.modal-body { padding: 20px; overflow-y: auto; }
+.modal-footer { padding: 12px 20px; border-top: 1px solid #f0f0f0; display: flex; justify-content: flex-end; gap: 8px; }
+.btn-default { padding: 7px 18px; background: #fff; color: #666; border: 1px solid #d9d9d9; border-radius: 6px; cursor: pointer; font-size: 13px; }
+.btn-default:hover { border-color: #999; }
+
+/* 表单 */
+.form-item { margin-bottom: 16px; }
+.form-item label { display: block; margin-bottom: 6px; font-size: 13px; color: #333; font-weight: 500; }
+.form-item label .req { color: #CC0E3A; margin-left: 2px; }
+.form-input {
+    width: 100%; box-sizing: border-box; padding: 8px 12px; border: 1px solid #d9d9d9;
+    border-radius: 6px; font-size: 13px; background: #fff; color: #333;
+}
+.form-input:focus { border-color: #CC0E3A; outline: none; box-shadow: 0 0 0 2px rgba(204,14,58,0.1); }
+.form-input[readonly] { background: #fafafa; color: #666; cursor: not-allowed; }
+.form-input::placeholder { color: #bbb; }
+.form-hint { font-size: 12px; color: #999; margin-top: 4px; line-height: 1.5; }
+.form-row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+
+/* 模板下拉（可搜索） */
+.combo { position: relative; }
+.combo-input { width: 100%; box-sizing: border-box; padding: 8px 30px 8px 12px; border: 1px solid #d9d9d9; border-radius: 6px; font-size: 13px; }
+.combo-input:focus { border-color: #CC0E3A; outline: none; box-shadow: 0 0 0 2px rgba(204,14,58,0.1); }
+.combo-arrow { position: absolute; right: 10px; top: 50%; transform: translateY(-50%); color: #bbb; pointer-events: none; font-size: 12px; }
+.combo-list {
+    position: absolute; top: calc(100% + 4px); left: 0; right: 0; max-height: 240px; overflow-y: auto;
+    background: #fff; border: 1px solid #e8e8e8; border-radius: 6px; box-shadow: 0 4px 16px rgba(0,0,0,0.12); z-index: 20;
+}
+.combo-item { padding: 8px 12px; font-size: 13px; cursor: pointer; border-bottom: 1px solid #f7f7f7; }
+.combo-item:last-child { border-bottom: none; }
+.combo-item:hover { background: #fff5f7; }
+.combo-item.selected { background: #fff5f7; color: #CC0E3A; font-weight: 500; }
+.combo-item .ci-code { color: #999; font-size: 12px; margin-right: 6px; }
+.combo-empty { padding: 14px 12px; font-size: 13px; color: #999; text-align: center; }
+
+/* 明细分节 */
+.detail-section { margin-bottom: 20px; }
+.detail-section:last-child { margin-bottom: 0; }
+.detail-section h4 { margin: 0 0 10px 0; font-size: 14px; font-weight: 600; color: #333; padding-left: 8px; border-left: 3px solid #CC0E3A; }
+.info-grid { display: grid; grid-template-columns: 92px 1fr 92px 1fr; gap: 8px 12px; font-size: 13px; padding: 12px; background: #fafafa; border-radius: 6px; }
+.info-grid .label { color: #999; }
+.info-grid .value { color: #333; font-weight: 500; word-break: break-all; }
+.info-grid .full { grid-column: 2 / 5; }
+
+/* 简单表格（打印日志等明细列表） */
+.step-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+.step-table th, .step-table td { padding: 8px 10px; border: 1px solid #f0f0f0; text-align: left; vertical-align: top; }
+.step-table th { background: #fafafa; font-weight: 600; color: #333; }
+
+/* 审批进度时间线 */.flow-timeline { padding: 4px 0; }
+.flow-step { display: flex; gap: 12px; }
+.flow-dot-col { display: flex; flex-direction: column; align-items: center; }
+.flow-dot {
+    width: 24px; height: 24px; border-radius: 50%; display: flex; align-items: center; justify-content: center;
+    font-size: 12px; font-weight: 600; flex-shrink: 0;
+    background: #f5f5f5; color: #bbb; border: 1px solid #e8e8e8;
+}
+.flow-dot.approved { background: #f6ffed; color: #389e0d; border-color: #b7eb8f; }
+.flow-dot.processing { background: #e6f7ff; color: #1890ff; border-color: #91d5ff; }
+.flow-dot.rejected { background: #fff1f0; color: #ff4d4f; border-color: #ffccc7; }
+.flow-line { width: 2px; flex: 1; background: #f0f0f0; min-height: 20px; }
+.flow-line.done { background: #b7eb8f; }
+.flow-content { padding-bottom: 16px; flex: 1; min-width: 0; }
+.flow-title { font-size: 13px; font-weight: 600; color: #333; margin-bottom: 4px; }
+.flow-meta { font-size: 12px; color: #999; }
+.flow-tasks { margin-top: 6px; display: flex; flex-wrap: wrap; gap: 6px; }
+.flow-task-tag { font-size: 12px; padding: 1px 8px; border-radius: 10px; background: #f5f5f5; color: #666; }
+.flow-task-tag.approved { background: #f6ffed; color: #389e0d; }
+.flow-task-tag.rejected { background: #fff1f0; color: #ff4d4f; }
+.flow-task-tag.pending { background: #fff7e6; color: #fa8c16; }
+.flow-empty { font-size: 13px; color: #999; padding: 12px; background: #fafafa; border-radius: 6px; }
+
+/* 审批操作区 */
+.approval-box { margin-top: 16px; padding: 14px; background: #f0f7ff; border: 1px solid #d0e4ff; border-radius: 6px; }
+.approval-box .ab-title { font-size: 13px; color: #0958d9; font-weight: 600; margin-bottom: 10px; }
+.approval-textarea {
+    width: 100%; box-sizing: border-box; min-height: 64px; padding: 8px 12px; border: 1px solid #d9d9d9;
+    border-radius: 6px; font-size: 13px; resize: vertical; font-family: inherit;
+}
+.approval-textarea:focus { border-color: #CC0E3A; outline: none; }
+.approval-btns { margin-top: 10px; display: flex; justify-content: flex-end; gap: 8px; }
+.btn-reject { padding: 7px 18px; background: #fff; color: #ff4d4f; border: 1px solid #ffccc7; border-radius: 6px; cursor: pointer; font-size: 13px; }
+.btn-reject:hover { background: #fff1f0; }
+</style>
+{/block}
+
+{block name="content"}
+<div class="record-page">
+    <div class="doc-list-panel">
+        <!-- 头部：标题 + 搜索 -->
+        <div class="list-header">
+            <h3>生产批记录管理 <span class="header-subtitle">按批次创建、审批的生产批记录台账</span></h3>
+            <div class="search-row">
+                <div class="search-input-wrapper">
+                    <input type="text" class="search-input" placeholder="请输入记录编号 / 生产批号 / 产品名称 / 模板名称" v-model="searchKeyword" @keyup.enter="searchList">
+                    <button class="search-btn" @click="searchList">搜索</button>
+                </div>
+                <select class="search-select" v-model="searchStatus" @change="searchList">
+                    <option value="">全部状态</option>
+                    <option value="pending_review">待审核</option>
+                    <option value="reviewing">审核中</option>
+                    <option value="pending_issue">已审核待发放</option>
+                </select>
+                <input type="date" class="search-date" v-model="searchDateFrom" @change="searchList">
+                <span class="date-sep">至</span>
+                <input type="date" class="search-date" v-model="searchDateTo" @change="searchList">
+            </div>
+        </div>
+
+        <!-- 提示条 -->
+        <div class="tip-bar">
+            记录编号 = 所选批记录模板文档编号 + 年月(YYYYMM) + 4 位流水号；创建后状态为「待审核」，提交审核后按 WF202611290001 流程审批，审批全部通过后变更为「已审核待发放」。
+        </div>
+
+        <!-- 操作栏 -->
+        <div class="action-bar">
+            <div class="action-bar-left">
+                <button class="btn-primary" @click="openCreate">＋ 新增生产批记录</button>
+                <button class="action-btn" @click="loadList">↻ 刷新</button>
+            </div>
+            <div class="action-bar-right">共 {{ total }} 条记录</div>
+        </div>
+
+        <!-- 列表 -->
+        <div class="list-body">
+            <div v-if="loading" class="loading-mask">加载中...</div>
+
+            <table class="doc-table" v-else>
+                <thead>
+                    <tr>
+                        <th width="50">序号</th>
+                        <th>记录编号</th>
+                        <th>生产批号</th>
+                        <th>产品名称规格</th>
+                        <th>发放对象</th>
+                        <th>状态</th>
+                        <th>创建人</th>
+                        <th width="150">创建时间</th>
+                        <th width="200">操作</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr v-for="(item, idx) in listData" :key="item.id">
+                        <td>{{ (page - 1) * pageSize + idx + 1 }}</td>
+                        <td>
+                            <a class="doc-name-link" @click="openDetail(item)">{{ item.record_no || '—' }}</a>
+                        </td>
+                        <td>{{ item.batch_no || '—' }}</td>
+                        <td>{{ item.product_name || '—' }}</td>
+                        <td>{{ item.issue_target_name || '—' }}</td>
+                        <td>
+                            <span class="status-tag" :class="'status-' + item.status">{{ item.status_text }}</span>
+                        </td>
+                        <td>{{ item.create_user_name || '—' }}</td>
+                        <td>{{ item.create_time || '—' }}</td>
+                        <td>
+                            <!-- 待审核：提交审核 / 编辑 / 删除 -->
+                            <template v-if="item.status === 'pending_review'">
+                                <button class="op-link" @click="submitAudit(item)">提交审核</button>
+                                <button class="op-link" @click="openEdit(item)">编辑</button>
+                                <button class="op-link danger" @click="removeRecord(item)">删除</button>
+                            </template>
+                            <!-- 审核中：仅审批人可处理（业务按钮不展示） -->
+                            <template v-else-if="item.status === 'reviewing'">
+                                <button v-if="item.my_pending_task" class="op-link" @click="openRowApproval(item)">审批</button>
+                                <span v-else class="op-empty">审核中</span>
+                            </template>
+                            <!-- 已审核待发放：按打印/补打授权状态切换按钮 -->
+                            <template v-else-if="item.status === 'pending_issue'">
+                                <!-- 打印申请审批中的审批人：可处理打印申请 -->
+                                <button v-if="item.my_print_task" class="op-link" @click="openPrintApproval(item)">打印审批</button>
+
+                                <!-- 未申请/已打印完：显示申请打印 -->
+                                <button v-if="item.can_apply_print" class="op-link" @click="applyPrint(item)">申请打印</button>
+
+                                <!-- 申请中且无待办：只展示状态 -->
+                                <span v-if="item.print_applying && !item.my_print_task" class="op-empty">打印申请中</span>
+
+                                <!-- 已获授权：显示打印 -->
+                                <button v-if="item.can_print" class="op-link" @click="doPrint(item)">打印</button>
+
+                                <!-- 打印授权已通过但尚未打印：提示待打印（任务同样出现在受控打印页） -->
+                                <a v-if="item.print_task_pending"
+                                   class="op-link"
+                                   style="font-weight:600;"
+                                   href="/dms/doc_print/index"
+                                   target="_blank"
+                                   title="审批已通过，可在受控打印中执行；本页「打印」按钮同样可用">待打印</a>
+
+                                <!-- 补打申请审批中的审批人 -->
+                                <button v-if="item.my_reprint_task" class="op-link" @click="openReprintApproval(item)">补打审批</button>
+
+                                <!-- 补打：未申请时显示「补打申请」 -->
+                                <button v-if="item.can_apply_reprint" class="op-link" @click="openReprintForm(item)">补打申请</button>
+
+                                <!-- 补打申请中且无待办：只展示状态 -->
+                                <span v-if="item.reprint_applying && !item.my_reprint_task" class="op-empty">补打申请中</span>
+
+                                <!-- 已获补打授权：显示「补打」 -->
+                                <button v-if="item.can_reprint" class="op-link" @click="doReprint(item)">补打</button>
+
+                                <!-- 有打印/补打历史：查看打印日志 -->
+                                <button v-if="item.can_view_print_log" class="op-link" @click="openPrintLogs(item)">打印日志</button>
+
+                                <button class="op-link" @click="doRecycle(item)">回收</button>
+                            </template>
+                        </td>
+                    </tr>
+                    <tr v-if="listData.length === 0">
+                        <td colspan="9" class="empty-data">
+                            <div class="empty-icon">📦</div>
+                            <div>暂无生产批记录，点击右上角「新增生产批记录」开始创建</div>
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+
+        <!-- 分页 -->
+        <div class="action-bar" v-if="total > pageSize" style="border-top:1px solid #f0f0f0;border-bottom:none;">
+            <div class="action-bar-left"></div>
+            <div class="action-bar-right">
+                <button class="action-btn" :disabled="page <= 1" @click="gotoPage(page - 1)">上一页</button>
+                <span>{{ page }} / {{ Math.ceil(total / pageSize) || 1 }}</span>
+                <button class="action-btn" :disabled="page >= Math.ceil(total / pageSize)" @click="gotoPage(page + 1)">下一页</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== 新增 / 编辑弹窗 ==================== -->
+    <div class="modal-mask" v-if="formVisible" @click.self="closeForm">
+        <div class="modal-box">
+            <div class="modal-header">
+                <span>{{ formMode === 'edit' ? '编辑生产批记录' : '新增生产批记录' }}</span>
+                <button class="modal-close" @click="closeForm">×</button>
+            </div>
+            <div class="modal-body">
+                <!-- 产品名称/规格 -->
+                <div class="form-item">
+                    <label>产品名称/规格<span class="req">*</span></label>
+                    <input type="text" class="form-input" v-model="form.product_name"
+                           placeholder="请输入产品名称及规格，如：阿托伐他汀片 10mg">
+                </div>
+
+                <div class="form-row2">
+                    <!-- 产品批量 -->
+                    <div class="form-item">
+                        <label>产品批量<span class="req">*</span></label>
+                        <input type="text" class="form-input" v-model="form.product_batch_qty"
+                               placeholder="如：100万片">
+                    </div>
+
+                    <!-- 生产批号 -->
+                    <div class="form-item">
+                        <label>生产批号<span class="req">*</span></label>
+                        <input type="text" class="form-input" v-model="form.batch_no"
+                               placeholder="请输入生产批号，如：20261101">
+                    </div>
+                </div>
+
+                <!-- 记录发放对象（可搜索下拉单选，数据来源：用户数据） -->
+                <div class="form-item">
+                    <label>记录发放对象</label>
+                    <div class="combo">
+                        <input type="text" class="combo-input" v-model="userKeyword"
+                               :placeholder="form.issue_target_id ? selectedUserLabel : '输入姓名 / 用户名 / 部门搜索…'"
+                               @click="openUserDropdown" @focus="openUserDropdown" @input="searchUsers">
+                        <span class="combo-arrow">▾</span>
+                        <div class="combo-list" v-if="userDropdownOpen">
+                            <div class="combo-empty" v-if="userLoading">加载中...</div>
+                            <template v-else>
+                                <div class="combo-item"
+                                     v-for="u in userList"
+                                     :key="u.id"
+                                     :class="{selected: form.issue_target_id === u.id}"
+                                     @click="pickUser(u)">
+                                    {{ u.real_name || u.username }}
+                                    <span v-if="u.department_name" style="color:#999;font-size:12px;margin-left:6px;">{{ u.department_name }}</span>
+                                </div>
+                                <div class="combo-empty" v-if="userList.length === 0">
+                                    未找到匹配的用户（数据来源：系统用户）
+                                </div>
+                            </template>
+                        </div>
+                    </div>
+                    <div class="form-hint">
+                        数据来源：系统用户（已启用）。可输入姓名、用户名或部门检索，仅支持单选。
+                    </div>
+                </div>
+
+                <!-- 批记录模板（可搜索下拉单选） -->
+                <div class="form-item">
+                    <label>批记录模板<span class="req">*</span></label>
+                    <div class="combo">
+                        <input type="text" class="combo-input" v-model="templateKeyword"
+                               :placeholder="form.template_id ? selectedTemplateLabel : '输入文档名称或编号搜索…'"
+                               @click="openTemplateDropdown" @focus="openTemplateDropdown" @input="searchTemplates">
+                        <span class="combo-arrow">▾</span>
+                        <div class="combo-list" v-if="templateDropdownOpen">
+                            <div class="combo-empty" v-if="templateLoading">加载中...</div>
+                            <template v-else>
+                                <div class="combo-item"
+                                     v-for="t in templateList"
+                                     :key="t.id"
+                                     :class="{selected: form.template_id === t.id}"
+                                     @click="pickTemplate(t)">
+                                    <span class="ci-code">{{ t.doc_code }}</span>{{ t.doc_name }}
+                                </div>
+                                <div class="combo-empty" v-if="templateList.length === 0">
+                                    未找到匹配的批记录文档（数据来源：GxP文档中已生效的批记录文档）
+                                </div>
+                            </template>
+                        </div>
+                    </div>
+                    <div class="form-hint">
+                        数据来源：GxP 文档中「批记录」类文档（已生效）。可输入文档名称或编号检索，仅支持单选。
+                    </div>
+                </div>
+
+                <!-- 记录编号（自动生成） -->
+                <div class="form-item">
+                    <label>记录编号</label>
+                    <input type="text" class="form-input" :value="form.record_no || '选择批记录模板后自动生成'"
+                           readonly>
+                    <div class="form-hint">规则：所选模板文档编号 + 年月(YYYYMM) + 4 位流水号，保存时由系统生成。</div>
+                </div>
+
+                <!-- 备注 -->
+                <div class="form-item">
+                    <label>备注</label>
+                    <input type="text" class="form-input" v-model="form.remark" placeholder="选填">
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn-default" @click="closeForm">取消</button>
+                <button class="btn-primary" :disabled="saving" @click="saveRecord">
+                    {{ saving ? '保存中...' : '保存' }}
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== 明细弹窗 ==================== -->
+    <div class="modal-mask" v-if="detailVisible" @click.self="closeDetail">
+        <div class="modal-box wide">
+            <div class="modal-header">
+                <span>生产批记录明细</span>
+                <button class="modal-close" @click="closeDetail">×</button>
+            </div>
+            <div class="modal-body">
+                <div v-if="detailLoading" class="loading-mask">加载中...</div>
+
+                <template v-else>
+                    <!-- 基本信息 -->
+                    <div class="detail-section">
+                        <h4>基本信息</h4>
+                        <div class="info-grid">
+                            <span class="label">记录编号</span><span class="value">{{ detail.record.record_no || '—' }}</span>
+                            <span class="label">生产批号</span><span class="value">{{ detail.record.batch_no || '—' }}</span>
+                            <span class="label">产品名称规格</span><span class="value full">{{ detail.record.product_name || '—' }}</span>
+                            <span class="label">产品批量</span><span class="value">{{ detail.record.product_batch_qty || '—' }}</span>
+                            <span class="label">记录发放对象</span><span class="value">{{ detail.record.issue_target_name || '—' }}</span>
+                            <span class="label">状态</span>
+                            <span class="value">
+                                <span class="status-tag" :class="'status-' + detail.record.status">{{ detail.record.status_text }}</span>
+                            </span>
+                            <span class="label">批记录模板</span>
+                            <span class="value full">
+                                {{ detail.record.template_code || '' }} {{ detail.record.template_name || '—' }}
+                                <span v-if="detail.record.template_version" style="color:#999;font-weight:400;">（{{ detail.record.template_version }}）</span>
+                            </span>
+                            <span class="label">创建人</span><span class="value">{{ detail.record.create_user_name || '—' }}</span>
+                            <span class="label">创建时间</span><span class="value">{{ detail.record.create_time || '—' }}</span>
+                            <span class="label">提交时间</span><span class="value">{{ detail.record.submit_time || '—' }}</span>
+                            <span class="label">审批完成</span><span class="value">{{ detail.record.audit_time || '—' }}</span>
+                            <!-- 打印授权信息：仅已审核待发放的记录才展示 -->
+                            <template v-if="detail.record.status === 'pending_issue'">
+                                <span class="label">打印状态</span>
+                                <span class="value">
+                                    <span class="status-tag"
+                                          :class="detail.record.print_status === 'authorized' ? 'status-pending_issue'
+                                                : (detail.record.print_status === 'applying' ? 'status-reviewing' : 'status-pending_review')">
+                                        {{ detail.record.print_status_text || '待申请' }}
+                                    </span>
+                                    <span v-if="detail.record.print_total > 0" style="margin-left:8px;color:#999;font-weight:400;">
+                                        累计打印 {{ detail.record.print_total }} 次
+                                    </span>
+                                </span>
+                                <span class="label">打印申请</span>
+                                <span class="value full">
+                                    <template v-if="detail.record.print_apply_user_name">
+                                        {{ detail.record.print_apply_user_name }} 于 {{ detail.record.print_apply_time || '—' }} 申请
+                                    </template>
+                                    <span v-else style="color:#999;">—</span>
+                                </span>
+
+                                <!-- 补打状态：与打印状态并列展示 -->
+                                <span class="label">补打状态</span>
+                                <span class="value">
+                                    <span class="status-tag"
+                                          :class="detail.record.reprint_status === 'authorized' ? 'status-pending_issue'
+                                                : (detail.record.reprint_status === 'applying' ? 'status-reviewing' : 'status-pending_review')">
+                                        {{ detail.record.reprint_status_text || '待申请' }}
+                                    </span>
+                                    <span v-if="detail.record.reprint_total > 0" style="margin-left:8px;color:#999;font-weight:400;">
+                                        累计补打 {{ detail.record.reprint_total }} 次
+                                    </span>
+                                </span>
+                                <span class="label">补打页码</span>
+                                <span class="value">
+                                    <span v-if="detail.record.reprint_pages" style="color:#cf1322;font-weight:600;">
+                                        {{ detail.record.reprint_pages }}
+                                    </span>
+                                    <span v-else style="color:#999;">—</span>
+                                    <span v-if="detail.record.reprint_remark" style="margin-left:8px;color:#999;font-weight:400;">
+                                        （{{ detail.record.reprint_remark }}）
+                                    </span>
+                                </span>
+                                <span class="label">补打申请</span>
+                                <span class="value full">
+                                    <template v-if="detail.record.reprint_apply_user_name">
+                                        {{ detail.record.reprint_apply_user_name }} 于 {{ detail.record.reprint_apply_time || '—' }} 申请
+                                    </template>
+                                    <span v-else style="color:#999;">—</span>
+                                </span>
+                            </template>
+                            <span class="label">备注</span><span class="value full">{{ detail.record.remark || '—' }}</span>
+                        </div>
+                    </div>
+
+                    <!-- 打印记录 -->
+                    <div class="detail-section">
+                        <h4>打印记录</h4>
+                        <table v-if="detail.print_logs && detail.print_logs.length" class="step-table">
+                            <thead>
+                                <tr>
+                                    <th width="40">序号</th>
+                                    <th width="60">类型</th>
+                                    <th width="150">打印时间</th>
+                                    <th width="80">申请人</th>
+                                    <th width="80">打印人</th>
+                                    <th width="80">页码</th>
+                                    <th width="50">页数</th>
+                                    <th>条形码</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr v-for="log in detail.print_logs" :key="log.id">
+                                    <td>{{ log.seq }}</td>
+                                    <td>
+                                        <span class="status-tag"
+                                              :class="log.print_type === 'reprint' ? 'status-pending_review' : 'status-pending_issue'">
+                                            {{ log.print_type_text }}
+                                        </span>
+                                    </td>
+                                    <td>{{ log.print_time || '—' }}</td>
+                                    <td>{{ log.apply_user_name || '—' }}</td>
+                                    <td>{{ log.print_user_name || '—' }}</td>
+                                    <td>{{ log.page_range || '全部' }}</td>
+                                    <td>{{ log.page_count }}</td>
+                                    <td style="font-family:monospace;font-size:12px;">{{ log.barcode || '—' }}</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                        <div v-else class="flow-empty">暂无打印记录</div>
+                    </div>
+
+                    <!-- 签收记录 -->
+                    <div class="detail-section">
+                        <h4>签收记录</h4>
+                        <table v-if="detail.sign_logs && detail.sign_logs.length" class="step-table">
+                            <thead>
+                                <tr>
+                                    <th width="40">序号</th>
+                                    <th width="70">签收页码</th>
+                                    <th width="100">签收人</th>
+                                    <th width="150">签收时间</th>
+                                    <th width="140">签名编号</th>
+                                    <th>扫码内容</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr v-for="log in detail.sign_logs" :key="log.id">
+                                    <td>{{ log.seq }}</td>
+                                    <td>P{{ log.page_no }}</td>
+                                    <td>{{ log.signer_name || '—' }}</td>
+                                    <td>{{ log.sign_time || '—' }}</td>
+                                    <td style="font-family:monospace;font-size:12px;">{{ log.signature_no || '—' }}</td>
+                                    <td style="font-family:monospace;font-size:12px;">{{ log.barcode || '—' }}</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                        <div v-else class="flow-empty">暂无签收记录</div>
+                    </div>
+
+                    <!-- 回收记录 -->
+                    <div class="detail-section">
+                        <h4>回收记录</h4>
+                        <table v-if="detail.recycle_logs && detail.recycle_logs.length" class="step-table">
+                            <thead>
+                                <tr>
+                                    <th width="40">序号</th>
+                                    <th width="70">页码</th>
+                                    <th width="100">回收人</th>
+                                    <th width="150">回收时间</th>
+                                    <th>扫码内容</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr v-for="log in detail.recycle_logs" :key="log.id">
+                                    <td>{{ log.seq }}</td>
+                                    <td>P{{ log.page_no }}</td>
+                                    <td>{{ log.recycle_user_name || '—' }}</td>
+                                    <td>{{ log.recycle_time || '—' }}</td>
+                                    <td style="font-family:monospace;font-size:12px;">{{ log.barcode || '—' }}</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                        <div v-else class="flow-empty">暂无回收记录</div>
+                    </div>
+
+                    <!-- 审批进度 -->
+                    <div class="detail-section">
+                        <h4>审批进度</h4>
+                        <div v-if="!detail.progress || !detail.progress.nodes || detail.progress.nodes.length === 0" class="flow-empty">
+                            尚未提交审核，暂无审批进度
+                        </div>
+                        <div v-else>
+                            <div style="font-size:12px;color:#999;margin-bottom:10px;">
+                                流程实例：{{ detail.progress.instance.instance_code }}
+                                <span style="margin-left:12px;">发起人：{{ detail.progress.instance.initiator_name || '—' }}</span>
+                                <span style="margin-left:12px;">状态：
+                                    {{ detail.progress.instance.status === 'completed' ? '已完成'
+                                        : detail.progress.instance.status === 'rejected' ? '已退回' : '进行中' }}
+                                </span>
+                            </div>
+                            <div class="flow-timeline">
+                                <div class="flow-step" v-for="(n, nIdx) in detail.progress.nodes" :key="n.node_id">
+                                    <div class="flow-dot-col">
+                                        <div class="flow-dot" :class="n.status">
+                                            <span v-if="n.status === 'approved'">✓</span>
+                                            <span v-else-if="n.status === 'rejected'">✗</span>
+                                            <span v-else-if="n.status === 'processing'">●</span>
+                                            <span v-else>{{ nIdx + 1 }}</span>
+                                        </div>
+                                        <div class="flow-line" :class="{done: n.status === 'approved'}"
+                                             v-if="nIdx < detail.progress.nodes.length - 1"></div>
+                                    </div>
+                                    <div class="flow-content">
+                                        <div class="flow-title">{{ n.node_name }}</div>
+                                        <div class="flow-meta">
+                                            {{ n.status === 'approved' ? '已通过'
+                                                : n.status === 'rejected' ? '已退回'
+                                                : n.status === 'processing' ? '审批中' : '待审批' }}
+                                        </div>
+                                        <div class="flow-tasks" v-if="n.tasks && n.tasks.length">
+                                            <span class="flow-task-tag" v-for="t in n.tasks" :key="t.id" :class="t.status">
+                                                {{ t.assignee_name }} · {{ t.status_text }}
+                                                <template v-if="t.opinion">（{{ t.opinion }}）</template>
+                                            </span>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 审批操作区：创建审核 -->
+                    <div class="approval-box" v-if="detail.can_approve">
+                        <div class="ab-title">🔔 您有一条待审批任务，请填写意见后处理</div>
+                        <textarea class="approval-textarea" v-model="approvalOpinion"
+                                  placeholder="审批意见（退回时必须填写原因）"></textarea>
+                        <div class="approval-btns">
+                            <button class="btn-reject" :disabled="approvalSubmitting" @click="doApproval('reject', 'review')">退回</button>
+                            <button class="btn-primary" :disabled="approvalSubmitting" @click="doApproval('pass', 'review')">通过</button>
+                        </div>
+                    </div>
+
+                    <!-- 审批操作区：打印申请（与创建审核并列为两条独立流程） -->
+                    <div class="approval-box" v-if="detail.can_approve_print" style="background:#fff7e6;border-color:#ffd591;">
+                        <div class="ab-title" style="color:#d46b08;">🖨 您有一条打印申请待审批，通过后申请人方可打印</div>
+                        <textarea class="approval-textarea" v-model="approvalOpinion"
+                                  placeholder="审批意见（退回时必须填写原因）"></textarea>
+                        <div class="approval-btns">
+                            <button class="btn-reject" :disabled="approvalSubmitting" @click="doApproval('reject', 'print')">退回</button>
+                            <button class="btn-primary" :disabled="approvalSubmitting" @click="doApproval('pass', 'print')">通过</button>
+                        </div>
+                    </div>
+
+                    <!-- 审批操作区：补打申请（第三条独立流程） -->
+                    <div class="approval-box" v-if="detail.can_approve_reprint" style="background:#fff1f0;border-color:#ffccc7;">
+                        <div class="ab-title" style="color:#cf1322;">🖨 您有一条补打申请待审批，通过后申请人方可补打指定页码</div>
+                        <div style="font-size:12px;color:#8c8c8c;margin-bottom:8px;">
+                            补打页码：<b style="color:#cf1322;">{{ detail.record.reprint_pages || '—' }}</b>
+                            <span style="margin-left:12px;">备注：{{ detail.record.reprint_remark || '—' }}</span>
+                        </div>
+                        <textarea class="approval-textarea" v-model="approvalOpinion"
+                                  placeholder="审批意见（退回时必须填写原因）"></textarea>
+                        <div class="approval-btns">
+                            <button class="btn-reject" :disabled="approvalSubmitting" @click="doApproval('reject', 'reprint')">退回</button>
+                            <button class="btn-primary" :disabled="approvalSubmitting" @click="doApproval('pass', 'reprint')">通过</button>
+                        </div>
+                    </div>
+                </template>
+            </div>
+            <div class="modal-footer">
+                <button class="btn-default" @click="closeDetail">关闭</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== 补打申请弹窗 ==================== -->
+    <div class="modal-mask" v-if="reprintFormVisible" @click.self="closeReprintForm">
+        <div class="modal-box" style="width:560px;">
+            <div class="modal-header">
+                <span>补打申请</span>
+                <button class="modal-close" @click="closeReprintForm">×</button>
+            </div>
+            <div class="modal-body">
+                <div style="font-size:13px;color:#666;margin-bottom:16px;">
+                    记录编号：<b>{{ reprintForm.record_no || '—' }}</b>
+                    <span style="margin-left:16px;">生产批号：<b>{{ reprintForm.batch_no || '—' }}</b></span>
+                </div>
+
+                <!-- 需要补打的页码 -->
+                <div class="form-item">
+                    <label>补打页码<span class="req">*</span></label>
+                    <input type="text" class="form-input" v-model="reprintForm.pages"
+                           placeholder="如：2,5,7-9">
+                    <div class="form-hint">
+                        支持单个页码、多页用逗号分隔、连续页用区间表示。补打件将保留原页码编号。
+                    </div>
+                </div>
+
+                <!-- 备注说明 -->
+                <div class="form-item">
+                    <label>备注说明<span class="req">*</span></label>
+                    <textarea class="form-input" v-model="reprintForm.remark" rows="3"
+                              style="resize:vertical;font-family:inherit;"
+                              placeholder="请说明补打原因，如：原件污损，需补打第 3 页替换"></textarea>
+                    <div class="form-hint">补打原因需可追溯，审批人将据此判断是否批准。</div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn-default" @click="closeReprintForm">取消</button>
+                <button class="btn-primary" :disabled="reprintSubmitting" @click="doReprintApply">
+                    {{ reprintSubmitting ? '提交中...' : '提交' }}
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== 打印日志弹窗 ==================== -->
+    <div class="modal-mask" v-if="printLogVisible" @click.self="closePrintLogs">
+        <div class="modal-box">
+            <div class="modal-header">
+                <span>打印日志</span>
+                <button class="modal-close" @click="closePrintLogs">×</button>
+            </div>
+            <div class="modal-body">
+                <div style="font-size:13px;color:#666;margin-bottom:12px;">
+                    记录编号：<b>{{ printLogRecord.record_no || '—' }}</b>
+                    <span style="margin-left:16px;">生产批号：<b>{{ printLogRecord.batch_no || '—' }}</b></span>
+                </div>
+
+                <div v-if="printLogLoading" class="loading-mask">加载中...</div>
+
+                <table v-else class="step-table">
+                    <thead>
+                        <tr>
+                            <th width="50">序号</th>
+                            <th width="70">类型</th>
+                            <th width="150">打印时间</th>
+                            <th width="100">申请人</th>
+                            <th width="100">打印人</th>
+                            <th width="90">页码</th>
+                            <th width="60">页数</th>
+                            <th>条形码</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr v-for="log in printLogs" :key="log.id">
+                            <td>{{ log.seq }}</td>
+                            <td>
+                                <span class="status-tag"
+                                      :class="log.print_type === 'reprint' ? 'status-pending_review' : 'status-pending_issue'">
+                                    {{ log.print_type_text }}
+                                </span>
+                            </td>
+                            <td>{{ log.print_time }}</td>
+                            <td>{{ log.apply_user_name || '—' }}</td>
+                            <td>{{ log.print_user_name || '—' }}</td>
+                            <td>{{ log.page_range || '全部' }}</td>
+                            <td>{{ log.page_count }}</td>
+                            <td style="font-family:monospace;font-size:12px;">{{ log.barcode || '—' }}</td>
+                        </tr>
+                        <tr v-if="printLogs.length === 0">
+                            <td colspan="8" style="text-align:center;color:#999;padding:24px;">暂无打印记录</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+            <div class="modal-footer">
+                <button class="btn-default" @click="closePrintLogs">关闭</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== 回收弹窗 ==================== -->
+    <div class="modal-mask" v-if="recycleVisible" @click.self="closeRecycle">
+        <div class="modal-box" style="width:640px;">
+            <div class="modal-header">
+                <span>批记录回收</span>
+                <button class="modal-close" @click="closeRecycle">×</button>
+            </div>
+            <div class="modal-body">
+                <div style="font-size:13px;color:#666;margin-bottom:16px;">
+                    记录编号：<b>{{ recycleInfo.record.record_no || '—' }}</b>
+                    <span style="margin-left:16px;">生产批号：<b>{{ recycleInfo.record.batch_no || '—' }}</b></span>
+                </div>
+
+                <div v-if="recycleLoading" class="loading-mask">加载中...</div>
+
+                <!-- 无签收记录 -->
+                <div v-else-if="!recycleInfo.has_sign" class="flow-empty">
+                    📄 该文件无签收记录，无法进行回收
+                </div>
+
+                <!-- 全部回收完成 -->
+                <div v-else-if="recycleInfo.all_done" class="flow-empty" style="background:#f6ffed;color:#389e0d;border:1px solid #b7eb8f;">
+                    ✅ 该文件完成全部回收
+                </div>
+
+                <!-- 有签收记录，回收中 -->
+                <template v-else>
+                    <!-- 概览 -->
+                    <div class="info-grid">
+                        <span class="label">需回收件数</span><span class="value">{{ recycleInfo.total_count }}</span>
+                        <span class="label">待回收件数</span><span class="value">{{ recycleInfo.pending_count }}</span>
+                        <span class="label">已回收条码</span>
+                        <span class="value full">
+                            <template v-if="recycleInfo.recycled_barcodes && recycleInfo.recycled_barcodes.length">
+                                <span class="status-tag status-pending_issue" style="margin-right:4px;" v-for="p in recycleInfo.recycled_barcodes" :key="p">{{ p }}</span>
+                            </template>
+                            <span v-else style="color:#999;">暂无</span>
+                        </span>
+                    </div>
+
+                    <!-- 扫码 / 输入 -->
+                    <div class="form-item" style="margin-top:16px;">
+                        <label>扫码或手动输入条码 / 页码<span class="req">*</span></label>
+                        <div style="display:flex;gap:8px;">
+                            <input type="text" class="form-input" v-model="recycleInput" style="flex:1;"
+                                   placeholder="扫码枪扫描页脚条码，或手动输入页码（如 3 / P003 / 完整条码）"
+                                   @keyup.enter="submitRecycle">
+                            <button class="btn-primary" :disabled="recycleSubmitting" @click="submitRecycle">
+                                {{ recycleSubmitting ? '回收中...' : '回收' }}
+                            </button>
+                        </div>
+                        <div class="form-hint">逐件回收：每个条码扫描或输入一次；补打件条码带 -R{n}，与原件分开回收。</div>
+                    </div>
+
+                    <!-- 已回收明细 -->
+                    <div v-if="recycleInfo.recycle_logs && recycleInfo.recycle_logs.length" class="detail-section" style="margin-top:16px;">
+                        <h4>已回收明细</h4>
+                        <table class="step-table">
+                            <thead>
+                                <tr>
+                                    <th width="40">序号</th>
+                                    <th width="80">页码</th>
+                                    <th width="100">回收人</th>
+                                    <th width="150">回收时间</th>
+                                    <th>扫码内容</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr v-for="log in recycleInfo.recycle_logs" :key="log.id">
+                                    <td>{{ log.seq }}</td>
+                                    <td>P{{ log.page_no }}</td>
+                                    <td>{{ log.recycle_user_name || '—' }}</td>
+                                    <td>{{ log.recycle_time || '—' }}</td>
+                                    <td style="font-family:monospace;font-size:12px;">{{ log.barcode || '—' }}</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </template>
+            </div>
+            <div class="modal-footer">
+                <button class="btn-default" @click="closeRecycle">关闭</button>
+            </div>
+        </div>
+    </div>
+</div>
+{/block}
+
+{block name="script"}
+<script>
+(function () {
+    'use strict';
+
+    Object.assign(window.appConfig.data, {
+        // 列表
+        searchKeyword: '',
+        searchStatus: '',
+        searchDateFrom: '',
+        searchDateTo: '',
+        listData: [],
+        total: 0,
+        page: 1,
+        pageSize: 20,
+        loading: false,
+
+        // 新增/编辑表单
+        formVisible: false,
+        formMode: 'create',      // create | edit
+        saving: false,
+        form: {
+            id: 0,
+            product_name: '',
+            product_batch_qty: '',
+            batch_no: '',
+            template_id: 0,
+            template_code: '',
+            template_name: '',
+            record_no: '',
+            issue_target_id: 0,
+            issue_target_name: '',
+            remark: ''
+        },
+
+        // 模板下拉
+        templateKeyword: '',
+        templateDropdownOpen: false,
+        templateLoading: false,
+        templateList: [],
+        selectedTemplateLabel: '',
+
+        // 记录发放对象下拉（数据来源：用户数据）
+        userKeyword: '',
+        userDropdownOpen: false,
+        userLoading: false,
+        userList: [],
+        selectedUserLabel: '',
+
+        // 明细
+        detailVisible: false,
+        detailLoading: false,
+        detail: {
+            record: {},
+            progress: { nodes: [] },
+            print_progress: { nodes: [] },
+            reprint_progress: { nodes: [] },
+            print_logs: [],
+            sign_logs: [],
+            recycle_logs: [],
+            can_approve: false,
+            can_approve_print: false,
+            can_approve_reprint: false
+        },
+        approvalOpinion: '',
+        approvalSubmitting: false,
+        // 当前审批弹窗打开的是哪条流程：review=创建审核 / print=打印申请
+        pendingFlow: 'review',
+
+        // 打印日志弹窗
+        printLogVisible: false,
+        printLogLoading: false,
+        printLogs: [],
+        printLogRecord: {},
+
+        // 回收弹窗
+        recycleVisible: false,
+        recycleLoading: false,
+        recycleSubmitting: false,
+        recycleInput: '',
+        recycleInfo: {
+            has_sign: false,
+            total_count: 0,
+            recycled_barcodes: [],
+            pending_barcodes: [],
+            recycled_count: 0,
+            pending_count: 0,
+            all_done: false,
+            record: {},
+            recycle_logs: []
+        },
+
+        // 补打申请弹窗
+        reprintFormVisible: false,
+        reprintSubmitting: false,
+        reprintForm: {
+            record_id: 0,
+            record_no: '',
+            batch_no: '',
+            pages: '',
+            remark: ''
+        }
+    });
+
+    Object.assign(window.appConfig.methods, {
+        /* ==================== 列表 ==================== */
+        loadList() {
+            this.loading = true;
+            axios.get('/dms/record_manage/production_batch_list', {
+                params: {
+                    keyword: this.searchKeyword,
+                    status: this.searchStatus,
+                    date_from: this.searchDateFrom,
+                    date_to: this.searchDateTo,
+                    page: this.page,
+                    limit: this.pageSize
+                }
+            }).then(res => {
+                const d = res.data || {};
+                if (d.code === 200) {
+                    const payload = d.data || {};
+                    this.listData = payload.list || [];
+                    this.total = payload.total || 0;
+                } else {
+                    this.listData = [];
+                    this.total = 0;
+                    antd.message.error(d.msg || '加载失败');
+                }
+            }).catch(() => {
+                this.listData = [];
+                this.total = 0;
+                antd.message.error('加载失败，请检查网络');
+            }).finally(() => {
+                this.loading = false;
+            });
+        },
+
+        searchList() {
+            this.page = 1;
+            this.loadList();
+        },
+
+        gotoPage(p) {
+            if (p < 1) { return; }
+            this.page = p;
+            this.loadList();
+        },
+
+        /* ==================== 新增 / 编辑 ==================== */
+        openCreate() {
+            this.formMode = 'create';
+            this.form = {
+                id: 0, product_name: '', product_batch_qty: '', batch_no: '',
+                template_id: 0, template_code: '', template_name: '', record_no: '',
+                issue_target_id: 0, issue_target_name: '', remark: ''
+            };
+            this.templateKeyword = '';
+            this.selectedTemplateLabel = '';
+            this.templateDropdownOpen = false;
+            this.userKeyword = '';
+            this.selectedUserLabel = '';
+            this.userDropdownOpen = false;
+            this.userList = [];
+            this.formVisible = true;
+        },
+
+        openEdit(row) {
+            this.formMode = 'edit';
+            this.form = {
+                id: row.id,
+                product_name: row.product_name || '',
+                product_batch_qty: row.product_batch_qty || '',
+                batch_no: row.batch_no || '',
+                template_id: row.template_id || 0,
+                template_code: row.template_code || '',
+                template_name: row.template_name || '',
+                record_no: row.record_no || '',
+                issue_target_id: row.issue_target_id || 0,
+                issue_target_name: row.issue_target_name || '',
+                remark: row.remark || ''
+            };
+            this.selectedTemplateLabel = (row.template_code || '') + ' ' + (row.template_name || '');
+            this.templateKeyword = '';
+            this.templateDropdownOpen = false;
+            this.selectedUserLabel = row.issue_target_name || '';
+            this.userKeyword = '';
+            this.userDropdownOpen = false;
+            this.userList = [];
+            this.formVisible = true;
+        },
+
+        closeForm() {
+            this.formVisible = false;
+            this.templateDropdownOpen = false;
+            this.userDropdownOpen = false;
+        },
+
+        /* ==================== 模板下拉 ==================== */
+        openTemplateDropdown() {
+            this.templateDropdownOpen = true;
+            // 首次打开才拉全量，之后输入时按关键词刷新
+            if (this.templateList.length === 0) {
+                this.searchTemplates();
+            }
+        },
+
+        searchTemplates() {
+            this.templateDropdownOpen = true;
+            this.templateLoading = true;
+            axios.get('/dms/record_manage/production_batch_template_options', {
+                params: { keyword: this.templateKeyword }
+            }).then(res => {
+                const d = res.data || {};
+                if (d.code === 200 && d.data) {
+                    this.templateList = d.data.list || [];
+                } else {
+                    this.templateList = [];
+                }
+            }).catch(() => {
+                this.templateList = [];
+            }).finally(() => {
+                this.templateLoading = false;
+            });
+        },
+
+        pickTemplate(t) {
+            const changed = this.form.template_id !== t.id;
+            this.form.template_id = t.id;
+            this.form.template_code = t.doc_code;
+            this.form.template_name = t.doc_name;
+            this.selectedTemplateLabel = t.doc_code + ' ' + t.doc_name;
+            this.templateKeyword = '';
+            this.templateDropdownOpen = false;
+
+            // 换模板或新建时，重新预览记录编号
+            if (changed) {
+                this.form.record_no = '';
+                axios.get('/dms/record_manage/production_batch_generate_no', {
+                    params: { template_id: t.id }
+                }).then(res => {
+                    const d = res.data || {};
+                    if (d.code === 200 && d.data) {
+                        this.form.record_no = d.data.record_no || '';
+                    }
+                }).catch(() => {});
+            }
+        },
+
+        /* ==================== 记录发放对象下拉 ==================== */
+        openUserDropdown() {
+            this.userDropdownOpen = true;
+            // 首次打开才拉全量，之后输入时按关键词刷新
+            if (this.userList.length === 0) {
+                this.searchUsers();
+            }
+        },
+
+        searchUsers() {
+            this.userDropdownOpen = true;
+            this.userLoading = true;
+            axios.get('/dms/record_manage/production_batch_user_options', {
+                params: { keyword: this.userKeyword }
+            }).then(res => {
+                const d = res.data || {};
+                if (d.code === 200 && d.data) {
+                    this.userList = d.data.list || [];
+                } else {
+                    this.userList = [];
+                }
+            }).catch(() => {
+                this.userList = [];
+            }).finally(() => {
+                this.userLoading = false;
+            });
+        },
+
+        pickUser(u) {
+            this.form.issue_target_id = u.id;
+            this.form.issue_target_name = u.real_name || u.username;
+            this.selectedUserLabel = (u.real_name || u.username)
+                + (u.department_name ? ('（' + u.department_name + '）') : '');
+            this.userKeyword = '';
+            this.userDropdownOpen = false;
+        },
+
+        /* ==================== 保存 ==================== */
+        saveRecord() {
+            if (!this.form.product_name || !this.form.product_name.trim()) {
+                antd.message.warning('请填写产品名称/规格');
+                return;
+            }
+            if (!this.form.product_batch_qty || !this.form.product_batch_qty.trim()) {
+                antd.message.warning('请填写产品批量');
+                return;
+            }
+            if (!this.form.template_id) {
+                antd.message.warning('请选择批记录模板');
+                return;
+            }
+            if (!this.form.batch_no || !this.form.batch_no.trim()) {
+                antd.message.warning('请填写生产批号');
+                return;
+            }
+
+            this.saving = true;
+            axios.post('/dms/record_manage/production_batch_save', {
+                id: this.form.id,
+                product_name: this.form.product_name,
+                product_batch_qty: this.form.product_batch_qty,
+                batch_no: this.form.batch_no,
+                template_id: this.form.template_id,
+                issue_target_id: this.form.issue_target_id,
+                remark: this.form.remark
+            }).then(res => {
+                const d = res.data || {};
+                if (d.code === 200) {
+                    antd.message.success(d.msg || '保存成功');
+                    this.formVisible = false;
+                    this.page = 1;
+                    this.loadList();
+                } else {
+                    antd.message.error(d.msg || '保存失败');
+                }
+            }).catch(() => {
+                antd.message.error('保存失败，请稍后重试');
+            }).finally(() => {
+                this.saving = false;
+            });
+        },
+
+        /* ==================== 提交审核 / 删除 ==================== */
+        submitAudit(row) {
+            if (!confirm('确认提交该记录进入审核流程（WF202611290001）？提交后不可编辑。')) {
+                return;
+            }
+            axios.post('/dms/record_manage/production_batch_submit', { id: row.id })
+                .then(res => {
+                    const d = res.data || {};
+                    if (d.code === 200) {
+                        antd.message.success(d.msg || '已提交审核');
+                        this.loadList();
+                    } else {
+                        antd.message.error(d.msg || '提交失败');
+                    }
+                }).catch(() => {
+                    antd.message.error('提交失败，请稍后重试');
+                });
+        },
+
+        removeRecord(row) {
+            if (!confirm('确认删除该生产批记录（' + (row.record_no || '') + '）？删除后不可恢复。')) {
+                return;
+            }
+            axios.post('/dms/record_manage/production_batch_delete', { id: row.id })
+                .then(res => {
+                    const d = res.data || {};
+                    if (d.code === 200) {
+                        antd.message.success(d.msg || '删除成功');
+                        this.loadList();
+                    } else {
+                        antd.message.error(d.msg || '删除失败');
+                    }
+                }).catch(() => {
+                    antd.message.error('删除失败，请稍后重试');
+                });
+        },
+
+        /* ==================== 明细 ==================== */
+        openDetail(row) {
+            if (!row || !row.id) { return; }
+            this.detailVisible = true;
+            this.detailLoading = true;
+            this.approvalOpinion = '';
+            this.detail = {
+                record: row,
+                progress: { nodes: [] },
+                print_progress: { nodes: [] },
+                reprint_progress: { nodes: [] },
+                print_logs: [],
+                sign_logs: [],
+                recycle_logs: [],
+                can_approve: false,
+                can_approve_print: false,
+                can_approve_reprint: false
+            };
+
+            axios.get('/dms/record_manage/production_batch_detail', {
+                params: { id: row.id }
+            }).then(res => {
+                const d = res.data || {};
+                if (d.code === 200 && d.data) {
+                    // 注意：这里必须把后端返回的所有审批相关字段都带上。
+                    // 之前漏了 can_approve_print / my_print_task，导致打印申请的
+                    // 审批区永远不显示（后端返回了 true 但前端丢掉了）。
+                    // 补打申请同理，can_approve_reprint 必须显式透传。
+                    this.detail = {
+                        record: d.data.record || {},
+                        progress: d.data.progress || { nodes: [] },
+                        print_progress: d.data.print_progress || { nodes: [] },
+                        reprint_progress: d.data.reprint_progress || { nodes: [] },
+                        print_logs: d.data.print_logs || [],
+                        sign_logs: d.data.sign_logs || [],
+                        recycle_logs: d.data.recycle_logs || [],
+                        can_approve: !!d.data.can_approve,
+                        can_approve_print: !!d.data.can_approve_print,
+                        can_approve_reprint: !!d.data.can_approve_reprint,
+                        my_task: d.data.my_task || null,
+                        my_print_task: d.data.my_print_task || null,
+                        my_reprint_task: d.data.my_reprint_task || null
+                    };
+                } else {
+                    antd.message.error(d.msg || '明细加载失败');
+                }
+            }).catch(() => {
+                antd.message.error('明细加载失败，请稍后重试');
+            }).finally(() => {
+                this.detailLoading = false;
+            });
+        },
+
+        closeDetail() {
+            this.detailVisible = false;
+            this.detailLoading = false;
+            this.detail = {
+                record: {},
+                progress: { nodes: [] },
+                print_progress: { nodes: [] },
+                reprint_progress: { nodes: [] },
+                print_logs: [],
+                sign_logs: [],
+                recycle_logs: [],
+                can_approve: false,
+                can_approve_print: false,
+                can_approve_reprint: false
+            };
+            this.approvalOpinion = '';
+        },
+
+        /* ==================== 审批 ==================== */
+        /**
+         * 打开列表行的审批弹窗
+         *
+         * 注意：方法名不能叫 openApproval —— layout.html 的消息中心已有同名方法
+         * （点击顶部铃铛的审批提醒），页面方法会覆盖全局方法，导致点消息时把
+         * 消息项的 id（如 wft_62）当成记录 id 请求详情，报「缺少记录ID」。
+         */
+        openRowApproval(row) {
+            this.openDetail(row);
+        },
+
+        /**
+         * 打开打印申请审批弹窗
+         *
+         * 复用同一个明细弹窗，但审批操作区的 flow 标记为 print，
+         * 提交时带上 flow=print 让后端走打印申请的待办。
+         */
+        openPrintApproval(row) {
+            this.pendingFlow = 'print';
+            this.openDetail(row);
+        },
+
+        /**
+         * 打开补打申请审批弹窗
+         */
+        openReprintApproval(row) {
+            this.pendingFlow = 'reprint';
+            this.openDetail(row);
+        },
+
+        /* ==================== 补打申请 ==================== */
+        /**
+         * 打开补打申请弹窗
+         */
+        openReprintForm(row) {
+            this.reprintForm = {
+                record_id: row.id,
+                record_no: row.record_no || '',
+                batch_no: row.batch_no || '',
+                // 上次被退回时保留的页码/备注带出来，省得重新输入
+                pages: row.reprint_pages || '',
+                remark: row.reprint_remark || ''
+            };
+            this.reprintFormVisible = true;
+        },
+
+        closeReprintForm() {
+            this.reprintFormVisible = false;
+        },
+
+        /**
+         * 提交补打申请
+         *
+         * 前端只做基础必填校验，页码格式的解析与合法性由后端统一处理，
+         * 避免前后端各写一套解析逻辑导致口径不一致。
+         */
+        doReprintApply() {
+            const f = this.reprintForm;
+            if (!f.pages || !f.pages.trim()) {
+                antd.message.warning('请填写需要补打的页码');
+                return;
+            }
+            if (!f.remark || f.remark.trim().length < 2) {
+                antd.message.warning('请填写补打备注说明');
+                return;
+            }
+
+            this.reprintSubmitting = true;
+            axios.post('/dms/record_manage/production_batch_apply_reprint', {
+                id: f.record_id,
+                pages: f.pages,
+                remark: f.remark
+            }).then(res => {
+                const d = res.data || {};
+                if (d.code === 200) {
+                    antd.message.success(d.msg || '已提交补打申请');
+                    this.reprintFormVisible = false;
+                    this.loadList();
+                } else {
+                    antd.message.error(d.msg || '提交失败');
+                }
+            }).catch(() => {
+                antd.message.error('提交失败，请稍后重试');
+            }).finally(() => {
+                this.reprintSubmitting = false;
+            });
+        },
+
+        /**
+         * 打开补打页面（新窗口）
+         */
+        doReprint(row) {
+            const url = '/dms/record_manage/production_batch_reprint_page?id=' + row.id;
+            const win = window.open(url, '_blank');
+
+            if (!win) {
+                antd.message.error('补打页被浏览器拦截，请允许弹出窗口后重试');
+                return;
+            }
+
+            const timer = setInterval(() => {
+                if (win.closed) {
+                    clearInterval(timer);
+                    this.loadList();
+                }
+            }, 800);
+        },
+
+        /**
+         * 审批处理
+         *
+         * @param {string} action pass|reject
+         * @param {string} flow   review(创建审核)|print(打印申请)
+         */
+        doApproval(action, flow) {
+            const recordId = this.detail.record && this.detail.record.id;
+            if (!recordId) { return; }
+
+            const flowType = flow || 'review';
+            const opinion = (this.approvalOpinion || '').trim();
+            if (action === 'reject' && opinion.length < 2) {
+                antd.message.warning('退回时必须填写原因');
+                return;
+            }
+
+            this.approvalSubmitting = true;
+            axios.post('/dms/record_manage/production_batch_approval', {
+                id: recordId,
+                action: action,
+                opinion: opinion,
+                flow: flowType
+            }).then(res => {
+                const d = res.data || {};
+                if (d.code === 200) {
+                    antd.message.success(d.msg || '处理成功');
+                    this.approvalOpinion = '';
+                    // 重新拉明细，让时间线与状态同步刷新
+                    this.openDetail({ id: recordId });
+                    this.loadList();
+                } else {
+                    antd.message.error(d.msg || '处理失败');
+                }
+            }).catch(() => {
+                antd.message.error('处理失败，请稍后重试');
+            }).finally(() => {
+                this.approvalSubmitting = false;
+            });
+        },
+
+        /* ==================== 打印申请 / 打印 / 回收 ==================== */
+        /**
+         * 申请打印：发起 WF202611300001 打印申请流程
+         */
+        applyPrint(row) {
+            if (!confirm('确认发起打印申请（审批流程 WF202611300001）？\n审批通过后才能打印。')) {
+                return;
+            }
+            axios.post('/dms/record_manage/production_batch_apply_print', { id: row.id })
+                .then(res => {
+                    const d = res.data || {};
+                    if (d.code === 200) {
+                        antd.message.success(d.msg || '已提交打印申请');
+                        this.loadList();
+                    } else {
+                        antd.message.error(d.msg || '申请失败');
+                    }
+                }).catch(() => {
+                    antd.message.error('申请失败，请稍后重试');
+                });
+        },
+
+        /**
+         * 打开打印页面：新窗口打开服务端渲染的 A4 打印稿
+         *
+         * 打印完成后由打印页回调后端生成记录，本页在窗口关闭后刷新列表，
+         * 使按钮从「打印」回到「申请打印」。
+         */
+        doPrint(row) {
+            const url = '/dms/record_manage/production_batch_print_page?id=' + row.id;
+            const win = window.open(url, '_blank');
+
+            if (!win) {
+                antd.message.error('打印页被浏览器拦截，请允许弹出窗口后重试');
+                return;
+            }
+
+            // 轮询窗口关闭后刷新列表（无法直接监听跨窗口关闭事件）
+            const timer = setInterval(() => {
+                if (win.closed) {
+                    clearInterval(timer);
+                    this.loadList();
+                    if (this.detailVisible && this.detail.record && this.detail.record.id === row.id) {
+                        this.openDetail({ id: row.id });
+                    }
+                }
+            }, 800);
+        },
+
+        /**
+         * 打开打印日志弹窗
+         */
+        openPrintLogs(row) {
+            this.printLogVisible = true;
+            this.printLogLoading = true;
+            this.printLogs = [];
+            this.printLogRecord = { record_no: row.record_no, batch_no: row.batch_no };
+
+            axios.get('/dms/record_manage/production_batch_print_logs', {
+                params: { id: row.id }
+            }).then(res => {
+                const d = res.data || {};
+                if (d.code === 200 && d.data) {
+                    this.printLogs = d.data.list || [];
+                    this.printLogRecord = d.data.record || this.printLogRecord;
+                } else {
+                    antd.message.error(d.msg || '打印日志加载失败');
+                }
+            }).catch(() => {
+                antd.message.error('打印日志加载失败，请稍后重试');
+            }).finally(() => {
+                this.printLogLoading = false;
+            });
+        },
+
+        closePrintLogs() {
+            this.printLogVisible = false;
+            this.printLogs = [];
+        },
+
+        /* ==================== 回收 ==================== */
+        doRecycle(row) {
+            this.openRecycle(row);
+        },
+
+        openRecycle(row) {
+            this.recycleVisible = true;
+            this.recycleInput = '';
+            this.recycleInfo = {
+                has_sign: false,
+                total_count: 0,
+                recycled_barcodes: [],
+                pending_barcodes: [],
+                recycled_count: 0,
+                pending_count: 0,
+                all_done: false,
+                record: { id: row.id, record_no: row.record_no, batch_no: row.batch_no },
+                recycle_logs: []
+            };
+            this.loadRecycleInfo(row.id);
+        },
+
+        loadRecycleInfo(id) {
+            this.recycleLoading = true;
+            axios.get('/dms/record_manage/production_batch_recycle_info', {
+                params: { id: id }
+            }).then(res => {
+                const d = res.data || {};
+                if (d.code === 200 && d.data) {
+                    this.recycleInfo = d.data;
+                } else {
+                    antd.message.error(d.msg || '回收信息加载失败');
+                }
+            }).catch(() => {
+                antd.message.error('回收信息加载失败，请稍后重试');
+            }).finally(() => {
+                this.recycleLoading = false;
+            });
+        },
+
+        closeRecycle() {
+            this.recycleVisible = false;
+            this.recycleInput = '';
+        },
+
+        submitRecycle() {
+            const id = this.recycleInfo.record && this.recycleInfo.record.id;
+            if (!id) { return; }
+            const barcode = (this.recycleInput || '').trim();
+            if (!barcode) {
+                antd.message.warning('请扫码或输入条码/页码');
+                return;
+            }
+            this.recycleSubmitting = true;
+            axios.post('/dms/record_manage/production_batch_recycle', {
+                id: id,
+                barcode: barcode
+            }).then(res => {
+                const d = res.data || {};
+                if (d.code === 200) {
+                    antd.message.success(d.msg || '回收成功');
+                    this.recycleInput = '';
+                    this.loadRecycleInfo(id);
+                } else {
+                    antd.message.error(d.msg || '回收失败');
+                }
+            }).catch(() => {
+                antd.message.error('回收失败，请稍后重试');
+            }).finally(() => {
+                this.recycleSubmitting = false;
+            });
+        }
+    });
+
+    window.appConfig.mounted = function () {
+        this.loadList();
+
+        // 从顶部消息中心点进来时带 ?record_id=xx，直接打开该记录的审批弹窗，
+        // 省得用户在列表里再找一遍。
+        const params = new URLSearchParams(window.location.search);
+        const openId = parseInt(params.get('record_id') || '0', 10);
+        if (openId > 0) {
+            this.openDetail({ id: openId });
+        }
+
+        // 点击面板外部收起模板下拉 / 发放对象下拉
+        const vm = this;
+        if (!window.__pbrComboBound) {
+            window.__pbrComboBound = true;
+            document.addEventListener('click', function (e) {
+                const box = e.target && e.target.closest ? e.target.closest('.combo') : null;
+                // 点在输入框或下拉项上时保持展开：
+                // 该监听在 document 冒泡阶段执行，晚于输入框自身的 click 处理，
+                // 若不加此判断会把「刚刚点开」的下拉又立刻关掉。
+                if (!box) {
+                    if (vm.templateDropdownOpen) { vm.templateDropdownOpen = false; }
+                    if (vm.userDropdownOpen) { vm.userDropdownOpen = false; }
+                }
+            });
+        }
+    };
+})();
+</script>
+{/block}

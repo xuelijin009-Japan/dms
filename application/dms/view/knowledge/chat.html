@@ -1,0 +1,542 @@
+{extend name="common/layout" /}
+
+{block name="title"}智能对话 - WeKnora知识库{/block}
+
+{block name="current_top_menu"}knowledge{/block}
+
+{block name="current_menu"}weknora_chat{/block}
+
+{block name="css"}
+<style>
+.wk-chat-page { display: flex; height: calc(100vh - 60px); margin: -20px; background: #f7f8fa; font-size: 14px; }
+
+/* 左侧会话栏 */
+.wk-side { width: 250px; min-width: 250px; background: #fff; border-right: 1px solid #e8e8e8; display: flex; flex-direction: column; }
+.wk-side-head { padding: 14px; border-bottom: 1px solid #f0f0f0; }
+.wk-btn-new { width: 100%; padding: 9px; border: 1px solid #CC0E3A; background: #CC0E3A; color: #fff; border-radius: 6px; cursor: pointer; font-size: 13px; font-weight: 500; transition: background .2s; }
+.wk-btn-new:hover { background: #a00b2f; }
+.wk-side-title { padding: 12px 14px 6px; font-size: 12px; color: #999; display: flex; justify-content: space-between; align-items: center; }
+.wk-side-title span.refresh { cursor: pointer; color: #CC0E3A; }
+.wk-sess-list { flex: 1; overflow-y: auto; padding: 0 8px 12px; }
+.wk-sess { display: flex; align-items: center; gap: 6px; padding: 9px 10px; border-radius: 6px; cursor: pointer; color: #555; margin-bottom: 2px; }
+.wk-sess:hover { background: #f5f5f5; }
+.wk-sess.active { background: #fef0f3; color: #CC0E3A; }
+.wk-sess .t { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; }
+.wk-sess .del { display: none; color: #bbb; font-size: 15px; line-height: 1; padding: 0 2px; }
+.wk-sess:hover .del { display: block; }
+.wk-sess .del:hover { color: #ff4d4f; }
+.wk-side-foot { padding: 10px 14px; border-top: 1px solid #f0f0f0; font-size: 12px; color: #999; line-height: 1.6; }
+.wk-side-foot b { color: #CC0E3A; font-weight: 500; }
+
+/* 主区 */
+.wk-main { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+.wk-head { display: flex; align-items: center; justify-content: space-between; padding: 12px 20px; background: #fff; border-bottom: 1px solid #f0f0f0; }
+.wk-head .title { font-size: 15px; font-weight: 600; color: #333; }
+.wk-head .meta { font-size: 12px; color: #999; display: flex; align-items: center; gap: 8px; }
+.wk-badge { padding: 1px 8px; border-radius: 10px; background: #f6ffed; color: #52c41a; font-size: 11px; }
+.wk-badge.err { background: #fff2f0; color: #ff4d4f; }
+
+.wk-msgs { flex: 1; overflow-y: auto; padding: 24px 32px; }
+.wk-welcome { text-align: center; padding-top: 70px; }
+.wk-welcome .logo { font-size: 52px; margin-bottom: 14px; }
+.wk-welcome h2 { font-size: 21px; color: #333; margin: 0 0 8px; }
+.wk-welcome p { color: #999; font-size: 13px; margin: 0 0 26px; }
+.wk-sugs { display: flex; flex-wrap: wrap; gap: 12px; justify-content: center; max-width: 680px; margin: 0 auto; }
+.wk-sug { padding: 12px 16px; background: #fff; border: 1px solid #e8e8e8; border-radius: 10px; cursor: pointer; font-size: 13px; color: #444; text-align: left; max-width: 320px; transition: all .2s; }
+.wk-sug:hover { border-color: #CC0E3A; color: #CC0E3A; box-shadow: 0 2px 12px rgba(204,14,58,.08); }
+
+.wk-msg { display: flex; gap: 12px; margin-bottom: 22px; }
+.wk-msg .avatar { width: 32px; height: 32px; border-radius: 50%; flex-shrink: 0; display: flex; align-items: center; justify-content: center; font-size: 15px; }
+.wk-msg.user .avatar { background: #e8f0fe; }
+.wk-msg.bot .avatar { background: #fef0f3; }
+.wk-msg .body { flex: 1; min-width: 0; }
+.wk-msg .role { font-size: 12px; color: #999; margin-bottom: 6px; }
+.wk-msg .text { background: #fff; border: 1px solid #eee; border-radius: 10px; padding: 12px 16px; line-height: 1.75; color: #333; white-space: pre-wrap; word-break: break-word; }
+.wk-msg.user .text { background: #f0f5ff; border-color: #d6e4ff; }
+.wk-msg .text p { margin: 0 0 8px; }
+.wk-msg .text p:last-child { margin-bottom: 0; }
+.wk-msg .text h1,.wk-msg .text h2,.wk-msg .text h3,.wk-msg .text h4 { margin: 14px 0 8px; color: #222; font-size: 15px; }
+.wk-msg .text ul,.wk-msg .text ol { margin: 6px 0; padding-left: 22px; }
+.wk-msg .text li { margin: 3px 0; }
+.wk-msg .text code { background: #f5f5f5; padding: 1px 5px; border-radius: 3px; font-size: 12px; color: #c7254e; }
+.wk-msg .text pre { background: #f7f7f9; border: 1px solid #eee; border-radius: 6px; padding: 10px 12px; overflow-x: auto; white-space: pre; }
+.wk-msg .text pre code { background: none; color: #333; padding: 0; }
+.wk-msg .text table { border-collapse: collapse; width: 100%; margin: 8px 0; font-size: 13px; }
+.wk-msg .text th,.wk-msg .text td { border: 1px solid #eee; padding: 6px 10px; text-align: left; }
+.wk-msg .text th { background: #fafafa; }
+.wk-msg .text blockquote { margin: 8px 0; padding: 6px 12px; border-left: 3px solid #ddd; color: #666; background: #fafafa; }
+
+.wk-cursor { display: inline-block; width: 7px; height: 15px; background: #CC0E3A; vertical-align: -2px; animation: wkblink 1s steps(2) infinite; }
+@keyframes wkblink { 0%,50% { opacity: 1 } 51%,100% { opacity: 0 } }
+
+.wk-refs { margin-top: 10px; border-top: 1px dashed #eee; padding-top: 8px; }
+.wk-refs .rt { font-size: 12px; color: #999; margin-bottom: 6px; cursor: pointer; user-select: none; }
+.wk-refs .rt:hover { color: #CC0E3A; }
+.wk-ref { padding: 8px 10px; background: #fafafa; border-radius: 6px; margin-bottom: 6px; font-size: 12px; color: #555; border-left: 3px solid #ffadd2; }
+.wk-ref .rn { display: flex; justify-content: space-between; gap: 8px; margin-bottom: 4px; }
+.wk-ref .rn .kt { color: #CC0E3A; font-weight: 500; }
+.wk-ref .rn .sc { color: #999; flex-shrink: 0; }
+.wk-ref .rc { color: #666; line-height: 1.7; white-space: pre-wrap; }
+.wk-ref .rc.clamp { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.wk-ref .more { color: #CC0E3A; cursor: pointer; font-size: 11px; margin-top: 4px; display: inline-block; }
+
+/* 输入区 */
+.wk-input { border-top: 1px solid #f0f0f0; background: #fff; padding: 12px 32px 16px; }
+.wk-input-box { display: flex; gap: 10px; align-items: flex-end; border: 1px solid #d9d9d9; border-radius: 10px; padding: 8px 10px; transition: border-color .2s; }
+.wk-input-box:focus-within { border-color: #CC0E3A; box-shadow: 0 0 0 2px rgba(204,14,58,.08); }
+.wk-input-box textarea { flex: 1; border: none; outline: none; resize: none; font-size: 14px; line-height: 1.6; max-height: 140px; min-height: 24px; font-family: inherit; }
+.wk-send { padding: 7px 20px; border: none; border-radius: 6px; background: #CC0E3A; color: #fff; cursor: pointer; font-size: 13px; white-space: nowrap; }
+.wk-send:disabled { background: #e5a3b3; cursor: not-allowed; }
+.wk-send.stop { background: #666; }
+.wk-tip { font-size: 12px; color: #bbb; margin-top: 6px; text-align: center; }
+</style>
+{/block}
+
+{block name="content"}
+<div class="wk-chat-page">
+    <!-- 左侧：会话列表 -->
+    <div class="wk-side">
+        <div class="wk-side-head">
+            <button class="wk-btn-new" @click="newSession">+ 新建对话</button>
+        </div>
+        <div class="wk-side-title">
+            <span>历史对话</span>
+            <span class="refresh" @click="loadSessions">刷新</span>
+        </div>
+        <div class="wk-sess-list">
+            <div v-for="s in sessions" :key="s.id" class="wk-sess" :class="{active: sessionId === s.id}" @click="openSession(s)">
+                <span class="t">{{ s.title || '未命名会话' }}</span>
+                <span class="del" @click.stop="removeSession(s)" title="删除">×</span>
+            </div>
+            <div v-if="!sessions.length" style="text-align:center;color:#bbb;font-size:12px;padding:20px 0;">暂无历史对话</div>
+        </div>
+        <div class="wk-side-foot">
+            知识库：<b>{{ kbName || '未连接' }}</b><br>
+            由 WeKnora 提供检索增强问答
+        </div>
+    </div>
+
+    <!-- 右侧：对话主区 -->
+    <div class="wk-main">
+        <div class="wk-head">
+            <div class="title">智能对话 · GxP 知识问答</div>
+            <div class="meta">
+                <span class="wk-badge" :class="{err: !statusOk}">{{ statusOk ? (kbName + ' 已连接') : '未连接' }}</span>
+                <span v-if="statusOk && docCount">已收录 {{ docCount }} 份文档</span>
+            </div>
+        </div>
+
+        <div class="wk-msgs" ref="msgsEl">
+            <!-- 欢迎页 -->
+            <div class="wk-welcome" v-if="!messages.length && !streaming">
+                <div class="logo">🧠</div>
+                <h2>WeKnora GxP 知识问答</h2>
+                <p>已同步生效的 GxP 文档，可直接提问，回答会附带原文引用</p>
+                <div class="wk-sugs">
+                    <div class="wk-sug" v-for="(q, i) in suggestions" :key="i" @click="ask(q)">{{ q }}</div>
+                </div>
+            </div>
+
+            <!-- 消息列表 -->
+            <div v-for="(m, idx) in messages" :key="idx" class="wk-msg" :class="m.role === 'user' ? 'user' : 'bot'">
+                <div class="avatar">{{ m.role === 'user' ? '👤' : '🧠' }}</div>
+                <div class="body">
+                    <div class="role">{{ m.role === 'user' ? '我' : 'WeKnora' }}</div>
+                    <div v-if="m.role === 'user'" class="text">{{ m.content }}</div>
+                    <div v-else class="text" v-html="renderMarkdown(m.content) + (m.streaming ? '<span class=\'wk-cursor\'></span>' : '')"></div>
+
+                    <!-- 引用 -->
+                    <div class="wk-refs" v-if="m.role !== 'user' && m.refs && m.refs.length">
+                        <div class="rt" @click="m.showRefs = !m.showRefs">
+                            {{ m.showRefs ? '▼' : '▶' }} 引用来源（{{ m.refs.length }}）
+                        </div>
+                        <div v-show="m.showRefs">
+                            <div class="wk-ref" v-for="(r, ri) in m.refs" :key="ri">
+                                <div class="rn">
+                                    <span class="kt">{{ r.knowledge_title || '知识片段' }}</span>
+                                    <span class="sc" v-if="r.score !== null">{{ r.score }}</span>
+                                </div>
+                                <div class="rc" :class="{clamp: !r.expanded}">{{ r.content }}</div>
+                                <span class="more" v-if="(r.content || '').length > 120" @click="r.expanded = !r.expanded">
+                                    {{ r.expanded ? '收起' : '展开' }}
+                                </span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 输入区 -->
+        <div class="wk-input">
+            <div class="wk-input-box">
+                <textarea v-model="draft" rows="1" placeholder="输入你的问题，Enter 发送，Shift+Enter 换行"
+                          @keydown.enter.exact.prevent="send" @input="autoGrow"></textarea>
+                <button v-if="!streaming" class="wk-send" :disabled="!draft.trim() || !statusOk" @click="send">发送</button>
+                <button v-else class="wk-send stop" @click="abort">停止</button>
+            </div>
+            <div class="wk-tip">回答基于 WeKnora 知识库检索生成，请以 GxP 生效文件原文为准</div>
+        </div>
+    </div>
+</div>
+{/block}
+
+{block name="page_data"}
+            // ---- WeKnora 智能对话页响应式字段 ----
+            wkChatReady: true,
+            kbId: '{$kbId|htmlspecialchars}',
+            kbName: '{$kbName|htmlspecialchars}',
+            statusOk: false,
+            docCount: 0,
+            sessions: [],
+            sessionId: '',
+            messages: [],
+            draft: '',
+            streaming: false,
+            wkController: null,
+            suggestions: [
+                'CAPA 管理规程中对纠正措施的时限要求是什么？',
+                '检验样品取样时应遵循哪些操作规程要点？',
+                '复检与留样管理的相关规定是什么？',
+                '偏差处理的流程包括哪些步骤？'
+            ],
+{/block}
+
+{block name="page_script"}
+// ===== WeKnora 智能对话页（方法挂载到布局根实例） =====
+
+// 合并页面方法
+Object.assign(window.appConfig.methods, {
+    // HTML 转义
+    wkEsc: function (s) {
+        return String(s == null ? '' : s)
+            .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+    },
+
+    // 行内元素
+    wkInline: function (s) {
+        let t = this.wkEsc(s);
+        t = t.replace(/`([^`]+)`/g, '<code>$1</code>');
+        t = t.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
+        t = t.replace(/(^|[^*])\*([^*\n]+)\*/g, '$1<em>$2</em>');
+        t = t.replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>');
+        return t;
+    },
+
+    // 轻量 Markdown 渲染
+    renderMarkdown: function (text) {
+        if (!text) return '';
+        const self = this;
+
+        // 清理 WeKnora 内联引用标签 <kb doc="xxx.docx" ... />，替换为可读的文件名标注
+        let src = String(text).replace(/\r\n/g, '\n');
+        src = src.replace(/<kb\b([^>]*?)\/?>/g, function (m, attrs) {
+            const dm = /doc="([^"]*)"/.exec(attrs);
+            return dm ? '〔来源：' + dm[1] + '〕' : '';
+        });
+
+        const blocks = [];
+        src = src.replace(/```(\w*)\n?([\s\S]*?)```/g, function (m, lang, code) {
+            blocks.push('<pre><code>' + self.wkEsc(code.replace(/\n$/, '')) + '</code></pre>');
+            return '\u0001B' + (blocks.length - 1) + '\u0001';
+        });
+
+        const lines = src.split('\n');
+        let html = '';
+        let listType = null;
+        let tableRows = [];
+
+        const closeList = function () {
+            if (listType) { html += '</' + listType + '>'; listType = null; }
+        };
+        const flushTable = function () {
+            if (!tableRows.length) return;
+            let t = '<table>';
+            tableRows.forEach(function (row, i) {
+                const cells = row.split('|').slice(1, -1).map(function (c) { return c.trim(); });
+                if (i === 1 && cells.every(function (c) { return /^:?-{2,}:?$/.test(c); })) return;
+                t += '<tr>' + cells.map(function (c) {
+                    return (i === 0 ? '<th>' : '<td>') + self.wkInline(c) + (i === 0 ? '</th>' : '</td>');
+                }).join('') + '</tr>';
+            });
+            t += '</table>';
+            html += t;
+            tableRows = [];
+        };
+
+        for (let i = 0; i < lines.length; i++) {
+            const trimmed = lines[i].trim();
+
+            if (/^\|.*\|$/.test(trimmed)) {
+                closeList(); tableRows.push(trimmed); continue;
+            } else if (tableRows.length) {
+                flushTable();
+            }
+
+            if (!trimmed) { closeList(); continue; }
+            if (/^\u0001B\d+\u0001$/.test(trimmed)) { closeList(); html += trimmed; continue; }
+
+            let m;
+            if ((m = trimmed.match(/^(#{1,6})\s+(.*)$/))) {
+                closeList();
+                const lv = Math.min(m[1].length + 2, 6);
+                html += '<h' + lv + '>' + this.wkInline(m[2]) + '</h' + lv + '>';
+                continue;
+            }
+            if ((m = trimmed.match(/^>\s?(.*)$/))) {
+                closeList(); html += '<blockquote>' + this.wkInline(m[1]) + '</blockquote>'; continue;
+            }
+            if ((m = trimmed.match(/^[-*+]\s+(.*)$/))) {
+                if (listType !== 'ul') { closeList(); html += '<ul>'; listType = 'ul'; }
+                html += '<li>' + this.wkInline(m[1]) + '</li>';
+                continue;
+            }
+            if ((m = trimmed.match(/^(\d+)[.)]\s+(.*)$/))) {
+                if (listType !== 'ol') { closeList(); html += '<ol>'; listType = 'ol'; }
+                html += '<li>' + this.wkInline(m[2]) + '</li>';
+                continue;
+            }
+
+            closeList();
+            html += '<p>' + this.wkInline(trimmed) + '</p>';
+        }
+        closeList();
+        flushTable();
+
+        return html.replace(/\u0001B(\d+)\u0001/g, function (m2, idx) { return blocks[+idx]; });
+    },
+
+    autoGrow: function (e) {
+        const el = e.target;
+        el.style.height = 'auto';
+        el.style.height = Math.min(el.scrollHeight, 140) + 'px';
+    },
+
+    scrollBottom: function () {
+        this.$nextTick(function () {
+            const el = this.$refs.msgsEl;
+            if (el) el.scrollTop = el.scrollHeight;
+        });
+    },
+
+    loadWkStatus: function () {
+        const self = this;
+        axios.get('/dms/weknora/status').then(function (res) {
+            const d = res.data || {};
+            if (d.code === 200 && d.data) {
+                self.statusOk = true;
+                self.kbId = d.data.kb_id || self.kbId;
+                self.kbName = d.data.kb_name || self.kbName;
+                self.docCount = d.data.knowledge_count || 0;
+            } else {
+                self.statusOk = false;
+            }
+        }).catch(function () { self.statusOk = false; });
+    },
+
+    loadSessions: function () {
+        const self = this;
+        axios.get('/dms/weknora/sessionList').then(function (res) {
+            const d = res.data || {};
+            if (d.code === 200 && d.data) {
+                self.sessions = d.data.list || [];
+            }
+        });
+    },
+
+    createWkSession: function () {
+        const self = this;
+        const fd = new FormData();
+        fd.append('title', '新对话');
+        return axios.post('/dms/weknora/createSession', fd).then(function (res) {
+            const d = res.data || {};
+            if (d.code === 200 && d.data && d.data.id) {
+                self.sessionId = d.data.id;
+                self.loadSessions();
+                return d.data.id;
+            }
+            throw new Error(d.msg || '创建会话失败');
+        });
+    },
+
+    newSession: function () {
+        this.abortStream();
+        this.messages = [];
+        this.sessionId = '';
+        this.draft = '';
+    },
+
+    openSession: function (s) {
+        const self = this;
+        if (this.streaming) this.abortStream();
+        this.sessionId = s.id;
+        this.messages = [];
+        axios.get('/dms/weknora/messages', { params: { id: s.id } }).then(function (res) {
+            const d = res.data || {};
+            if (d.code === 200 && Array.isArray(d.data)) {
+                self.messages = d.data.filter(function (m) {
+                    return m.role === 'user' || m.role === 'assistant';
+                }).map(function (m) {
+                    return { role: m.role, content: m.content || '', refs: [], showRefs: true, streaming: false };
+                });
+                self.scrollBottom();
+            }
+        });
+    },
+
+    removeSession: function (s) {
+        const self = this;
+        if (!confirm('确定删除该会话？')) return;
+        axios.post('/dms/weknora/deleteSession', { id: s.id }).then(function () {
+            if (self.sessionId === s.id) { self.sessionId = ''; self.messages = []; }
+            self.loadSessions();
+        });
+    },
+
+    ask: function (q) {
+        this.draft = q;
+        this.send();
+    },
+
+    abortStream: function () {
+        if (this.wkController) {
+            try { this.wkController.abort(); } catch (e) {}
+            this.wkController = null;
+        }
+        this.streaming = false;
+    },
+
+    send: function () {
+        const self = this;
+        const q = (this.draft || '').trim();
+        if (!q || this.streaming) return;
+
+        const go = this.sessionId ? Promise.resolve(this.sessionId) : this.createWkSession();
+
+        go.then(function (sid) {
+            self.draft = '';
+            const ta = document.querySelector('.wk-input-box textarea');
+            if (ta) ta.style.height = 'auto';
+
+            self.messages.push({ role: 'user', content: q, refs: [] });
+            const bot = { role: 'assistant', content: '', refs: [], showRefs: true, streaming: true };
+            self.messages.push(bot);
+
+            self.streaming = true;
+            self.scrollBottom();
+            self.streamQuery(sid, q, bot);
+        }).catch(function (e) {
+            self.messages.push({ role: 'assistant', content: '**出错了：** ' + (e.message || '会话创建失败'), refs: [] });
+            self.streaming = false;
+        });
+    },
+
+    // fetch + SSE 逐段读取 WeKnora 流式回答
+    streamQuery: function (sid, query, bot) {
+        const self = this;
+        const ctrl = new AbortController();
+        this.wkController = ctrl;
+
+        const body = new URLSearchParams();
+        body.append('session_id', sid);
+        body.append('query', query);
+        body.append('kb_id', this.kbId);
+
+        fetch('/dms/weknora/chatStream', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8' },
+            body: body.toString(),
+            signal: ctrl.signal
+        }).then(function (resp) {
+            if (!resp.ok || !resp.body) throw new Error('HTTP ' + resp.status);
+            const reader = resp.body.getReader();
+            const decoder = new TextDecoder('utf-8');
+            let buf = '';
+
+            const pump = function () {
+                return reader.read().then(function (r) {
+                    if (r.done) {
+                        bot.streaming = false;
+                        self.streaming = false;
+                        self.scrollBottom();
+                        self.loadSessions();
+                        return;
+                    }
+                    buf += decoder.decode(r.value, { stream: true });
+                    let pos;
+                    while ((pos = buf.indexOf('\n\n')) >= 0) {
+                        const block = buf.slice(0, pos);
+                        buf = buf.slice(pos + 2);
+                        const line = block.split('\n').find(function (l) { return l.indexOf('data:') === 0; });
+                        if (!line) continue;
+                        let ev;
+                        try { ev = JSON.parse(line.slice(5).trim()); } catch (e) { continue; }
+                        self.handleEvent(ev, bot);
+                    }
+                    self.scrollBottom();
+                    return pump();
+                }).catch(function (e) {
+                    if (e.name !== 'AbortError') {
+                        bot.content += '\n\n**连接中断：** ' + e.message;
+                    }
+                    bot.streaming = false;
+                    self.streaming = false;
+                });
+            };
+            return pump();
+        }).catch(function (e) {
+            if (e.name !== 'AbortError') {
+                bot.content = (bot.content || '') + '\n\n**请求失败：** ' + e.message;
+            }
+            bot.streaming = false;
+            self.streaming = false;
+        });
+    },
+
+    handleEvent: function (ev, bot) {
+        switch (ev.type) {
+            case 'answer':
+                bot.content += ev.content || '';
+                break;
+            case 'references':
+                bot.refs = (ev.data || []).map(function (r) {
+                    return {
+                        knowledge_title: r.knowledge_title || '',
+                        content: r.content || '',
+                        score: r.score,
+                        expanded: false
+                    };
+                });
+                break;
+            case 'title':
+                this.loadSessions();
+                break;
+            case 'error':
+                bot.content += (bot.content ? '\n\n' : '') + '**错误：** ' + (ev.msg || '生成失败');
+                bot.streaming = false;
+                this.streaming = false;
+                break;
+            case 'end':
+                bot.streaming = false;
+                this.streaming = false;
+                break;
+        }
+    }
+});
+
+// 页面初始化
+window.appConfig.mounted = function () {
+    // 默认展开当前顶级菜单分组
+    const lists = (this.menuConfig && this.menuConfig[this.currentTopMenu]) || [];
+    if (lists.length && lists[0].children && !Object.keys(this.expandedMenus || {}).length) {
+        this.expandedMenus[lists[0].key] = true;
+    }
+    if (typeof this.loadActiveLogo === 'function') this.loadActiveLogo();
+    if (typeof this.loadMessages === 'function') this.loadMessages();
+    if (typeof this.startMsgPolling === 'function') this.startMsgPolling();
+
+    this.loadWkStatus();
+    this.loadSessions();
+};
+{/block}

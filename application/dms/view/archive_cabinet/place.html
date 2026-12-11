@@ -1,0 +1,1661 @@
+{extend name="common/layout" /}
+
+{block name="title"}放置档案盒 - 文件全生命周期管理系统{/block}
+
+{block name="current_top_menu"}file_lifecycle{/block}
+
+{block name="current_menu"}archive_cabinet{/block}
+
+{block name="css"}
+<style>
+/* =============================================
+   放置档案盒 · 3D 可视化
+   视觉规范沿用 archive_cabinet / archive_box
+   ============================================= */
+.place-page { padding: 16px; display: flex; flex-direction: column; gap: 12px; height: calc(100vh - 100px); min-height: 620px; box-sizing: border-box; }
+
+/* ---------- 顶部信息条 ---------- */
+.place-head { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; }
+.place-head .title-line { display: flex; align-items: center; gap: 10px; font-size: 16px; font-weight: 600; color: #333; }
+.place-head .cabinet-no-chip { font-family: monospace; font-size: 14px; background: #fff5f7; color: #CC0E3A; border: 1px solid #ffd6e0; border-radius: 4px; padding: 2px 10px; }
+.place-head .stat { font-size: 13px; color: #666; font-weight: normal; }
+.place-head .stat b { color: #CC0E3A; }
+
+/* ---------- 主体：左 3D + 右档案盒池 ---------- */
+.place-body { flex: 1; display: flex; gap: 12px; min-height: 0; }
+
+.stage { flex: 1; position: relative; background: linear-gradient(180deg, #f7f9fc 0%, #eef1f6 100%); border: 1px solid #e8ecf2; border-radius: 8px; overflow: hidden; min-width: 0; }
+.stage canvas { display: block; width: 100%; height: 100%; }
+.stage-loading { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: #999; font-size: 14px; background: rgba(247,249,252,.9); z-index: 5; }
+
+/* 3D 内悬浮工具条 */
+.stage-tools { position: absolute; left: 12px; top: 12px; display: flex; flex-direction: column; gap: 6px; z-index: 4; }
+.tool-btn { width: 34px; height: 34px; border: 1px solid #dfe4ec; background: rgba(255,255,255,.94); border-radius: 6px; cursor: pointer; font-size: 15px; color: #555; display: flex; align-items: center; justify-content: center; box-shadow: 0 1px 4px rgba(0,0,0,.06); }
+.tool-btn:hover { border-color: #CC0E3A; color: #CC0E3A; }
+.tool-btn:disabled { color: #ccc; cursor: not-allowed; border-color: #eee; }
+
+/* 3D 内悬浮提示 */
+.stage-hint { position: absolute; right: 12px; top: 12px; background: rgba(255,255,255,.94); border: 1px solid #e8ecf2; border-radius: 6px; padding: 8px 12px; font-size: 12px; color: #666; line-height: 1.8; z-index: 4; box-shadow: 0 1px 4px rgba(0,0,0,.06); }
+.stage-hint .k { color: #CC0E3A; font-weight: 600; }
+.stage-hint .swatch { display: inline-block; width: 10px; height: 10px; border-radius: 2px; vertical-align: middle; margin-right: 4px; }
+.stage-hint .swatch.used { background: #2F5D8C; }
+.stage-hint .swatch.empty { background: #dfe4ec; border: 1px solid #c8cfd9; }
+
+/* 鼠标悬停浮层（跟随鼠标） */
+.hover-tip { position: absolute; z-index: 6; background: rgba(28,32,40,.92); color: #fff; padding: 6px 10px; border-radius: 4px; font-size: 12px; line-height: 1.6; pointer-events: none; white-space: nowrap; transform: translate(-50%, -130%); display: none; }
+.hover-tip .tip-no { color: #ffd6a0; }
+
+/* ---------- 右侧面板 ---------- */
+.side { width: 300px; flex-shrink: 0; background: #fff; border: 1px solid #e8ecf2; border-radius: 8px; display: flex; flex-direction: column; overflow: hidden; }
+.side-head { padding: 10px 14px; border-bottom: 1px solid #f0f0f0; font-size: 14px; font-weight: 600; color: #333; display: flex; align-items: center; justify-content: space-between; }
+.side-head .sub { font-size: 12px; color: #999; font-weight: normal; }
+.side-filter { padding: 8px 12px; border-bottom: 1px solid #f5f5f5; }
+.side-filter input { width: 100%; box-sizing: border-box; padding: 6px 10px; border: 1px solid #e5e5e5; border-radius: 6px; font-size: 13px; }
+.side-filter input:focus { border-color: #CC0E3A; outline: none; box-shadow: 0 0 0 2px rgba(204,14,58,.08); }
+.side-list { flex: 1; overflow-y: auto; padding: 8px; }
+.pool-item { display: flex; align-items: center; gap: 8px; padding: 7px 9px; border: 1px solid #f0f0f0; border-radius: 6px; margin-bottom: 6px; cursor: pointer; transition: all .12s; }
+.pool-item:hover { border-color: #ffd6e0; background: #fffafb; }
+.pool-item.disabled { cursor: not-allowed; opacity: .55; background: #fafafa; }
+.pool-item .box-color { width: 4px; align-self: stretch; border-radius: 2px; flex-shrink: 0; }
+.pool-item .box-info { flex: 1; min-width: 0; }
+.pool-item .box-no { font-family: monospace; font-size: 12px; color: #CC0E3A; }
+.pool-item .box-name { font-size: 12px; color: #666; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pool-item .box-state { font-size: 11px; padding: 1px 6px; border-radius: 3px; background: #f0f5ff; color: #2f54eb; flex-shrink: 0; }
+.pool-item .box-state.placed { background: #f5f5f5; color: #999; }
+.side-empty { padding: 30px 16px; text-align: center; color: #bbb; font-size: 13px; }
+.side-foot { padding: 10px 12px; border-top: 1px solid #f0f0f0; display: flex; flex-direction: column; gap: 8px; }
+.side-foot .btn-primary, .side-foot .btn-default { width: 100%; justify-content: center; }
+
+/* 按钮 */
+.btn-primary { display: inline-flex; align-items: center; gap: 4px; padding: 7px 18px; background: #CC0E3A; color: #fff; border: 1px solid #CC0E3A; border-radius: 6px; cursor: pointer; font-size: 13px; }
+.btn-primary:hover { background: #a00b2f; }
+.btn-primary:disabled { background: #d9a6b4; border-color: #d9a6b4; cursor: not-allowed; }
+.btn-default { padding: 7px 18px; background: #fff; color: #666; border: 1px solid #d9d9d9; border-radius: 6px; cursor: pointer; font-size: 13px; display: inline-flex; align-items: center; justify-content: center; }
+.btn-default:hover { border-color: #999; }
+.btn-default:disabled { color: #ccc; cursor: not-allowed; }
+
+/* ---------- 弹窗 ---------- */
+.modal-mask { position: fixed; inset: 0; background: rgba(0,0,0,0.45); z-index: 1000; display: flex; align-items: center; justify-content: center; }
+.modal-box { background: #fff; border-radius: 8px; width: 620px; max-width: 94vw; max-height: 86vh; box-shadow: 0 8px 32px rgba(0,0,0,0.16); display: flex; flex-direction: column; }
+.modal-header { padding: 16px 20px; border-bottom: 1px solid #f0f0f0; font-size: 16px; font-weight: 600; color: #333; display: flex; align-items: center; justify-content: space-between; }
+.modal-header .mh-sub { font-size: 12px; color: #999; font-weight: normal; margin-left: 8px; }
+.modal-close { background: none; border: none; font-size: 20px; color: #999; cursor: pointer; line-height: 1; }
+.modal-close:hover { color: #CC0E3A; }
+.modal-body { padding: 16px 20px; overflow-y: auto; }
+.modal-footer { padding: 12px 20px; border-top: 1px solid #f0f0f0; display: flex; justify-content: flex-end; gap: 8px; align-items: center; }
+.modal-footer .sel-count { margin-right: auto; font-size: 13px; color: #666; }
+.modal-footer .sel-count b { color: #CC0E3A; }
+
+/* 弹窗内档案盒多选列表 */
+.pick-toolbar { display: flex; gap: 8px; align-items: center; margin-bottom: 10px; }
+.pick-toolbar input { flex: 1; padding: 6px 10px; border: 1px solid #e5e5e5; border-radius: 6px; font-size: 13px; }
+.pick-toolbar input:focus { border-color: #CC0E3A; outline: none; }
+.pick-btn { padding: 6px 12px; border: 1px solid #d9d9d9; background: #fff; border-radius: 6px; cursor: pointer; font-size: 12px; color: #666; white-space: nowrap; }
+.pick-btn:hover { border-color: #CC0E3A; color: #CC0E3A; }
+.pick-list { border: 1px solid #f0f0f0; border-radius: 6px; max-height: 380px; overflow-y: auto; }
+.pick-row { display: flex; align-items: center; gap: 10px; padding: 8px 12px; border-bottom: 1px solid #f7f7f7; cursor: pointer; }
+.pick-row:last-child { border-bottom: none; }
+.pick-row:hover { background: #fafafa; }
+.pick-row.checked { background: #fff5f7; }
+.pick-row.disabled { cursor: not-allowed; opacity: .5; }
+.pick-row .chk { width: 15px; height: 15px; border: 1px solid #d9d9d9; border-radius: 3px; display: inline-flex; align-items: center; justify-content: center; font-size: 10px; color: #fff; flex-shrink: 0; }
+.pick-row.checked .chk { background: #CC0E3A; border-color: #CC0E3A; }
+.pick-row.radio .chk { border-radius: 50%; }
+.pick-row .box-color { width: 12px; height: 12px; border-radius: 2px; flex-shrink: 0; }
+.pick-row .col-no { font-family: monospace; font-size: 12px; color: #CC0E3A; width: 140px; flex-shrink: 0; }
+.pick-row .col-name { flex: 1; min-width: 0; font-size: 13px; color: #333; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pick-row .col-state { font-size: 11px; color: #999; flex-shrink: 0; }
+.pick-empty { padding: 32px; text-align: center; color: #bbb; font-size: 13px; }
+
+/* 放满/空位提示 */
+.slot-tip { padding: 8px 12px; border-radius: 6px; font-size: 12px; line-height: 1.7; margin-bottom: 10px; }
+.slot-tip.info { background: #f0f7ff; border: 1px solid #d0e4ff; color: #0958d9; }
+.slot-tip.warn { background: #fff7e6; border: 1px solid #ffe1a8; color: #d46b08; }
+
+/* ---------- 档案盒内档案明细 ---------- */
+.box-docs-head { display: flex; align-items: center; gap: 14px; padding: 12px 14px; background: #fafafa; border: 1px solid #f0f0f0; border-radius: 6px; margin-bottom: 14px; }
+.box-docs-head .bd-color { width: 6px; align-self: stretch; border-radius: 3px; flex-shrink: 0; }
+.box-docs-head .bd-main { flex: 1; min-width: 0; }
+.box-docs-head .bd-no { font-family: monospace; font-size: 14px; color: #CC0E3A; font-weight: 600; }
+.box-docs-head .bd-name { font-size: 13px; color: #333; margin-top: 2px; }
+.box-docs-head .bd-place { font-size: 12px; color: #999; margin-top: 4px; }
+.box-docs-head .bd-stat { text-align: right; flex-shrink: 0; }
+.box-docs-head .bd-stat .bd-num { font-size: 20px; font-weight: 600; color: #CC0E3A; line-height: 1.2; }
+.box-docs-head .bd-stat .bd-label { font-size: 11px; color: #999; }
+
+.doc-archive-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.doc-archive-table th, .doc-archive-table td { padding: 9px 10px; border-bottom: 1px solid #f0f0f0; text-align: left; vertical-align: top; }
+.doc-archive-table th { background: #fafafa; font-weight: 600; color: #333; white-space: nowrap; font-size: 12px; }
+.doc-archive-table .doc-code { font-family: monospace; font-size: 12px; color: #CC0E3A; }
+.doc-archive-table .doc-name-cell { max-width: 260px; line-height: 1.5; color: #333; }
+.doc-archive-table .copy-num { font-weight: 600; color: #CC0E3A; }
+.doc-archive-table .page-text { font-family: monospace; font-size: 12px; color: #666; word-break: break-all; }
+/* 来源标记：区分「文件回收归档」与「档案管理手工登记」两类盒内档案 */
+.doc-archive-table .src-tag { display: inline-block; margin-left: 4px; padding: 0 5px; border-radius: 3px; font-size: 11px; line-height: 16px; vertical-align: 1px; }
+.doc-archive-table .src-tag.src-doc { background: #eef5ff; color: #2F5D8C; }
+.doc-archive-table .src-tag.src-manual { background: #fff4e6; color: #8A6A34; }
+.box-docs-empty { padding: 40px 20px; text-align: center; color: #bbb; font-size: 13px; }
+</style>
+{/block}
+
+{block name="content"}
+<div class="place-page" id="place-page">
+    <!-- ============ 顶部 ============ -->
+    <div class="place-head">
+        <div class="title-line">
+            <span>放置档案盒</span>
+            <span class="cabinet-no-chip">{{ cabinetNo }}</span>
+            <span class="stat" v-if="loaded">
+                共 <b>{{ cabinet.layer_count }}</b> 层 × <b>{{ cabinet.slot_per_layer }}</b> 位 /
+                已放置 <b>{{ placedCount }}</b> 个 /
+                空位 <b>{{ emptyCount }}</b> 个
+            </span>
+        </div>
+        <div style="display:flex;gap:8px;">
+            <button class="btn-default" :disabled="!loaded" @click="resetView">重置视角</button>
+            <button class="btn-default" @click="goBack">返回列表</button>
+        </div>
+    </div>
+
+    <!-- ============ 主体 ============ -->
+    <div class="place-body">
+        <div class="stage" id="stage-wrap">
+            <div class="stage-loading" v-if="!loaded">3D 场景加载中...</div>
+
+            <!-- 悬浮工具条 -->
+            <div class="stage-tools">
+                <button class="tool-btn" title="放大" @click="zoomIn">＋</button>
+                <button class="tool-btn" title="缩小" @click="zoomOut">－</button>
+                <button class="tool-btn" title="自动旋转" :disabled="!loaded" @click="toggleAutoRotate">↻</button>
+                <button class="tool-btn" title="重置视角" :disabled="!loaded" @click="resetView">⌂</button>
+            </div>
+
+            <!-- 图例与操作说明 -->
+            <div class="stage-hint">
+                <div><span class="swatch used"></span>已放置档案盒</div>
+                <div><span class="swatch empty"></span>空位（可单击放置）</div>
+                <div style="margin-top:4px;color:#999;">左键拖动旋转 · 滚轮缩放 · 右键平移</div>
+                <div><span class="k">单击「位」</span>单选 1 个档案盒</div>
+                <div><span class="k">单击「层」</span>多选随机放入空位</div>
+                <div><span class="k">单击「档案盒」</span>查看盒内档案</div>
+            </div>
+
+            <!-- 鼠标悬停浮层 -->
+            <div class="hover-tip" id="hover-tip" v-html="hoverHtml"></div>
+        </div>
+
+        <!-- ============ 右侧档案盒池 ============ -->
+        <div class="side">
+            <div class="side-head">
+                <span>档案盒</span>
+                <span class="sub">未放置 {{ unplacedBoxes.length }} / 共 {{ boxes.length }}</span>
+            </div>
+            <div class="side-filter">
+                <input type="text" v-model="poolKeyword" placeholder="筛选编号 / 名称">
+            </div>
+            <div class="side-list">
+                <div
+                    class="pool-item"
+                    :class="{disabled: b.placed}"
+                    v-for="b in filteredPool"
+                    :key="b.id"
+                    @click="poolClick(b)"
+                >
+                    <span class="box-color" :style="{background: b.color}"></span>
+                    <span class="box-info">
+                        <span class="box-no">{{ b.box_no }}</span>
+                        <div class="box-name">{{ b.box_name || '—' }}</div>
+                    </span>
+                    <span class="box-state" :class="{placed: b.placed}">
+                        {{ b.placed ? (b.placed_in && b.placed_in.same_cabinet ? b.placed_in.layer_no + '-' + b.placed_in.slot_no + ' 位' : '已在其他柜') : '待放置' }}
+                    </span>                </div>
+                <div class="side-empty" v-if="filteredPool.length === 0">
+                    {{ boxes.length === 0 ? '暂无档案盒，请先在「档案盒管理」中创建' : '无匹配档案盒' }}
+                </div>
+            </div>
+            <div class="side-foot">
+                <button class="btn-primary" :disabled="!selectedLayer" @click="openLayerPick(selectedLayer)">
+                    {{ selectedLayer ? '批量放入第 ' + selectedLayer + ' 层' : '请先单击某一层' }}
+                </button>
+                <div style="font-size:12px;color:#999;line-height:1.7;">
+                    提示：在 3D 场景中单击层侧边的层号标签，可对该层做多选批量放置；档案盒与空位随机匹配。
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- ============ 档案盒内档案明细弹窗 ============ -->
+<div v-if="boxDocsVisible" class="modal-mask" @click.self="closeBoxDocs">
+    <div class="modal-box" style="width:760px">
+        <div class="modal-header">
+            <span>盒内档案 · {{ boxDocs.box.box_no }}</span>
+            <button class="modal-close" @click="closeBoxDocs">×</button>
+        </div>
+        <div class="modal-body">
+            <div v-if="boxDocsLoading" class="side-empty">加载中...</div>
+            <template v-else>
+                <div class="box-docs-head">
+                    <span class="bd-color" :style="{background: boxDocs.box.color || '#8B2E2E'}"></span>
+                    <div class="bd-main">
+                        <div class="bd-no">{{ boxDocs.box.box_no }}</div>
+                        <div class="bd-name">{{ boxDocs.box.box_name || '—' }}</div>
+                        <div class="bd-place">
+                            <span v-if="boxDocs.place">
+                                位置：{{ boxDocs.place.cabinet_no }} 第 {{ boxDocs.place.layer_no }} 层第 {{ boxDocs.place.slot_no }} 位
+                            </span>
+                            <span v-else style="color:#faad14;">该档案盒尚未放入档案柜</span>
+                        </div>
+                    </div>
+                    <div class="bd-stat">
+                        <div class="bd-num">{{ boxDocs.copy_count }}</div>
+                        <div class="bd-label">共 {{ boxDocs.doc_count }} 个文件 / {{ boxDocs.copy_count }} 份</div>
+                    </div>
+                </div>
+
+                <table class="doc-archive-table" v-if="boxDocs.docs.length > 0">
+                    <thead>
+                        <tr>
+                            <th width="42">序号</th>
+                            <th width="150">文件编号</th>
+                            <th>文件名称</th>
+                            <th width="60">版本</th>
+                            <th width="56">份数</th>
+                            <th width="120">页码</th>
+                            <th width="150">归档时间</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr v-for="(d, i) in boxDocs.docs" :key="(d.source || 'doc') + '-' + (d.draft_id || d.manual_id)">
+                            <td>{{ i + 1 }}</td>
+                            <td>
+                                <span class="doc-code">{{ d.doc_code || '—' }}</span>
+                                <span class="src-tag" :class="d.source === 'manual' ? 'src-manual' : 'src-doc'">{{ d.source_text || '文件归档' }}</span>
+                            </td>
+                            <td class="doc-name-cell">{{ d.doc_name || '—' }}</td>
+                            <td>{{ d.doc_version || '—' }}</td>
+                            <td><span class="copy-num">{{ d.copy_count }}</span></td>
+                            <td><span class="page-text">{{ d.page_text || '—' }}</span></td>
+                            <td style="font-size:12px;color:#999;">{{ d.archive_time || '—' }}</td>
+                        </tr>
+                    </tbody>
+                </table>
+                <div class="box-docs-empty" v-else>
+                    该档案盒暂无归档档案<br>
+                    <span style="font-size:12px;color:#ccc;">在「文件回收」中完成回收后，点击「归档」即可把纸质档案放入本盒</span>
+                </div>
+            </template>
+        </div>
+        <div class="modal-footer">
+            <button class="btn-default" @click="closeBoxDocs">关闭</button>
+        </div>
+    </div>
+</div>
+
+<!-- ============ 位选择弹窗（单选） ============ -->
+<div v-if="slotPickVisible" class="modal-mask" @click.self="closeSlotPick">
+    <div class="modal-box">
+        <div class="modal-header">
+            <span>选择档案盒<span class="mh-sub">将放入第 {{ slotPick.layer_no }} 层第 {{ slotPick.slot_no }} 位</span></span>
+            <button class="modal-close" @click="closeSlotPick">×</button>
+        </div>
+        <div class="modal-body">
+            <div class="slot-tip info">
+                单击选择 <b>1 个</b>档案盒放入该位；已放置的档案盒不可重复选择。
+            </div>
+            <div class="pick-toolbar">
+                <input type="text" v-model="pickKeyword" placeholder="筛选编号 / 名称">
+            </div>
+            <div class="pick-list">
+                <div
+                    class="pick-row radio"
+                    v-for="b in pickCandidates"
+                    :key="b.id"
+                    :class="{checked: slotPick.box_id === b.id, disabled: b.placed}"
+                    @click="selectSlotBox(b)"
+                >
+                    <span class="chk">{{ slotPick.box_id === b.id ? '✓' : '' }}</span>
+                    <span class="box-color" :style="{background: b.color}"></span>
+                    <span class="col-no">{{ b.box_no }}</span>
+                    <span class="col-name">{{ b.box_name || '—' }}</span>
+                    <span class="col-state" v-if="b.placed">
+                        {{ b.placed_in && b.placed_in.same_cabinet ? '已在该柜 ' + b.placed_in.layer_no + '-' + b.placed_in.slot_no + ' 位' : '已在其他柜' }}
+                    </span>
+                </div>
+                <div class="pick-empty" v-if="pickCandidates.length === 0">暂无可放置的档案盒</div>
+            </div>
+        </div>
+        <div class="modal-footer">
+            <span class="sel-count" v-if="slotPick.box_id">已选：<b>{{ slotPickBoxNo }}</b></span>
+            <button class="btn-default" @click="closeSlotPick">取消</button>
+            <button class="btn-primary" :disabled="!slotPick.box_id || submitting" @click="submitSlotPick">
+                {{ submitting ? '放置中...' : '确定' }}
+            </button>
+        </div>
+    </div>
+</div>
+
+<!-- ============ 层选择弹窗（多选 + 随机匹配） ============ -->
+<div v-if="layerPickVisible" class="modal-mask" @click.self="closeLayerPick">
+    <div class="modal-box">
+        <div class="modal-header">
+            <span>批量放置档案盒<span class="mh-sub">第 {{ layerPick.layer_no }} 层 · 空位 {{ layerPick.emptyCount }} 个</span></span>
+            <button class="modal-close" @click="closeLayerPick">×</button>
+        </div>
+        <div class="modal-body">
+            <div class="slot-tip info" v-if="layerPick.emptyCount > 0">
+                勾选要放入本层的档案盒，确定后与<b>随机空位</b>一一匹配；
+                最多可放 <b>{{ layerPick.emptyCount }}</b> 个，超出部分不会放置。
+            </div>
+            <div class="slot-tip warn" v-else>
+                第 {{ layerPick.layer_no }} 层已放满，没有空位可放置。
+            </div>
+            <div class="pick-toolbar">
+                <input type="text" v-model="pickKeyword" placeholder="筛选编号 / 名称">
+                <button class="pick-btn" @click="checkAllCandidates">全选可放置</button>
+                <button class="pick-btn" @click="clearCandidates">清空</button>
+            </div>
+            <div class="pick-list">
+                <div
+                    class="pick-row"
+                    v-for="b in pickCandidates"
+                    :key="b.id"
+                    :class="{checked: isLayerChecked(b.id), disabled: b.placed}"
+                    @click="toggleLayerBox(b)"
+                >
+                    <span class="chk">{{ isLayerChecked(b.id) ? '✓' : '' }}</span>
+                    <span class="box-color" :style="{background: b.color}"></span>
+                    <span class="col-no">{{ b.box_no }}</span>
+                    <span class="col-name">{{ b.box_name || '—' }}</span>
+                    <span class="col-state" v-if="b.placed">
+                        {{ b.placed_in && b.placed_in.same_cabinet ? '已在该柜 ' + b.placed_in.layer_no + '-' + b.placed_in.slot_no + ' 位' : '已在其他柜' }}
+                    </span>
+                </div>
+                <div class="pick-empty" v-if="pickCandidates.length === 0">暂无可放置的档案盒</div>
+            </div>
+        </div>
+        <div class="modal-footer">
+            <span class="sel-count">已选 <b>{{ layerPick.box_ids.length }}</b> 个</span>
+            <button class="btn-default" @click="closeLayerPick">取消</button>
+            <button class="btn-primary"
+                    :disabled="layerPick.box_ids.length === 0 || layerPick.emptyCount === 0 || submitting"
+                    @click="submitLayerPick">
+                {{ submitting ? '放置中...' : '确定' }}
+            </button>
+        </div>
+    </div>
+</div>
+{/block}
+
+{block name="script"}
+<script src="/static3/js/three.min.js"></script>
+<script>
+/**
+ * 放置档案盒 · 3D 可视化
+ *
+ * 交互口径：
+ *   · 单击「位」  → 弹窗单选 1 个档案盒 → 放入该位；
+ *   · 单击「层」  → 弹窗多选档案盒 → 与本层空位随机匹配后批量放入；
+ *   · 放置完成后场景即时重绘，新档案盒以「落下 + 回弹」动画出现。
+ *
+ * 实现要点：
+ *   1. 3D 部分不交给 Vue 管理，用独立的 Scene 类维护 Three.js 对象树，
+ *      Vue 只负责数据与弹窗，避免响应式代理 Three.js 对象导致性能塌陷；
+ *   2. 拾取统一走 raycaster：优先命中「位」，未命中再命中「层号标签」；
+ *   3. 档案盒材质按编号固定配色，重复渲染不会跳色。
+ */
+Object.assign(window.appConfig.data, {
+    cabinetNo: '{$cabinet_no|htmlspecialchars}',
+    cabinetId: parseInt('{$cabinet_id}', 10) || 0,
+
+    loaded: false,
+    submitting: false,
+
+    cabinet: { id: 0, cabinet_no: '', layer_count: 0, slot_per_layer: 0, capacity: 0, remark: '' },
+    slots: [],       // [{id, layer_no, slot_no, label, box_id, box_no, box_name, box_color, ...}]
+    boxes: [],       // [{id, box_no, box_name, color, placed, placed_in}]
+
+    poolKeyword: '',
+    selectedLayer: 0,
+
+    // 位选择弹窗
+    slotPickVisible: false,
+    slotPick: { layer_no: 0, slot_no: 0, box_id: 0 },
+
+    // 层选择弹窗
+    layerPickVisible: false,
+    layerPick: { layer_no: 0, emptyCount: 0, box_ids: [] },
+
+    pickKeyword: '',
+    hoverHtml: '',
+    autoRotate: false,
+
+    // 档案盒内档案明细弹窗
+    boxDocsVisible: false,
+    boxDocsLoading: false,
+    boxDocs: { box: {}, place: null, doc_count: 0, copy_count: 0, docs: [] }
+});
+
+/* ============================================================
+ * Three.js 场景
+ * ============================================================ */
+function CabinetScene(container, hooks) {
+    this.container = container;
+    this.hooks = hooks || {};
+    this.slotMeshes = [];   // {mesh, slot}
+    this.layerMeshes = [];  // {mesh, layerNo}
+    this.boxGroup = null;
+    this.pulseTween = null;
+}
+
+CabinetScene.prototype.init = function () {
+    const THREE = window.THREE;
+    if (!THREE) {
+        console.error('[3D] three.min.js 未加载');
+        return false;
+    }
+
+    this.THREE = THREE;
+    this.width = this.container.clientWidth;
+    this.height = this.container.clientHeight;
+
+    // ---------- 渲染器 ----------
+    this.renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    this.renderer.setSize(this.width, this.height);
+    this.renderer.shadowMap.enabled = true;
+    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    this.renderer.outputEncoding = THREE.sRGBEncoding;
+    this.container.appendChild(this.renderer.domElement);
+
+    // ---------- 场景与相机 ----------
+    this.scene = new THREE.Scene();
+    this.scene.background = null;
+
+    this.camera = new THREE.PerspectiveCamera(45, this.width / this.height, 0.1, 4000);
+
+    // ---------- 灯光：模拟档案室顶部与侧向照明 ----------
+    const hemi = new THREE.HemisphereLight(0xffffff, 0xc8d0da, 0.85);
+    hemi.position.set(0, 200, 0);
+    this.scene.add(hemi);
+
+    const key = new THREE.DirectionalLight(0xffffff, 0.75);
+    key.position.set(-260, 420, 320);
+    key.castShadow = true;
+    key.shadow.mapSize.width = 2048;
+    key.shadow.mapSize.height = 2048;
+    key.shadow.camera.near = 1;
+    key.shadow.camera.far = 2000;
+    key.shadow.camera.left = -600;
+    key.shadow.camera.right = 600;
+    key.shadow.camera.top = 600;
+    key.shadow.camera.bottom = -600;
+    this.scene.add(key);
+    this.keyLight = key;
+
+    const fill = new THREE.DirectionalLight(0xdde6ff, 0.35);
+    fill.position.set(300, 200, -260);
+    this.scene.add(fill);
+
+    // ---------- 自定义轨道控制（不依赖 examples/OrbitControls） ----------
+    this.orbit = {
+        target: new THREE.Vector3(0, 0, 0),
+        theta: Math.PI * 0.22,   // 水平角
+        phi: Math.PI * 0.36,     // 俯仰角（0=正上方）
+        radius: 600,
+        minRadius: 120,
+        maxRadius: 2200,
+        minPhi: Math.PI * 0.08,
+        maxPhi: Math.PI * 0.485  // 不钻到地面下
+    };
+
+    this.raycaster = new THREE.Raycaster();
+    this.pointer = new THREE.Vector2();
+    this.clock = new THREE.Clock();
+    this.animations = [];   // 正在播放的动画：{t, dur, obj, from, to, onDone}
+
+    this._bindEvents();
+    this._animate();
+
+    return true;
+};
+
+/* ---------- 事件绑定 ---------- */
+CabinetScene.prototype._bindEvents = function () {
+    const el = this.renderer.domElement;
+    const self = this;
+    let dragging = false;
+    let lastX = 0, lastY = 0;
+    let moved = 0;
+    let downX = 0, downY = 0;
+    const btnState = { 0: false, 2: false };
+
+    this.handleDown = function (e) {
+        btnState[e.button] = true;
+        dragging = true;
+        lastX = e.clientX;
+        lastY = e.clientY;
+        downX = e.clientX;
+        downY = e.clientY;
+        moved = 0;
+        el.style.cursor = e.button === 2 ? 'grabbing' : 'move';
+    };
+
+    this.handleMove = function (e) {
+        if (dragging) {
+            const dx = e.clientX - lastX;
+            const dy = e.clientY - lastY;
+            moved += Math.abs(dx) + Math.abs(dy);
+            lastX = e.clientX;
+            lastY = e.clientY;
+
+            // 右键 / 中键平移，左键旋转
+            if (btnState[2] || btnState[1]) {
+                self._pan(dx, dy);
+            } else {
+                self.orbit.theta -= dx * 0.006;
+                self.orbit.phi -= dy * 0.005;
+                self.orbit.phi = Math.max(self.orbit.minPhi, Math.min(self.orbit.maxPhi, self.orbit.phi));
+            }
+        }
+
+        // 悬停拾取
+        const p = self._toPointer(e);
+        const hit = self.pick(p.x, p.y);
+        if (hit) {
+            el.style.cursor = 'pointer';
+            self.hooks.onHover && self.hooks.onHover(hit, e);
+        } else {
+            if (!dragging) el.style.cursor = 'grab';
+            self.hooks.onLeave && self.hooks.onLeave(e);
+        }
+    };
+
+    this.handleUp = function (e) {
+        const wasDragging = dragging;
+        const movedDist = moved;
+        dragging = false;
+        btnState[e.button] = false;
+        el.style.cursor = 'grab';
+
+        // 位移很小视为单击
+        if (wasDragging && movedDist < 6 && e.button === 0) {
+            const p = self._toPointer(e);
+            const hit = self.pick(p.x, p.y);
+            if (hit && self.hooks.onClick) {
+                self.hooks.onClick(hit, e);
+            }
+        }
+    };
+
+    this.handleWheel = function (e) {
+        e.preventDefault();
+        const k = e.deltaY > 0 ? 1.1 : 1 / 1.1;
+        self.orbit.radius *= k;
+        self.orbit.radius = Math.max(self.orbit.minRadius, Math.min(self.orbit.maxRadius, self.orbit.radius));
+    };
+
+    el.addEventListener('mousedown', this.handleDown);
+    window.addEventListener('mousemove', this.handleMove);
+    window.addEventListener('mouseup', this.handleUp);
+    el.addEventListener('wheel', this.handleWheel, { passive: false });
+    el.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+    el.style.cursor = 'grab';
+
+    window.addEventListener('resize', this.handleResize = function () { self.resize(); });
+};
+
+CabinetScene.prototype._toPointer = function (e) {
+    const rect = this.renderer.domElement.getBoundingClientRect();
+    return {
+        x: ((e.clientX - rect.left) / rect.width) * 2 - 1,
+        y: -((e.clientY - rect.top) / rect.height) * 2 + 1
+    };
+};
+
+/** 平移：沿相机右方向与世界上方向移动 */
+CabinetScene.prototype._pan = function (dx, dy) {
+    const THREE = this.THREE;
+    const scale = this.orbit.radius * 0.0016;
+    const right = new THREE.Vector3();
+    const up = new THREE.Vector3(0, 1, 0);
+    this.camera.getWorldDirection(right);
+    right.cross(up).normalize();
+    this.orbit.target.addScaledVector(right, -dx * scale);
+    this.orbit.target.y += dy * scale;
+};
+
+CabinetScene.prototype.resize = function () {
+    if (!this.renderer) return;
+    this.width = this.container.clientWidth;
+    this.height = this.container.clientHeight;
+    if (this.width <= 0 || this.height <= 0) return;
+    this.camera.aspect = this.width / this.height;
+    this.camera.updateProjectionMatrix();
+    this.renderer.setSize(this.width, this.height);
+};
+
+/* ---------- 拾取 ---------- */
+CabinetScene.prototype.pick = function (x, y) {
+    const THREE = this.THREE;
+    this.pointer.set(x, y);
+    this.raycaster.setFromCamera(this.pointer, this.camera);
+
+    // 命中优先级：档案盒 > 位 > 层号标签
+    //
+    // 档案盒是「插在位上」的实体，盒身挡在位面板前面，
+    // raycaster 会最先命中的就是它，所以先判盒，才能真正点到盒子本身；
+    // 否则点到的永远是被盒子遮住的那块「位」面板，进不了盒内明细。
+    const boxTargets = [];
+    if (this.boxMeshes) {
+        this.boxMeshes.forEach(function (group) {
+            group.traverse(function (o) {
+                if (o.isMesh) boxTargets.push(o);
+            });
+        });
+    }
+
+    if (boxTargets.length) {
+        const boxHits = this.raycaster.intersectObjects(boxTargets, false);
+        if (boxHits.length) {
+            // 从命中网格向上找到带 __boxId 的那个 Group
+            let node = boxHits[0].object;
+            while (node && node.userData.__kind !== 'box') {
+                node = node.parent;
+            }
+            if (node && node.userData.__kind === 'box') {
+                return { kind: 'box', boxId: node.userData.__boxId, slotId: node.userData.__slotId };
+            }
+        }
+    }
+
+    const targets = [];
+    this.slotMeshes.forEach(function (o) { targets.push(o.mesh); });
+    this.layerMeshes.forEach(function (o) { targets.push(o.mesh); });
+
+    const hits = this.raycaster.intersectObjects(targets, false);
+    if (!hits.length) return null;
+
+    const obj = hits[0].object;
+    if (obj.userData.__kind === 'slot') {
+        return { kind: 'slot', slot: obj.userData.__slot };
+    }
+    if (obj.userData.__kind === 'layer') {
+        return { kind: 'layer', layerNo: obj.userData.__layerNo };
+    }
+    return null;
+};
+
+/* ---------- 构建柜体 ---------- */
+/**
+ * 依据层数与每层位数构建档案柜
+ *
+ * 尺寸口径（世界单位，1 单位 ≈ 1 厘米）：
+ *   · 单个档案盒宽 9 高 25 深 30，位宽 = 盒宽 + 间隙；
+ *   · 柜体外框包含左右立板、顶板、底板与层板，视觉上与实物档案柜一致。
+ */
+CabinetScene.prototype.build = function (cabinet, slots) {
+    const THREE = this.THREE;
+    if (!THREE) return;
+
+    // 清空旧对象
+    if (this.root) {
+        this.scene.remove(this.root);
+        this._disposeTree(this.root);
+    }
+    this.slotMeshes = [];
+    this.layerMeshes = [];
+    this.animations = [];
+
+    this.root = new THREE.Group();
+    this.scene.add(this.root);
+
+    const layerCount = Math.max(1, cabinet.layer_count);
+    const slotPerLayer = Math.max(1, cabinet.slot_per_layer);
+
+    // ---------- 尺寸参数 ----------
+    const slotW = 10.5;      // 单个位的宽度
+    const layerH = 26;       // 单层高度
+    const depth = 34;        // 柜深
+    const wall = 3;          // 板材厚度
+    const gap = 0.6;         // 盒与位的间隙
+
+    const innerW = slotPerLayer * slotW;
+    const innerH = layerCount * layerH;
+    const totalW = innerW + wall * 2;
+    const totalH = innerH + wall * 2;
+
+    this.dims = { slotW: slotW, layerH: layerH, depth: depth, wall: wall, gap: gap, innerW: innerW, innerH: innerH, totalW: totalW, totalH: totalH };
+
+    // ---------- 材质 ----------
+    const matBoard = new THREE.MeshStandardMaterial({ color: 0xd8dde5, roughness: 0.72, metalness: 0.22 });
+    const matBoardDark = new THREE.MeshStandardMaterial({ color: 0xc2c9d4, roughness: 0.78, metalness: 0.18 });
+    const matBack = new THREE.MeshStandardMaterial({ color: 0xeef1f5, roughness: 0.95, metalness: 0.0, side: THREE.DoubleSide });
+    const matSlotEmpty = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.95, metalness: 0.0, transparent: true, opacity: 0.16 });
+
+    const addBox = (w, h, d, mat, x, y, z, castShadow) => {
+        const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+        m.position.set(x, y, z);
+        m.castShadow = castShadow !== false;
+        m.receiveShadow = true;
+        this.root.add(m);
+        return m;
+    };
+
+    const halfD = depth / 2;
+
+    // 柜体坐标：柜子底面贴 y=0，中心在 x=0，前面朝向 +z
+    const yBase = 0;
+
+    // 左右立板
+    addBox(wall, totalH, depth, matBoard, -(innerW / 2 + wall / 2), yBase + totalH / 2, 0);
+    addBox(wall, totalH, depth, matBoard, (innerW / 2 + wall / 2), yBase + totalH / 2, 0);
+
+    // 顶板 / 底板
+    addBox(totalW, wall, depth, matBoard, 0, yBase + wall / 2, 0);
+    addBox(totalW, wall, depth, matBoard, 0, yBase + totalH - wall / 2, 0);
+
+    // 背板
+    const back = addBox(innerW, innerH, 0.8, matBack, 0, yBase + totalH / 2, -halfD + 0.4);
+    back.castShadow = false;
+
+    // 层板：每层底部一块
+    for (let i = 1; i < layerCount; i++) {
+        addBox(innerW, 1.2, depth - 1, matBoardDark, 0, yBase + wall + i * layerH, 0);
+    }
+
+    // ---------- 地面阴影承托面 ----------
+    if (!this.ground) {
+        const gMat = new THREE.MeshStandardMaterial({ color: 0xdfe4ec, roughness: 1, metalness: 0 });
+        this.ground = new THREE.Mesh(new THREE.PlaneGeometry(2000, 2000), gMat);
+        this.ground.rotation.x = -Math.PI / 2;
+        this.ground.position.y = -0.5;
+        this.ground.receiveShadow = true;
+        this.scene.add(this.ground);
+    }
+
+    // ---------- 每个位：一块可点击的面板 ----------
+    const slotPanelGeo = new THREE.PlaneGeometry(slotW - gap * 2, layerH - gap * 2);
+
+    slots.forEach((s) => {
+        const ln = s.layer_no;   // 1..layerCount 从下往上
+        const sn = s.slot_no;    // 1..slotPerLayer 从左往右
+
+        const x = -(innerW / 2) + (sn - 0.5) * slotW;
+        const y = yBase + wall + (ln - 1) * layerH + layerH / 2;
+        const z = halfD - 0.6;
+
+        const mesh = new THREE.Mesh(slotPanelGeo, matSlotEmpty.clone());
+        mesh.position.set(x, y, z);
+        mesh.userData.__kind = 'slot';
+        mesh.userData.__slot = s;
+        mesh.userData.__home = new THREE.Vector3(x, y, z);
+        this.root.add(mesh);
+
+        this.slotMeshes.push({ mesh: mesh, slot: s });
+    });
+
+    // ---------- 层号标签：单击选中整层 ----------
+    const labelMat = new THREE.MeshStandardMaterial({ color: 0xCC0E3A, roughness: 0.55, metalness: 0.1 });
+    this.layerMeshes = [];
+    for (let ln = 1; ln <= layerCount; ln++) {
+        const y = yBase + wall + (ln - 1) * layerH + layerH / 2;
+        const h = Math.min(layerH - 1, 12);
+        const geo = new THREE.BoxGeometry(3.2, h, 3.2);
+        const m = new THREE.Mesh(geo, labelMat.clone());
+        m.position.set(-(innerW / 2) - wall - 1.8, y, halfD - 2.2);
+        m.castShadow = true;
+        m.userData.__kind = 'layer';
+        m.userData.__layerNo = ln;
+        this.root.add(m);
+        this.layerMeshes.push({ mesh: m, layerNo: ln });
+    }
+
+    // ---------- 档案盒容器 ----------
+    this.boxGroup = new THREE.Group();
+    this.root.add(this.boxGroup);
+    this.boxMeshes = new Map();
+
+    // 相机与目标对准柜体中部
+    this.orbit.target.set(0, yBase + totalH * 0.48, 0);
+    this.frameAll();
+};
+
+/** 根据柜体尺寸给出合适的初始机位 */
+CabinetScene.prototype.frameAll = function () {
+    if (!this.dims) return;
+    const { totalW, totalH, depth } = this.dims;
+    const diag = Math.sqrt(totalW * totalW + totalH * totalH + depth * depth);
+    this.orbit.radius = diag * 1.55;
+    this.orbit.minRadius = diag * 0.45;
+    this.orbit.maxRadius = diag * 3.2;
+    this.orbitTargetY0 = totalH * 0.48;
+};
+
+/* ---------- 渲染档案盒 ---------- */
+/**
+ * 同步档案盒：已放置的渲染成 3D 盒，新出现的播放「落下」动画
+ */
+CabinetScene.prototype.syncBoxes = function (slots, animate) {
+    const THREE = this.THREE;
+    if (!this.boxGroup) return;
+
+    const dims = this.dims;
+    const boxW = dims.slotW - dims.gap * 2 - 0.4;
+    const boxH = dims.layerH - dims.gap * 2 - 0.8;
+    const boxD = dims.depth - 4;
+
+    const alive = new Set();
+
+    slots.forEach((s) => {
+        if (!s.box_id) return;
+        alive.add(s.id);
+
+        if (this.boxMeshes.has(s.id)) {
+            return; // 已在场景中
+        }
+
+        const ln = s.layer_no;
+        const sn = s.slot_no;
+        const x = -(dims.innerW / 2) + (sn - 0.5) * dims.slotW;
+        const y = dims.wall + (ln - 1) * dims.layerH + dims.layerH / 2;
+        const z = dims.depth / 2 - boxD / 2 - 1.2;
+
+        const color = s.box_color || '#8B2E2E';
+        const bodyMat = new THREE.MeshStandardMaterial({
+            color: new THREE.Color(color),
+            roughness: 0.58,
+            metalness: 0.08
+        });
+        const group = new THREE.Group();
+
+        // 盒身
+        const body = new THREE.Mesh(new THREE.BoxGeometry(boxW, boxH, boxD), bodyMat);
+        body.castShadow = true;
+        body.receiveShadow = true;
+        group.add(body);
+
+        /**
+         * 盒面标签：真实档案盒正面贴有一张标签，这里用一张「画好文字的画布贴图」贴在正面，
+         * 直接把档案盒名称写在盒子上，不必悬停也能认出是哪个盒子。
+         *
+         * 实现要点：
+         *   · 用 Canvas 绘制（编号 + 名称），再生成 CanvasTexture，文字始终清晰、随距离自动缩采样；
+         *   · 画布宽高像素比与标签实际宽高比一致，否则文字会被横向或纵向拉伸；
+         *   · 盒子很窄（每层位数多），名称会自动缩字号、按字符折行，并在放不下时以省略号截断。
+         */
+        const labelW = boxW * 0.86;
+        const labelH = boxH * 0.62;
+        const labelTex = this.makeBoxLabelTexture(s.box_no, s.box_name);
+        const labelMat = new THREE.MeshStandardMaterial({
+            map: labelTex,
+            roughness: 0.88,
+            metalness: 0
+        });
+        const label = new THREE.Mesh(new THREE.PlaneGeometry(labelW, labelH), labelMat);
+        label.position.set(0, boxH * 0.06, boxD / 2 + 0.35);
+        label.castShadow = false;
+        label.name = '__label';
+        group.add(label);
+
+        // 标签外围一圈浅色细边，让标签与深色盒身在远处也能分开
+        const edgeMat = new THREE.MeshStandardMaterial({
+            color: new THREE.Color(0xffffff),
+            roughness: 0.95,
+            metalness: 0
+        });
+        const edge = new THREE.Mesh(new THREE.BoxGeometry(labelW + 0.9, labelH + 0.9, 0.25), edgeMat);
+        edge.position.set(0, boxH * 0.06, boxD / 2 + 0.18);
+        group.add(edge);
+
+        group.position.set(x, y, z);
+        group.userData.__kind = 'box';
+        group.userData.__slotId = s.id;
+        group.userData.__boxId = s.box_id;
+
+        this.boxGroup.add(group);
+        this.boxMeshes.set(s.id, group);
+
+        if (animate) {
+            // 从上方落下：模拟把盒子推进格子里
+            const fromY = y + dims.layerH * 2.2;
+            const fromZ = z + 26;
+            group.position.set(x, fromY, fromZ);
+            this.animations.push({
+                obj: group,
+                t: 0,
+                dur: 0.55,
+                from: new THREE.Vector3(x, fromY, fromZ),
+                to: new THREE.Vector3(x, y, z),
+                ease: 2
+            });
+        }
+    });
+
+    // 移除已不存在的盒子
+    this.boxMeshes.forEach((group, slotId) => {
+        if (!alive.has(slotId)) {
+            this.boxGroup.remove(group);
+            this._disposeTree(group);
+            this.boxMeshes.delete(slotId);
+        }
+    });
+};
+
+/* ---------- 盒面标签绘制 ---------- */
+/**
+ * 把档案盒编号与名称画成一张贴图（CanvasTexture）
+ *
+ * 为什么用画布而不是 3D 文字：柜子里一格只有 10 个世界单位宽，
+ * 真 3D 文字要么面数爆炸、要么小到看不清；画布贴图是 2D 绘制，
+ * 成本低、任意角度都清晰，且能直接支持中文。
+ *
+ * 排版规则（自上而下）：
+ *   · 第一行：档案盒编号（等宽字体，小号，深灰）；
+ *   · 下面几行：档案盒名称（加粗，字号随可用空间自适应）。
+ * 名称过长时先用「缩字号 + 折行」处理，仍放不下再以省略号截断，
+ * 保证任何长度都不会溢出标签、也不会撑破布局。
+ *
+ * @param {string} boxNo   档案盒编号
+ * @param {string} boxName 档案盒名称
+ * @returns {THREE.CanvasTexture}
+ */
+CabinetScene.prototype.makeBoxLabelTexture = function (boxNo, boxName) {
+    const THREE = this.THREE;
+
+    // 画布尺寸：宽高比要与标签面片一致，否则文字被拉伸
+    const W = 256, H = 384, PAD = 16;
+    const canvas = document.createElement('canvas');
+    canvas.width = W;
+    canvas.height = H;
+    const ctx = canvas.getContext('2d');
+
+    // 标签底色：米白，模拟真实档案盒的纸质标签
+    ctx.fillStyle = '#fdfaf3';
+    ctx.fillRect(0, 0, W, H);
+
+    // 内描边：贴合盒面标签的印刷边框
+    ctx.strokeStyle = 'rgba(0,0,0,0.12)';
+    ctx.lineWidth = 3;
+    ctx.strokeRect(1.5, 1.5, W - 3, H - 3);
+
+    const maxW = W - PAD * 2;
+
+    // ---------- 第一行：编号 ----------
+    const noText = String(boxNo == null ? '' : boxNo).trim() || '—';
+    const noSize = 30;
+    ctx.font = '600 ' + noSize + 'px "Consolas","Menlo",monospace';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = '#333333';
+    ctx.fillText(this.fitText(ctx, noText, maxW, '…'), W / 2, PAD + noSize * 0.7);
+
+    // 编号与名称之间的分隔线
+    const lineY = PAD + noSize * 1.35;
+    ctx.beginPath();
+    ctx.moveTo(W * 0.16, lineY);
+    ctx.lineTo(W * 0.84, lineY);
+    ctx.strokeStyle = 'rgba(0,0,0,0.18)';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    // ---------- 其余区域：名称 ----------
+    const name = String(boxName == null ? '' : boxName).trim();
+    const areaTop = lineY + 10;
+    const areaH = H - PAD - areaTop;
+    const areaW = maxW;
+
+    if (!name) {
+        ctx.font = '400 26px "Microsoft YaHei",sans-serif';
+        ctx.fillStyle = '#bbbbbb';
+        ctx.fillText('未命名', W / 2, areaTop + areaH / 2);
+    } else {
+        // 从大到小试字号，取第一个能「折行后放得下」的字号
+        const sizes = [56, 50, 44, 38, 34, 30, 26];
+        const lineH = 1.22;   // 行高倍数
+        let chosen = null;
+
+        for (let i = 0; i < sizes.length; i++) {
+            const size = sizes[i];
+            ctx.font = '700 ' + size + 'px "Microsoft YaHei","PingFang SC",sans-serif';
+            const lines = this.wrapText(ctx, name, areaW);
+            if (lines.length * size * lineH <= areaH) {
+                chosen = { size: size, lines: lines };
+                break;
+            }
+        }
+
+        // 最小字号也放不下：按行数截断并以省略号收尾
+        if (!chosen) {
+            const size = sizes[sizes.length - 1];
+            ctx.font = '700 ' + size + 'px "Microsoft YaHei","PingFang SC",sans-serif';
+            const maxLines = Math.max(1, Math.floor(areaH / (size * lineH)));
+            let lines = this.wrapText(ctx, name, areaW);
+            if (lines.length > maxLines) {
+                lines = lines.slice(0, maxLines);
+                lines[maxLines - 1] = this.fitText(ctx, lines[maxLines - 1] + '…', areaW, '…');
+            }
+            chosen = { size: size, lines: lines };
+        }
+
+        // 名称垂直居中于剩余区域
+        const size = chosen.size;
+        const totalH = chosen.lines.length * size * lineH;
+        let cy = areaTop + (areaH - totalH) / 2 + size * lineH / 2;
+
+        ctx.fillStyle = '#1f1f1f';
+        ctx.font = '700 ' + size + 'px "Microsoft YaHei","PingFang SC",sans-serif';
+        chosen.lines.forEach((ln) => {
+            ctx.fillText(ln, W / 2, cy);
+            cy += size * lineH;
+        });
+    }
+
+    const tex = new THREE.CanvasTexture(canvas);
+    // 文字贴图用 sRGB 色彩空间解码，避免与 r160 默认线性空间不一致导致发灰
+    if ('colorSpace' in tex && THREE.SRGBColorSpace) {
+        tex.colorSpace = THREE.SRGBColorSpace;
+    } else if ('encoding' in tex && THREE.sRGBEncoding) {
+        tex.encoding = THREE.sRGBEncoding;
+    }
+    // 缩小时用三线性插值，放大时也不至于糊成一片
+    tex.minFilter = THREE.LinearMipmapLinearFilter;
+    tex.magFilter = THREE.LinearFilter;
+    tex.anisotropy = 4;
+    tex.needsUpdate = true;
+    return tex;
+};
+
+/**
+ * 按字符折行（中文无空格分词，只能逐字测量宽度）
+ *
+ * @param {CanvasRenderingContext2D} ctx
+ * @param {string} text
+ * @param {number} maxW 单行最大像素宽
+ * @returns {string[]}
+ */
+CabinetScene.prototype.wrapText = function (ctx, text, maxW) {
+    const lines = [];
+    let cur = '';
+    const chars = Array.from(String(text));
+
+    for (let i = 0; i < chars.length; i++) {
+        const ch = chars[i];
+        const test = cur + ch;
+        if (cur !== '' && ctx.measureText(test).width > maxW) {
+            lines.push(cur);
+            cur = ch;
+        } else {
+            cur = test;
+        }
+    }
+    if (cur !== '') lines.push(cur);
+    return lines.length ? lines : [''];
+};
+
+/**
+ * 单行超宽时截断并补省略号
+ *
+ * @param {CanvasRenderingContext2D} ctx
+ * @param {string} text
+ * @param {number} maxW
+ * @param {string} suffix
+ * @returns {string}
+ */
+CabinetScene.prototype.fitText = function (ctx, text, maxW, suffix) {
+    if (ctx.measureText(text).width <= maxW) return text;
+    const chars = Array.from(String(text));
+    const tail = suffix || '…';
+    while (chars.length > 0) {
+        chars.pop();
+        const test = chars.join('') + tail;
+        if (ctx.measureText(test).width <= maxW) return test;
+    }
+    return tail;
+};
+
+/* ---------- 高亮 ---------- */
+CabinetScene.prototype.highlightSlot = function (slot, on) {
+    const found = this.slotMeshes.find(o => o.slot.id === slot.id);
+    if (!found) return;
+    const mat = found.mesh.material;
+    if (on) {
+        mat.color.set(0xCC0E3A);
+        mat.opacity = slot.box_id ? 0.32 : 0.42;
+    } else {
+        mat.color.set(0xffffff);
+        mat.opacity = 0.16;
+    }
+};
+
+CabinetScene.prototype.highlightLayer = function (layerNo, on) {
+    this.layerMeshes.forEach((o) => {
+        if (o.layerNo !== layerNo) return;
+        o.mesh.scale.setScalar(on ? 1.35 : 1);
+        o.mesh.material.color.set(on ? 0xff4d6d : 0xCC0E3A);
+    });
+    // 整层位的底面提亮
+    this.slotMeshes.forEach((o) => {
+        if (o.slot.layer_no !== layerNo) return;
+        if (!o.slot.box_id) {
+            o.mesh.material.color.set(on ? 0xffe3e8 : 0xffffff);
+            o.mesh.material.opacity = on ? 0.5 : 0.16;
+        }
+    });
+};
+
+/* ---------- 相机 ---------- */
+CabinetScene.prototype.resetView = function () {
+    this.frameAll();
+    this.orbit.theta = Math.PI * 0.22;
+    this.orbit.phi = Math.PI * 0.36;
+    this.orbit.target.set(0, this.orbitTargetY0 || 0, 0);
+};
+
+CabinetScene.prototype.zoom = function (factor) {
+    this.orbit.radius *= factor;
+    this.orbit.radius = Math.max(this.orbit.minRadius, Math.min(this.orbit.maxRadius, this.orbit.radius));
+};
+
+/* ---------- 动画循环 ---------- */
+CabinetScene.prototype._animate = function () {
+    const self = this;
+    const THREE = this.THREE;
+
+    function loop() {
+        self._raf = requestAnimationFrame(loop);
+        const dt = Math.min(self.clock.getDelta(), 0.05);
+
+        // 相机轨道
+        const o = self.orbit;
+        const sinPhi = Math.sin(o.phi);
+        self.camera.position.set(
+            o.target.x + o.radius * sinPhi * Math.sin(o.theta),
+            o.target.y + o.radius * Math.cos(o.phi),
+            o.target.z + o.radius * sinPhi * Math.cos(o.theta)
+        );
+        self.camera.lookAt(o.target);
+
+        // 自动旋转
+        if (self.autoRotate) {
+            o.theta += dt * 0.22;
+        }
+
+        // 盒子下落动画
+        if (self.animations.length) {
+            const remain = [];
+            self.animations.forEach((a) => {
+                a.t += dt;
+                let p = Math.min(1, a.t / a.dur);
+                // easeOutCubic
+                const e = 1 - Math.pow(1 - p, 3);
+                a.obj.position.lerpVectors(a.from, a.to, e);
+                if (p >= 1) {
+                    a.obj.position.copy(a.to);
+                } else {
+                    remain.push(a);
+                }
+            });
+            self.animations = remain;
+        }
+
+        self.renderer.render(self.scene, self.camera);
+    }
+    loop();
+};
+
+CabinetScene.prototype._disposeTree = function (obj) {
+    obj.traverse((o) => {
+        if (o.geometry) o.geometry.dispose();
+        if (o.material) {
+            if (Array.isArray(o.material)) o.material.forEach(m => this._disposeMaterial(m));
+            else this._disposeMaterial(o.material);
+        }
+    });
+};
+
+/**
+ * 释放材质及其贴图
+ *
+ * 档案盒正面的标签是 CanvasTexture，.dispose() 材质并不会释放贴图占用的显存；
+ * 放置页每次放置后都会整场重建，若不显式释放贴图，反复操作会持续涨显存直到上下文丢失。
+ *
+ * @param {THREE.Material} mat
+ */
+CabinetScene.prototype._disposeMaterial = function (mat) {
+    if (!mat) return;
+    // 贴图字段在不同材质上名称不同，统一按已知字段清理
+    ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'alphaMap', 'emissiveMap'].forEach((k) => {
+        if (mat[k] && mat[k].dispose) mat[k].dispose();
+    });
+    mat.dispose();
+};
+
+CabinetScene.prototype.destroy = function () {
+    if (this._raf) cancelAnimationFrame(this._raf);
+    if (this.handleResize) window.removeEventListener('resize', this.handleResize);
+    if (this.renderer && this.renderer.domElement) {
+        this.renderer.domElement.removeEventListener('mousedown', this.handleDown);
+        this.renderer.domElement.removeEventListener('wheel', this.handleWheel);
+    }
+    if (this.handleMove) window.removeEventListener('mousemove', this.handleMove);
+    if (this.handleUp) window.removeEventListener('mouseup', this.handleUp);
+
+    if (this.root) {
+        this.scene.remove(this.root);
+        this._disposeTree(this.root);
+    }
+    if (this.ground) {
+        this.scene.remove(this.ground);
+        this._disposeTree(this.ground);
+    }
+    if (this.renderer) {
+        this.renderer.dispose();
+        if (this.renderer.domElement && this.renderer.domElement.parentNode) {
+            this.renderer.domElement.parentNode.removeChild(this.renderer.domElement);
+        }
+    }
+};
+
+/* ============================================================
+ * Vue 方法与数据
+ * ============================================================ */
+Object.assign(window.appConfig.methods, {
+    /* ==================== 档案盒内档案明细 ==================== */
+    /**
+     * 取档案盒的装载统计（来自 place_data 返回的 boxes）
+     *
+     * 明细弹窗未打开时，悬停浮层也要能显示「装了几个文件几份」，
+     * 因此这里直接读已有的 boxes 数据，不再额外发请求。
+     *
+     * @param {number} boxId
+     * @returns {{doc_count:number, copy_count:number}}
+     */
+    boxMeta(boxId) {
+        const b = (this.boxes || []).find(x => x.id === boxId);
+        return {
+            doc_count: b ? (b.doc_count || 0) : 0,
+            copy_count: b ? (b.copy_count || 0) : 0
+        };
+    },
+
+    /**
+     * 打开档案盒内档案明细
+     *
+     * 单击 3D 场景里的档案盒时调用，实时拉取该盒已归档的文件清单与份数。
+     *
+     * @param {number} boxId
+     */
+    openBoxDocs(boxId) {
+        if (!boxId) return;
+        this.boxDocsVisible = true;
+        this.boxDocsLoading = true;
+        this.boxDocs = { box: {}, place: null, doc_count: 0, copy_count: 0, docs: [] };
+
+        axios.get('/dms/archive_cabinet/box_docs', { params: { box_id: boxId } })
+            .then(res => {
+                const d = res.data || {};
+                if (d.code === 200) {
+                    this.boxDocs = d.data;
+                } else if (d.code !== 401) {
+                    window.antd.message.error(d.msg || '加载失败');
+                }
+            })
+            .catch(() => window.antd.message.error('加载失败，请检查网络'))
+            .finally(() => { this.boxDocsLoading = false; });
+    },
+
+    closeBoxDocs() {
+        this.boxDocsVisible = false;
+        this.boxDocs = { box: {}, place: null, doc_count: 0, copy_count: 0, docs: [] };
+    },
+
+    /* ==================== 数据加载 ==================== */    loadData(silent) {
+        const self = this;
+        return axios.get('/dms/archive_cabinet/place_data', { params: { id: this.cabinetId } })
+            .then(res => {
+                const d = res.data || {};
+                if (d.code === 200) {
+                    this.cabinet = d.data.cabinet;
+                    this.slots = d.data.slots || [];
+                    // 给已放置的盒子补充「是否在本柜」标记，供列表展示
+                    this.boxes = (d.data.boxes || []).map(b => {
+                        if (b.placed && b.placed_in) {
+                            b.placed_in.same_cabinet = (b.placed_in.cabinet_id === this.cabinetId);
+                        }
+                        return b;
+                    });
+                    this.rebuildScene(!!silent);
+                    this.loaded = true;
+                } else if (d.code !== 401) {
+                    window.antd.message.error(d.msg || '加载失败');
+                }
+            })
+            .catch(() => {
+                window.antd.message.error('加载失败，请检查网络');
+            });
+    },
+
+    rebuildScene(silent) {
+        if (!this.scene) return;
+        this.scene.build(this.cabinet, this.slots);
+        this.scene.syncBoxes(this.slots, !!silent);
+        this.scene.resize();
+    },
+
+    /* ==================== 3D 交互回调 ==================== */
+    onSceneHover(hit, e) {
+        // 清理上一次高亮
+        this._lastHover && this._lastHover();
+        this._lastHover = null;
+
+        const tip = document.getElementById('hover-tip');
+        const wrap = document.getElementById('stage-wrap');
+        const rect = wrap.getBoundingClientRect();
+
+        if (hit.kind === 'slot') {
+            const s = hit.slot;
+            this.scene.highlightSlot(s, true);
+            this._lastHover = () => this.scene.highlightSlot(s, false);
+
+            let html = '<div>第 ' + s.layer_no + ' 层 · 第 ' + s.slot_no + ' 位</div>';
+            if (s.box_id) {
+                html += '<div class="tip-no">' + this.esc(s.box_no) + '</div><div>' + this.esc(s.box_name || '—') + '</div>';
+            } else {
+                html += '<div style="color:#9fd0a0;">空位 · 单击放置</div>';
+            }
+            tip.innerHTML = html;
+        } else if (hit.kind === 'box') {
+            // 悬停在档案盒上：给出盒内装载情况，提示可单击查看明细
+            const s = this.slots.find(x => x.id === hit.slotId) || {};
+            const meta = this.boxMeta(hit.boxId);
+            let html = '<div>档案盒 <span class="tip-no">' + this.esc(s.box_no || '') + '</span></div>';
+            html += '<div>' + this.esc(s.box_name || '—') + '</div>';
+            html += '<div style="color:#9fd0a0;">'
+                + (meta.doc_count > 0
+                    ? '已归档 ' + meta.doc_count + ' 个文件 / ' + meta.copy_count + ' 份 · 单击查看'
+                    : '暂无归档档案 · 单击查看')
+                + '</div>';
+            tip.innerHTML = html;
+        } else {
+            this.scene.highlightLayer(hit.layerNo, true);
+            this._lastHover = () => this.scene.highlightLayer(hit.layerNo, false);
+            const used = this.slots.filter(s => s.layer_no === hit.layerNo && s.box_id).length;
+            const total = this.slots.filter(s => s.layer_no === hit.layerNo).length;
+            tip.innerHTML = '<div>第 ' + hit.layerNo + ' 层（已用 ' + used + ' / ' + total + '）</div>'
+                + '<div style="color:#9fd0a0;">单击整层批量放置</div>';
+        }
+
+        tip.style.display = 'block';
+        tip.style.left = (e.clientX - rect.left) + 'px';
+        tip.style.top = (e.clientY - rect.top) + 'px';
+    },
+
+    onSceneLeave() {
+        this._lastHover && this._lastHover();
+        this._lastHover = null;
+        const tip = document.getElementById('hover-tip');
+        if (tip) tip.style.display = 'none';
+    },
+
+    onSceneClick(hit) {
+        if (hit.kind === 'box') {
+            // 单击档案盒 → 打开盒内档案明细（需求 3）
+            this.openBoxDocs(hit.boxId);
+            return;
+        }
+        if (hit.kind === 'slot') {
+            const s = hit.slot;
+            if (s.box_id) {
+                // 已占用的位：提示已在位，若要换盒请先移除
+                window.antd.message.info('第 ' + s.layer_no + ' 层第 ' + s.slot_no + ' 位已放置档案盒「' + s.box_no + '」');
+                return;
+            }
+            this.openSlotPick(s);
+        } else {
+            this.selectedLayer = hit.layerNo;
+            this.openLayerPick(hit.layerNo);
+        }
+    },
+
+    /* ==================== 位选择：单选 ==================== */
+    openSlotPick(slot) {
+        this.slotPick = { layer_no: slot.layer_no, slot_no: slot.slot_no, box_id: 0 };
+        this.pickKeyword = '';
+        this.slotPickVisible = true;
+    },
+
+    closeSlotPick() {
+        this.slotPickVisible = false;
+        this.slotPick = { layer_no: 0, slot_no: 0, box_id: 0 };
+    },
+
+    selectSlotBox(b) {
+        if (b.placed) {
+            window.antd.message.info('该档案盒已放置，不能重复放置');
+            return;
+        }
+        // 再次点击取消选择
+        this.slotPick.box_id = (this.slotPick.box_id === b.id) ? 0 : b.id;
+    },
+
+    submitSlotPick() {
+        if (this.submitting || !this.slotPick.box_id) return;
+        this.submitting = true;
+
+        const payload = new URLSearchParams();
+        payload.append('cabinet_id', this.cabinetId);
+        payload.append('layer_no', this.slotPick.layer_no);
+        payload.append('slot_no', this.slotPick.slot_no);
+        payload.append('box_id', this.slotPick.box_id);
+
+        axios.post('/dms/archive_cabinet/place_slot', payload)
+            .then(res => {
+                const d = res.data || {};
+                if (d.code === 200) {
+                    window.antd.message.success('放置成功：' + d.data.box_no + ' → 第 ' + d.data.layer_no + ' 层第 ' + d.data.slot_no + ' 位');
+                    this.closeSlotPick();
+                    this.loadData(true);
+                } else {
+                    window.antd.message.error(d.msg || '放置失败');
+                }
+            })
+            .catch(() => window.antd.message.error('放置失败，请检查网络'))
+            .finally(() => { this.submitting = false; });
+    },
+
+    /* ==================== 层选择：多选随机 ==================== */
+    openLayerPick(layerNo) {
+        const empty = this.slots.filter(s => s.layer_no === layerNo && !s.box_id).length;
+        this.layerPick = { layer_no: layerNo, emptyCount: empty, box_ids: [] };
+        this.pickKeyword = '';
+        this.layerPickVisible = true;
+    },
+
+    closeLayerPick() {
+        this.layerPickVisible = false;
+        this.layerPick = { layer_no: 0, emptyCount: 0, box_ids: [] };
+    },
+
+    isLayerChecked(id) {
+        return this.layerPick.box_ids.indexOf(id) >= 0;
+    },
+
+    toggleLayerBox(b) {
+        if (b.placed) {
+            window.antd.message.info('该档案盒已放置，不能重复放置');
+            return;
+        }
+        const idx = this.layerPick.box_ids.indexOf(b.id);
+        if (idx >= 0) {
+            this.layerPick.box_ids.splice(idx, 1);
+        } else {
+            this.layerPick.box_ids.push(b.id);
+        }
+    },
+
+    checkAllCandidates() {
+        const ids = this.pickCandidates.filter(b => !b.placed).map(b => b.id);
+        this.layerPick.box_ids = ids;
+    },
+
+    clearCandidates() {
+        this.layerPick.box_ids = [];
+    },
+
+    submitLayerPick() {
+        if (this.submitting) return;
+        if (!this.layerPick.box_ids.length) return;
+
+        this.submitting = true;
+
+        const payload = new URLSearchParams();
+        payload.append('cabinet_id', this.cabinetId);
+        payload.append('layer_no', this.layerPick.layer_no);
+        payload.append('box_ids', this.layerPick.box_ids.join(','));
+
+        axios.post('/dms/archive_cabinet/place_layer', payload)
+            .then(res => {
+                const d = res.data || {};
+                if (d.code === 200) {
+                    window.antd.message.success(d.msg);
+                    if (d.data && d.data.skipped && d.data.skipped.length) {
+                        const reasons = d.data.skipped.map(x => x.reason).filter((v, i, a) => a.indexOf(v) === i);
+                        setTimeout(() => window.antd.message.warning(reasons.join('；')), 400);
+                    }
+                    this.closeLayerPick();
+                    this.loadData(true);
+                } else {
+                    window.antd.message.error(d.msg || '放置失败');
+                }
+            })
+            .catch(() => window.antd.message.error('放置失败，请检查网络'))
+            .finally(() => { this.submitting = false; });
+    },
+
+    /* ==================== 右侧池 ==================== */
+    poolClick(b) {
+        if (b.placed) {
+            const loc = b.placed_in;
+            const where = loc
+                ? (loc.same_cabinet ? '本柜第 ' + loc.layer_no + ' 层第 ' + loc.slot_no + ' 位' : '柜 ' + loc.cabinet_no + ' 第 ' + loc.layer_no + ' 层第 ' + loc.slot_no + ' 位')
+                : '其他位置';
+            window.antd.message.info('该档案盒已在 ' + where);
+            return;
+        }
+        window.antd.message.info('请先在 3D 场景中单击「位」单选，或单击「层」批量放置');
+    },
+
+    /* ==================== 工具栏 ==================== */
+    zoomIn() { this.scene && this.scene.zoom(1 / 1.25); },
+    zoomOut() { this.scene && this.scene.zoom(1.25); },
+    resetView() { this.scene && this.scene.resetView(); },
+    toggleAutoRotate() {
+        this.autoRotate = !this.autoRotate;
+        if (this.scene) this.scene.autoRotate = this.autoRotate;
+    },
+
+    goBack() {
+        window.location.href = '/dms/archive_cabinet/index';
+    },
+
+    esc(str) {
+        return String(str == null ? '' : str)
+            .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+    }
+});
+
+/* ==================== 计算属性 ==================== */
+window.appConfig.computed = window.appConfig.computed || {};
+
+window.appConfig.computed.placedCount = function () {
+    return this.slots.filter(s => s.box_id > 0).length;
+};
+
+window.appConfig.computed.emptyCount = function () {
+    return this.slots.filter(s => !s.box_id).length;
+};
+
+window.appConfig.computed.unplacedBoxes = function () {
+    return this.boxes.filter(b => !b.placed);
+};
+
+/** 右侧池：默认展示未放置的，搜索时展示全部 */
+window.appConfig.computed.filteredPool = function () {
+    const kw = (this.poolKeyword || '').trim().toLowerCase();
+    let list = this.boxes;
+    if (kw) {
+        list = list.filter(b =>
+            (b.box_no || '').toLowerCase().indexOf(kw) >= 0 ||
+            (b.box_name || '').toLowerCase().indexOf(kw) >= 0
+        );
+    } else {
+        list = list.filter(b => !b.placed);
+    }
+    return list;
+};
+
+/** 弹窗候选：搜索过滤，未放置的排前面 */
+window.appConfig.computed.pickCandidates = function () {
+    const kw = (this.pickKeyword || '').trim().toLowerCase();
+    let list = this.boxes;
+    if (kw) {
+        list = list.filter(b =>
+            (b.box_no || '').toLowerCase().indexOf(kw) >= 0 ||
+            (b.box_name || '').toLowerCase().indexOf(kw) >= 0
+        );
+    }
+    return list.slice().sort((a, b) => {
+        if (a.placed !== b.placed) return a.placed ? 1 : -1;
+        return a.box_no.localeCompare(b.box_no);
+    });
+};
+
+window.appConfig.computed.slotPickBoxNo = function () {
+    const b = this.boxes.find(x => x.id === this.slotPick.box_id);
+    return b ? b.box_no : '';
+};
+
+/* ==================== 生命周期 ==================== */
+window.appConfig.mounted = function () {
+    this.expandedMenus['archive_management'] = true;
+
+    if (!this.cabinetId) {
+        return;
+    }
+
+    const self = this;
+    const wrap = document.getElementById('stage-wrap');
+
+    this.scene = new CabinetScene(wrap, {
+        onClick: (hit, e) => self.onSceneClick(hit, e),
+        onHover: (hit, e) => self.onSceneHover(hit, e),
+        onLeave: (e) => self.onSceneLeave(e)
+    });
+
+    if (!this.scene.init()) {
+        window.antd.message.error('3D 引擎加载失败，请检查 /static3/js/three.min.js');
+        return;
+    }
+
+    this.scene.autoRotate = false;
+    this.loadData(false);
+};
+
+window.appConfig.beforeUnmount = function () {
+    if (this.scene) {
+        this.scene.destroy();
+        this.scene = null;
+    }
+};
+
+// 离开页面时释放 WebGL 上下文，避免反复进出导致显存泄漏
+window.addEventListener('beforeunload', function () {
+    const vm = window.__vueApp;
+    if (vm && vm.scene) {
+        vm.scene.destroy();
+    }
+});
+</script>
+{/block}

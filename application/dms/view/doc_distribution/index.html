@@ -1,0 +1,157 @@
+{extend name="common/layout" /}
+
+{block name="title"}文件分发 - 文件全生命周期管理系统{/block}
+
+{block name="current_top_menu"}file_lifecycle{/block}
+
+{block name="current_menu"}doc_distribution{/block}
+
+{block name="css"}
+<style>
+/* 文件分发列表页样式 */
+.distribution-page { padding: 16px 20px; }
+
+/* 搜索区域 */
+.search-area { background: #fff; border-radius: 8px; padding: 16px 20px; margin-bottom: 16px; box-shadow: 0 2px 8px rgba(0,0,0,0.06); }
+.search-row { display: flex; align-items: center; gap: 12px; }
+.search-input-wrapper { display: flex; flex: 1; min-width: 300px; max-width: 500px; }
+.search-input { flex: 1; padding: 6px 12px; border: 1px solid #d9d9d9; border-radius: 4px 0 0 4px; font-size: 14px; }
+.search-input:focus { border-color: #CC0E3A; outline: none; box-shadow: 0 0 0 2px rgba(204,14,58,0.1); }
+.search-btn { padding: 6px 20px; background: #CC0E3A; color: #fff; border: 1px solid #CC0E3A; border-radius: 0 4px 4px 0; cursor: pointer; font-size: 14px; white-space: nowrap; }
+.search-btn:hover { background: #a00b2f; }
+
+/* 列表区域 */
+.list-area { background: #fff; border-radius: 8px; padding: 16px 20px; box-shadow: 0 2px 8px rgba(0,0,0,0.06); }
+.list-toolbar { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+.list-toolbar .list-title { font-size: 15px; font-weight: 600; color: #333; }
+.list-toolbar .list-count { font-size: 13px; color: #999; }
+
+.distribution-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.distribution-table th, .distribution-table td { padding: 12px 10px; border-bottom: 1px solid #f0f0f0; text-align: left; }
+.distribution-table th { background: #fafafa; font-weight: 600; color: #333; }
+.distribution-table tbody tr:hover { background: #fafafa; }
+.distribution-table .doc-code-link { color: #CC0E3A; cursor: pointer; text-decoration: none; }
+.distribution-table .doc-code-link:hover { text-decoration: underline; }
+.copies-badge { display: inline-block; min-width: 28px; padding: 2px 10px; border-radius: 12px; background: #f0f5ff; color: #1890ff; font-weight: 600; text-align: center; }
+.sent-copies { display: inline-block; min-width: 28px; padding: 2px 10px; border-radius: 12px; background: #f5f5f5; color: #999; font-weight: 600; text-align: center; }
+
+/* 操作列 */
+.op-link { color: #CC0E3A; cursor: pointer; font-size: 13px; background: none; border: none; padding: 0; }
+.op-link:hover { text-decoration: underline; }
+
+/* 加载/空态 */
+.loading-mask { text-align: center; padding: 60px 0; color: #999; font-size: 14px; }
+.empty-data { text-align: center; padding: 60px 0; color: #999; }
+.empty-data .empty-icon { font-size: 48px; margin-bottom: 12px; }
+</style>
+{/block}
+
+{block name="content"}
+<div class="distribution-page">
+    <!-- 搜索区域 -->
+    <div class="search-area">
+        <div class="search-row">
+            <div class="search-input-wrapper">
+                <input type="text" class="search-input" placeholder="请输入文件编号 / 名称 / 版本号" v-model="searchKeyword" @keyup.enter="loadList">
+                <button class="search-btn" @click="loadList">搜索</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 列表区域 -->
+    <div class="list-area">
+        <div class="list-toolbar">
+            <span class="list-title">📦 文件待分发列表</span>
+            <span class="list-count">共 {{ distributionList.length }} 条待分发记录</span>
+        </div>
+
+        <!-- 加载状态 -->
+        <div v-if="loading" class="loading-mask">加载中...</div>
+
+        <!-- 数据表格 -->
+        <table class="distribution-table" v-if="!loading">
+            <thead>
+                <tr>
+                    <th width="60">序号</th>
+                    <th>文件编号</th>
+                    <th>文件名称</th>
+                    <th>文件分类</th>
+                    <th>版本号</th>
+                    <th>分发部门</th>
+                    <th>拟发份数</th>
+                    <th>已发份数</th>
+                    <th width="120">操作</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr v-for="(item, idx) in distributionList" :key="item.draft_id + '-' + item.dept_id">
+                    <td>{{ idx + 1 }}</td>
+                    <td>
+                        <a class="doc-code-link" @click="viewDetail(item)">{{ item.doc_code || '-' }}</a>
+                    </td>
+                    <td>{{ item.doc_name || '-' }}</td>
+                    <td>{{ item.category_name || '-' }}</td>
+                    <td>{{ item.doc_version || '-' }}</td>
+                    <td>{{ item.dept_name || '-' }}</td>
+                    <td><span class="copies-badge">{{ item.plan_copies }}</span></td>
+                    <td><span class="sent-copies">{{ item.sent_copies }}</span></td>
+                    <td>
+                        <button class="op-link" @click="viewDetail(item)">详情</button>
+                    </td>
+                </tr>
+                <tr v-if="distributionList.length === 0">
+                    <td colspan="9" class="empty-data">
+                        <div class="empty-icon">📦</div>
+                        <div>暂无待分发的文件</div>
+                    </td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+</div>
+{/block}
+
+{block name="script"}
+<script>
+// 文件分发列表页数据
+const distributionData = {
+    searchKeyword: '',
+    distributionList: [],
+    loading: false,
+};
+
+const distributionMethods = {
+    /** 加载待分发列表 */
+    loadList() {
+        this.loading = true;
+        axios.get('/dms/doc_distribution/getList', {
+            params: { keyword: this.searchKeyword }
+        }).then(res => {
+            if (res.data.code === 200) {
+                this.distributionList = res.data.data || [];
+            } else {
+                antd.message.error(res.data.msg || '加载失败');
+            }
+        }).catch(() => {
+            antd.message.error('加载失败，请检查网络');
+        }).finally(() => {
+            this.loading = false;
+        });
+    },
+
+    /** 查看文档详情 */
+    viewDetail(item) {
+        window.location.href = '/dms/gxp_document/detail?id=' + item.draft_id;
+    },
+};
+
+// 合并到全局配置
+Object.assign(window.appConfig.data, distributionData);
+Object.assign(window.appConfig.methods, distributionMethods);
+
+// 页面加载时获取数据
+window.appConfig.mounted = function() {
+    this.loadList();
+};
+</script>
+{/block}

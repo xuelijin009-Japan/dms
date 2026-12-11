@@ -1,0 +1,76 @@
+{extend name="common/layout" /}
+
+{block name="title"}热门问题 - 知识库{/block}
+
+{block name="current_top_menu"}knowledge{/block}
+
+{block name="current_menu"}kb_hot{/block}
+
+{block name="css"}
+<style>
+.kb-hot-page { padding: 20px; max-width: 860px; margin: 0 auto; }
+.kb-hot-header { margin-bottom: 20px; }
+.kb-hot-header h3 { margin: 0 0 6px; font-size: 18px; color: #333; }
+.kb-hot-header p { margin: 0; font-size: 13px; color: #999; }
+.kb-hot-item { display: flex; align-items: center; gap: 16px; background: #fff; border: 1px solid #e8e8e8; border-radius: 8px; padding: 16px 20px; margin-bottom: 10px; cursor: pointer; transition: all 0.2s; }
+.kb-hot-item:hover { border-color: #CC0E3A; box-shadow: 0 2px 12px rgba(204,14,58,0.08); }
+.kb-hot-rank { width: 32px; height: 32px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 14px; flex-shrink: 0; background: #f0f0f0; color: #999; }
+.kb-hot-rank.top1 { background: #CC0E3A; color: #fff; }
+.kb-hot-rank.top2 { background: #fa8c16; color: #fff; }
+.kb-hot-rank.top3 { background: #f7c948; color: #fff; }
+.kb-hot-body { flex: 1; min-width: 0; }
+.kb-hot-question { font-size: 15px; color: #333; font-weight: 500; }
+.kb-hot-meta { font-size: 12px; color: #999; margin-top: 4px; }
+.kb-hot-ask { color: #CC0E3A; font-size: 13px; flex-shrink: 0; }
+.empty-tip { text-align: center; color: #999; padding: 60px 0; }
+</style>
+{/block}
+
+{block name="content"}
+<div class="kb-hot-page">
+    <div class="kb-hot-header">
+        <h3>🔥 热门问题</h3>
+        <p>大家最关心的问题，点击即可前往回答中心提问</p>
+    </div>
+
+    <div v-for="(item, idx) in hotList" :key="item.question" class="kb-hot-item" @click="goAsk(item.question)">
+        <div class="kb-hot-rank" :class="'top' + (idx + 1 > 3 ? '' : (idx + 1))">{{ idx + 1 }}</div>
+        <div class="kb-hot-body">
+            <div class="kb-hot-question">{{ item.question }}</div>
+            <div class="kb-hot-meta">被提问 {{ item.ask_count }} 次</div>
+        </div>
+        <span class="kb-hot-ask">去提问 →</span>
+    </div>
+
+    <div v-if="hotList.length === 0" class="empty-tip">
+        <div style="font-size:48px;margin-bottom:12px;">🔥</div>
+        <div>暂无热门问题</div>
+    </div>
+</div>
+{/block}
+
+{block name="script"}
+<script>
+const kbHotData = { hotList: [] };
+
+const kbHotMethods = {
+    loadHot() {
+        axios.get('/dms/knowledge/getHot').then(res => {
+            if (res.data.code === 200) {
+                this.hotList = res.data.data || [];
+            }
+        }).catch(() => {});
+    },
+    goAsk(question) {
+        window.location.href = '/dms/knowledge/answer?q=' + encodeURIComponent(question);
+    },
+};
+
+Object.assign(window.appConfig.data, kbHotData);
+Object.assign(window.appConfig.methods, kbHotMethods);
+
+window.appConfig.mounted = function() {
+    this.loadHot();
+};
+</script>
+{/block}

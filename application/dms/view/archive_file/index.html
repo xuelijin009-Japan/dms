@@ -1,0 +1,725 @@
+{extend name="common/layout" /}
+
+{block name="title"}档案管理 - 文件全生命周期管理系统{/block}
+
+{block name="current_top_menu"}file_lifecycle{/block}
+
+{block name="current_menu"}archive_file{/block}
+
+{block name="css"}
+<style>
+/* =============================================
+   档案管理（纸质档案台账）
+   视觉规范沿用 archive_box / doc_recycle
+   ============================================= */
+.archive-page { padding: 16px; display: flex; flex-direction: column; gap: 16px; height: calc(100vh - 60px); box-sizing: border-box; }
+
+/* 面板 */
+.panel { background: #fff; border-radius: 8px; box-shadow: 0 2px 8px rgba(0,0,0,0.06); display: flex; flex-direction: column; overflow: hidden; flex: 1; min-height: 0; }
+.panel-header { padding: 14px 20px; border-bottom: 1px solid #f0f0f0; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; }
+.panel-header h3 { margin: 0; font-size: 16px; font-weight: 600; color: #333; }
+.panel-header .header-subtitle { font-size: 13px; color: #999; font-weight: normal; margin-left: 8px; }
+.panel-body { padding: 0; overflow: auto; flex: 1; min-height: 0; }
+
+/* 搜索 */
+.search-row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.search-input-wrapper { display: flex; flex: 1; min-width: 220px; max-width: 380px; }
+.search-input { flex: 1; padding: 7px 12px; border: 1px solid #d9d9d9; border-radius: 6px 0 0 6px; font-size: 14px; }
+.search-input:focus { border-color: #CC0E3A; outline: none; box-shadow: 0 0 0 2px rgba(204,14,58,0.1); }
+.search-btn { padding: 7px 20px; background: #CC0E3A; color: #fff; border: 1px solid #CC0E3A; border-radius: 0 6px 6px 0; cursor: pointer; font-size: 14px; white-space: nowrap; }
+.search-btn:hover { background: #a00b2f; }
+.search-select { padding: 7px 10px; border: 1px solid #d9d9d9; border-radius: 6px; font-size: 13px; background: #fff; color: #333; }
+.search-select:focus { border-color: #CC0E3A; outline: none; }
+
+/* 按钮 */
+.btn-primary { display: inline-flex; align-items: center; gap: 4px; padding: 7px 18px; background: #CC0E3A; color: #fff; border: 1px solid #CC0E3A; border-radius: 6px; cursor: pointer; font-size: 13px; }
+.btn-primary:hover { background: #a00b2f; }
+.btn-primary:disabled { background: #d9a6b4; border-color: #d9a6b4; cursor: not-allowed; }
+.btn-default { padding: 7px 18px; background: #fff; color: #666; border: 1px solid #d9d9d9; border-radius: 6px; cursor: pointer; font-size: 13px; }
+.btn-default:hover { border-color: #999; }
+.btn-danger { padding: 7px 18px; background: #d4380d; color: #fff; border: 1px solid #d4380d; border-radius: 6px; cursor: pointer; font-size: 13px; }
+.btn-danger:hover { background: #ad2102; }
+.btn-danger:disabled { background: #e8b3a2; border-color: #e8b3a2; cursor: not-allowed; }
+
+/* 表格 */
+.data-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.data-table th, .data-table td { padding: 10px 12px; border-bottom: 1px solid #f0f0f0; text-align: left; vertical-align: middle; }
+.data-table th { background: #fafafa; font-weight: 600; color: #333; position: sticky; top: 0; z-index: 1; white-space: nowrap; }
+.data-table tbody tr:hover { background: #fafafa; }
+.data-table .mono { font-family: monospace; font-size: 12px; }
+.col-wrap { white-space: normal; line-height: 1.5; }
+
+/* 状态标签 */
+.status-tag { display: inline-block; padding: 2px 10px; border-radius: 10px; font-size: 12px; line-height: 18px; white-space: nowrap; }
+.status-in_stock { background: #f6ffed; color: #389e0d; border: 1px solid #b7eb8f; }
+.status-borrowed { background: #e6f7ff; color: #1890ff; border: 1px solid #91d5ff; }
+.status-destroyed { background: #f5f5f5; color: #8c8c8c; border: 1px solid #d9d9d9; }
+/* 来源标签 */
+.source-tag { display: inline-block; padding: 1px 7px; border-radius: 3px; font-size: 11px; line-height: 17px; white-space: nowrap; }
+.source-manual { background: #f0f5ff; color: #2f54eb; border: 1px solid #adc6ff; }
+.source-doc { background: #fff7e6; color: #d46b08; border: 1px solid #ffd591; }
+
+/* 位置列 */
+.place-main { color: #333; font-family: monospace; font-size: 12px; }
+.place-sub { color: #999; font-size: 12px; margin-top: 2px; }
+.place-empty { color: #ccc; }
+
+/* 操作列 */
+.op-link { color: #CC0E3A; cursor: pointer; margin-right: 10px; font-size: 13px; background: none; border: none; padding: 0; }
+.op-link:hover { text-decoration: underline; }
+.op-link.danger { color: #ff4d4f; }
+.op-link.disabled { color: #bfbfbf; cursor: not-allowed; }
+.op-link.disabled:hover { text-decoration: none; }
+
+/* 提示条 */
+.tip-bar { padding: 8px 20px; background: #f0f7ff; border-bottom: 1px solid #d0e4ff; font-size: 12px; color: #0958d9; line-height: 1.7; }
+
+/* 加载与空态 */
+.loading-mask { text-align: center; padding: 40px 0; color: #999; font-size: 14px; }
+.empty-data { text-align: center; padding: 40px 20px; color: #999; }
+.empty-data .empty-icon { font-size: 40px; margin-bottom: 10px; }
+
+/* 统计条 */
+.stat-bar { display: flex; align-items: center; gap: 22px; padding: 10px 20px; border-bottom: 1px solid #f0f0f0; font-size: 12px; color: #666; flex-wrap: wrap; }
+.stat-bar b { font-size: 15px; color: #333; margin-left: 4px; }
+.stat-bar .stat-in b { color: #389e0d; }
+.stat-bar .stat-out b { color: #8c8c8c; }
+
+/* 弹窗 */
+.modal-mask { position: fixed; inset: 0; background: rgba(0,0,0,0.45); z-index: 1000; display: flex; align-items: center; justify-content: center; }
+.modal-box { background: #fff; border-radius: 8px; width: 560px; max-width: 94vw; max-height: 86vh; box-shadow: 0 8px 32px rgba(0,0,0,0.16); display: flex; flex-direction: column; }
+.modal-header { padding: 16px 20px; border-bottom: 1px solid #f0f0f0; font-size: 16px; font-weight: 600; color: #333; display: flex; align-items: center; justify-content: space-between; }
+.modal-close { background: none; border: none; font-size: 20px; color: #999; cursor: pointer; line-height: 1; }
+.modal-close:hover { color: #CC0E3A; }
+.modal-body { padding: 20px; overflow-y: auto; }
+.modal-footer { padding: 12px 20px; border-top: 1px solid #f0f0f0; display: flex; justify-content: flex-end; gap: 8px; }
+
+/* 表单 */
+.form-item { margin-bottom: 16px; }
+.form-item label { display: block; margin-bottom: 6px; font-size: 13px; color: #333; font-weight: 500; }
+.form-item label .req { color: #CC0E3A; margin-left: 2px; }
+.form-input { width: 100%; box-sizing: border-box; padding: 8px 12px; border: 1px solid #d9d9d9; border-radius: 6px; font-size: 13px; background: #fff; color: #333; }
+.form-input:focus { border-color: #CC0E3A; outline: none; box-shadow: 0 0 0 2px rgba(204,14,58,0.1); }
+.form-input::placeholder { color: #bbb; }
+.form-hint { font-size: 12px; color: #999; margin-top: 4px; line-height: 1.6; }
+.err-text { color: #ff4d4f; font-size: 12px; margin-top: 4px; }
+
+/* 所在位置下拉（单选，数据来源档案盒） */
+.pos-select { position: relative; }
+.pos-input { width: 100%; box-sizing: border-box; padding: 8px 12px; border: 1px solid #d9d9d9; border-radius: 6px; font-size: 13px; background: #fff; }
+.pos-input:focus { border-color: #CC0E3A; outline: none; box-shadow: 0 0 0 2px rgba(204,14,58,0.1); }
+.pos-input.has-value { color: #333; font-family: monospace; }
+.pos-dropdown { position: absolute; left: 0; right: 0; top: calc(100% + 4px); z-index: 60; background: #fff; border: 1px solid #e8e8e8; border-radius: 6px; box-shadow: 0 6px 20px rgba(0,0,0,0.12); max-height: 260px; overflow-y: auto; }
+.pos-option { display: flex; align-items: center; gap: 10px; padding: 9px 12px; cursor: pointer; border-bottom: 1px solid #f7f7f7; }
+.pos-option:last-child { border-bottom: none; }
+.pos-option:hover { background: #fff5f7; }
+.pos-option.active { background: #fff5f7; }
+.pos-option .po-main { flex: 1; min-width: 0; }
+.pos-option .po-no { font-family: monospace; font-size: 12px; color: #CC0E3A; }
+.pos-option .po-name { font-size: 12px; color: #666; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pos-option .po-meta { flex-shrink: 0; text-align: right; font-size: 11px; color: #999; line-height: 1.6; }
+.pos-option .po-meta .po-unplaced { color: #faad14; }
+.pos-empty { padding: 24px; text-align: center; color: #bbb; font-size: 12px; }
+
+/* 销毁弹窗风险提示 */
+.destroy-warn { margin-top: 14px; padding: 10px 12px; background: #fff7e6; border: 1px solid #ffd591; border-radius: 6px; color: #d46b08; font-size: 12px; line-height: 1.7; }
+
+/* 详情行 */
+.detail-row { display: flex; padding: 8px 0; border-bottom: 1px dashed #f0f0f0; font-size: 13px; }
+.detail-row .dr-label { width: 92px; color: #999; flex-shrink: 0; }
+.detail-row .dr-value { flex: 1; color: #333; word-break: break-all; }
+</style>
+{/block}
+
+{block name="content"}
+<div class="archive-page">
+    <div class="panel">
+        <!-- 头部：标题 + 搜索 + 新增档案 -->
+        <div class="panel-header">
+            <div><h3>档案管理 <span class="header-subtitle">纸质档案台账</span></h3></div>
+            <div class="search-row">
+                <div class="search-input-wrapper">
+                    <input
+                        type="text"
+                        class="search-input"
+                        v-model="keyword"
+                        placeholder="搜索档案编号 / 档案名称 / 所在位置"
+                        @keyup.enter="loadList"
+                    >
+                    <button class="search-btn" @click="loadList">搜索</button>
+                </div>
+                <select class="search-select" v-model="statusFilter" @change="loadList">
+                    <option value="">全部状态</option>
+                    <option value="in_stock">在库</option>
+                    <option value="borrowed">已出借</option>
+                    <option value="destroyed">已销毁</option>
+                </select>
+                <select class="search-select" v-model="sourceFilter" @change="loadList">
+                    <option value="">全部来源</option>
+                    <option value="manual">纸质档案</option>
+                    <option value="doc">文件归档</option>
+                </select>
+                <button class="btn-primary" @click="openAdd">+ 新增档案</button>
+            </div>
+        </div>
+
+        <div class="tip-bar">
+            档案编号由用户自定义且不允许重复；新增后状态默认为「在库」，销毁后不可恢复。
+            文件在「文件回收」中归档进档案盒的纸质副本也会在此列表中展示，来源标记为「文件归档」。
+        </div>
+
+        <!-- 统计 -->
+        <div class="stat-bar">
+            <span>全部<b>{{ stat.total || 0 }}</b></span>
+            <span class="stat-in">在库<b>{{ stat.in_stock || 0 }}</b></span>
+            <span class="stat-out">已出借<b>{{ stat.borrowed || 0 }}</b></span>
+            <span class="stat-out">已销毁<b>{{ stat.destroyed || 0 }}</b></span>
+            <span>纸质档案<b>{{ stat.manual || 0 }}</b></span>
+            <span>文件归档<b>{{ stat.doc || 0 }}</b></span>
+            <span style="margin-left:auto;">
+                <button class="op-link" @click="loadList">↻ 刷新</button>
+            </span>
+        </div>
+
+        <!-- 列表 -->
+        <div class="panel-body">
+            <table class="data-table">
+                <thead>
+                    <tr>
+                        <th width="60">序号</th>
+                        <th width="200">档案编号</th>
+                        <th>档案名称</th>
+                        <th width="250">所在位置</th>
+                        <th width="100">状态</th>
+                        <th width="140">操作</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr v-for="(item, idx) in list" :key="item.source + '-' + item.id">
+                        <td>{{ idx + 1 }}</td>
+                        <td>
+                            <span class="mono">{{ item.archive_no || '—' }}</span>
+                            <span class="source-tag" :class="item.source === 'doc' ? 'source-doc' : 'source-manual'" style="margin-left:6px;">{{ item.source_text }}</span>
+                        </td>
+                        <td class="col-wrap">
+                            {{ item.archive_name || '—' }}
+                            <span v-if="item.source === 'doc' && item.copy_count > 0" style="color:#999;font-size:12px;">
+                                （纸质副本 {{ item.copy_count }} 份<template v-if="item.doc_version">，版本 {{ item.doc_version }}</template>）
+                            </span>
+                        </td>
+                        <td>
+                            <span v-if="item.place && item.place !== '—'" class="place-main">{{ item.place }}</span>
+                            <span v-else class="place-empty">—</span>
+                            <div class="place-sub" v-if="item.place_detail">{{ item.place_detail }}</div>
+                        </td>
+                        <td>
+                            <span class="status-tag" :class="'status-' + item.status">{{ item.status_text }}</span>
+                        </td>
+                        <td>
+                            <button
+                                class="op-link"
+                                :class="{disabled: !item.can_edit}"
+                                :title="item.can_edit ? '编辑档案信息' : '该档案不可编辑'"
+                                @click="item.can_edit ? openEdit(item) : null"
+                            >编辑</button>
+                            <button
+                                class="op-link danger"
+                                :class="{disabled: !item.can_destroy}"
+                                :title="item.can_destroy ? '登记销毁（不可恢复）' : '该档案已销毁'"
+                                @click="item.can_destroy ? openDestroy(item) : null"
+                            >销毁</button>
+                        </td>
+                    </tr>
+                    <tr v-if="!loading && list.length === 0">
+                        <td colspan="6">
+                            <div class="empty-data">
+                                <div class="empty-icon">🗂️</div>
+                                <div>暂无档案，点击右上角「新增档案」开始登记</div>
+                            </div>
+                        </td>
+                    </tr>
+                    <tr v-if="loading">
+                        <td colspan="6"><div class="loading-mask">加载中...</div></td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<!-- ============================================================ -->
+<!-- 新增 / 编辑档案弹窗                                            -->
+<!-- ============================================================ -->
+<div v-if="formVisible" class="modal-mask" @click.self="closeForm">
+    <div class="modal-box">
+        <div class="modal-header">
+            <span>{{ isEdit ? '编辑档案' : '新增档案' }}</span>
+            <button class="modal-close" @click="closeForm">×</button>
+        </div>
+        <div class="modal-body">
+            <div class="form-item">
+                <label>档案编号 <span class="req">*</span></label>
+                <input
+                    type="text"
+                    class="form-input"
+                    v-model="form.archive_no"
+                    maxlength="100"
+                    placeholder="如：AR-2026-001（不允许重复）"
+                    @keyup.enter="submitForm"
+                >
+                <div class="form-hint">自定义输入，编号需唯一，重复将无法保存。</div>
+                <div class="err-text" v-if="errors.archive_no">{{ errors.archive_no }}</div>
+            </div>
+
+            <div class="form-item">
+                <label>档案名称 <span class="req">*</span></label>
+                <input
+                    type="text"
+                    class="form-input"
+                    v-model="form.archive_name"
+                    maxlength="500"
+                    placeholder="如：2026年01月批生产记录"
+                    @keyup.enter="submitForm"
+                >
+                <div class="err-text" v-if="errors.archive_name">{{ errors.archive_name }}</div>
+            </div>
+
+            <div class="form-item">
+                <label>档案页数 <span class="req">*</span></label>
+                <input
+                    type="text"
+                    inputmode="numeric"
+                    class="form-input"
+                    v-model="form.page_count"
+                    maxlength="7"
+                    placeholder="请输入正整数，如：128"
+                    @keyup.enter="submitForm"
+                >
+                <div class="err-text" v-if="errors.page_count">{{ errors.page_count }}</div>
+            </div>
+
+            <div class="form-item">
+                <label>所在位置 <span class="req">*</span></label>
+                <div class="pos-select">
+                    <input
+                        type="text"
+                        class="pos-input"
+                        :class="{ 'has-value': !!selectedPlace }"
+                        v-model="placeKeyword"
+                        :placeholder="selectedPlace ? selectedPlace.label : '请选择所在位置（档案盒）'"
+                        @focus="openPlaceDropdown"
+                        @input="onPlaceInput"
+                    >
+                    <div class="pos-dropdown" v-if="placeDropdownOpen" @click.stop>
+                        <div
+                            class="pos-option"
+                            v-for="b in filteredPlaces"
+                            :key="b.id"
+                            :class="{active: selectedPlace && selectedPlace.id === b.id}"
+                            @click="selectPlace(b)"
+                        >
+                            <div class="po-main">
+                                <div class="po-no">{{ b.box_no }}</div>
+                                <div class="po-name">{{ b.box_name || '—' }}</div>
+                            </div>
+                            <div class="po-meta">
+                                <div v-if="b.placed">{{ b.place }}</div>
+                                <div v-else class="po-unplaced">未放入档案柜</div>
+                            </div>
+                        </div>
+                        <div class="pos-empty" v-if="filteredPlaces.length === 0">
+                            {{ placeLoading ? '加载中...' : (places.length === 0 ? '暂无可用的档案盒，请先在「档案盒管理」中添加' : '无匹配档案盒') }}
+                        </div>
+                    </div>
+                </div>
+                <div class="form-hint">数据来源于「档案盒管理」，下拉单选；位置的物理柜位随档案盒的放置情况自动更新。</div>
+                <div class="err-text" v-if="errors.box_id">{{ errors.box_id }}</div>
+            </div>
+        </div>
+        <div class="modal-footer">
+            <button class="btn-default" @click="closeForm">取消</button>
+            <button class="btn-primary" :disabled="submitting" @click="submitForm">
+                {{ submitting ? '保存中...' : '保存' }}
+            </button>
+        </div>
+    </div>
+</div>
+
+<!-- ============================================================ -->
+<!-- 销毁档案弹窗                                                  -->
+<!-- ============================================================ -->
+<div v-if="destroyVisible" class="modal-mask" @click.self="closeDestroy">
+    <div class="modal-box" style="width:520px">
+        <div class="modal-header">
+            <span>档案销毁</span>
+            <button class="modal-close" @click="closeDestroy">×</button>
+        </div>
+        <div class="modal-body">
+            <div class="detail-row" v-if="destroyRow">
+                <div class="dr-label">档案编号</div>
+                <div class="dr-value" style="font-family:monospace;">{{ destroyRow.archive_no }}</div>
+            </div>
+            <div class="detail-row" v-if="destroyRow">
+                <div class="dr-label">档案名称</div>
+                <div class="dr-value">{{ destroyRow.archive_name || '—' }}</div>
+            </div>
+            <div class="detail-row" v-if="destroyRow">
+                <div class="dr-label">所在位置</div>
+                <div class="dr-value">{{ destroyRow.place || '—' }}</div>
+            </div>
+
+            <div class="form-item" style="margin-top:16px">
+                <label>档案编号 <span class="req">*</span></label>
+                <input
+                    type="text"
+                    class="form-input"
+                    v-model="destroyNo"
+                    style="font-family:monospace;"
+                    :placeholder="'请输入档案编号以确认销毁：' + ((destroyRow && destroyRow.archive_no) || '')"
+                    @keyup.enter="submitDestroy"
+                >
+                <div class="form-hint">请输入上方<b>档案编号</b>以确认销毁操作，编号不一致将无法提交。</div>
+            </div>
+
+            <div class="form-item">
+                <label>销毁原因</label>
+                <input
+                    type="text"
+                    class="form-input"
+                    v-model="destroyReason"
+                    maxlength="500"
+                    placeholder="选填，如保存期满、版本作废等"
+                >
+            </div>
+
+            <div class="destroy-warn">
+                销毁后不可恢复，档案状态将被标记为「已销毁」。本次操作将记录<b>销毁时间</b>与<b>销毁人</b>（{{ currentUserName || '当前登录用户' }}）。
+            </div>
+        </div>
+        <div class="modal-footer">
+            <button class="btn-default" @click="closeDestroy">取消</button>
+            <button class="btn-danger" :disabled="destroySubmitting" @click="submitDestroy">
+                {{ destroySubmitting ? '提交中...' : '确认销毁' }}
+            </button>
+        </div>
+    </div>
+</div>
+{/block}
+
+{block name="script"}
+<script>
+(function () {
+    'use strict';
+
+    Object.assign(window.appConfig.data, {
+        // 列表
+        keyword: '',
+        statusFilter: '',
+        sourceFilter: '',
+        list: [],
+        loading: false,
+        stat: { total: 0, in_stock: 0, destroyed: 0, manual: 0, doc: 0 },
+
+        // 新增 / 编辑弹窗
+        formVisible: false,
+        isEdit: false,
+        submitting: false,
+        form: { id: 0, archive_no: '', archive_name: '', page_count: '', box_id: 0 },
+        errors: {},
+
+        // 所在位置下拉
+        places: [],
+        placeLoading: false,
+        placeDropdownOpen: false,
+        placeKeyword: '',
+        selectedPlace: null,
+
+        // 销毁弹窗
+        destroyVisible: false,
+        destroySubmitting: false,
+        destroyRow: null,
+        destroyNo: '',
+        destroyReason: '',
+        currentUserName: ''
+    });
+
+    window.appConfig.computed = window.appConfig.computed || {};
+
+    /**
+     * 所在位置下拉的候选过滤
+     *
+     * 只筛不排序：保持后端按档案盒创建顺序返回的稳定顺序，
+     * 用户搜索时看到的是同一套顺序，不会因为输入而变化。
+     */
+    window.appConfig.computed.filteredPlaces = function () {
+        const kw = (this.placeKeyword || '').trim().toLowerCase();
+        const list = this.places || [];
+        if (!kw) return list;
+        return list.filter(b =>
+            (b.box_no || '').toLowerCase().indexOf(kw) >= 0 ||
+            (b.box_name || '').toLowerCase().indexOf(kw) >= 0
+        );
+    };
+
+    Object.assign(window.appConfig.methods, {
+        /* ==================== 列表 ==================== */
+        loadList() {
+            this.loading = true;
+            axios.get('/dms/archive_file/getList', {
+                params: {
+                    keyword: this.keyword,
+                    status: this.statusFilter,
+                    source: this.sourceFilter
+                }
+            }).then(res => {
+                const d = res.data || {};
+                if (d.code === 200) {
+                    this.list = d.data || [];
+                    if (d.stat) this.stat = d.stat;
+                } else if (d.code !== 401) {
+                    window.antd.message.error(d.msg || '加载失败');
+                }
+            }).catch(() => {
+                window.antd.message.error('加载失败，请检查网络');
+            }).finally(() => {
+                this.loading = false;
+            });
+        },
+
+        /* ==================== 所在位置下拉 ==================== */
+        /** 拉取档案盒候选（数据来源：档案盒管理） */
+        loadPlaces() {
+            this.placeLoading = true;
+            axios.get('/dms/archive_file/boxes').then(res => {
+                const d = res.data || {};
+                if (d.code === 200) {
+                    this.places = (d.data || []).map(b => Object.assign({}, b, {
+                        // 下拉与输入框回显统一使用的展示串
+                        label: b.placed ? (b.place + '｜' + b.box_no + ' ' + (b.box_name || ''))
+                                        : (b.box_no + ' ' + (b.box_name || '') + '（未放入档案柜）')
+                    }));
+                } else if (d.code !== 401) {
+                    window.antd.message.error(d.msg || '所在位置加载失败');
+                }
+            }).catch(() => {
+                window.antd.message.error('所在位置加载失败，请检查网络');
+            }).finally(() => {
+                this.placeLoading = false;
+            });
+        },
+
+        openPlaceDropdown() {
+            this.placeKeyword = '';
+            this.placeDropdownOpen = true;
+            if (this.places.length === 0) this.loadPlaces();
+        },
+
+        onPlaceInput() {
+            this.placeDropdownOpen = true;
+            // 手动改动了输入内容即视为重新选择，避免「输入框显示的是新内容、实际提交的却是旧盒子」
+            if (this.selectedPlace) {
+                this.selectedPlace = null;
+                this.form.box_id = 0;
+            }
+        },
+
+        selectPlace(b) {
+            this.selectedPlace = b;
+            this.form.box_id = b.id;
+            this.placeKeyword = '';
+            this.placeDropdownOpen = false;
+            if (this.errors.box_id) {
+                this.errors = Object.assign({}, this.errors, { box_id: '' });
+            }
+        },
+
+        /* ==================== 新增 / 编辑 ==================== */
+        openAdd() {
+            this.isEdit = false;
+            this.form = { id: 0, archive_no: '', archive_name: '', page_count: '', box_id: 0 };
+            this.errors = {};
+            this.submitting = false;
+            this.selectedPlace = null;
+            this.placeKeyword = '';
+            this.placeDropdownOpen = false;
+            this.formVisible = true;
+            this.loadPlaces();
+        },
+
+        /**
+         * 打开编辑
+         *
+         * 用行数据回填，同时再拉一次详情：列表是多次查询拼出来的视图，
+         * 以详情接口的原始登记数据为准，避免编辑弹窗回显了派生字段。
+         */
+        openEdit(item) {
+            if (!item || item.source === 'doc') {
+                window.antd.message.warning('文件归档数据由「文件回收」模块维护，此处不可编辑');
+                return;
+            }
+            this.isEdit = true;
+            this.errors = {};
+            this.submitting = false;
+            this.placeKeyword = '';
+            this.placeDropdownOpen = false;
+            this.form = {
+                id: item.id,
+                archive_no: item.archive_no || '',
+                archive_name: item.archive_name || '',
+                page_count: item.page_count ? String(item.page_count) : '',
+                box_id: item.box_id || 0
+            };
+            this.selectedPlace = item.box_id > 0
+                ? { id: item.box_id, box_no: item.box_no, box_name: item.box_name, label: item.place }
+                : null;
+            this.formVisible = true;
+            this.loadPlaces();
+
+            axios.get('/dms/archive_file/detail', { params: { id: item.id } }).then(res => {
+                const d = res.data || {};
+                if (d.code === 200 && d.data) {
+                    this.form.archive_no = d.data.archive_no;
+                    this.form.archive_name = d.data.archive_name;
+                    this.form.page_count = d.data.page_count ? String(d.data.page_count) : '';
+                    this.form.box_id = d.data.box_id;
+                }
+            }).catch(() => {});
+        },
+
+        closeForm() {
+            this.formVisible = false;
+            this.submitting = false;
+            this.placeDropdownOpen = false;
+        },
+
+        validateForm() {
+            const e = {};
+            if (!String(this.form.archive_no || '').trim()) {
+                e.archive_no = '请输入档案编号';
+            }
+            if (!String(this.form.archive_name || '').trim()) {
+                e.archive_name = '请输入档案名称';
+            }
+            const pc = String(this.form.page_count || '').trim();
+            if (!pc) {
+                e.page_count = '请输入档案页数';
+            } else if (!/^\d+$/.test(pc) || parseInt(pc, 10) <= 0) {
+                e.page_count = '档案页数必须为正整数';
+            }
+            if (!this.form.box_id) {
+                e.box_id = '请选择所在位置';
+            }
+            this.errors = e;
+            return Object.keys(e).length === 0;
+        },
+
+        submitForm() {
+            if (this.submitting) return;
+            if (!this.validateForm()) return;
+
+            this.submitting = true;
+            axios.post('/dms/archive_file/save', {
+                id: this.form.id || 0,
+                archive_no: String(this.form.archive_no || '').trim(),
+                archive_name: String(this.form.archive_name || '').trim(),
+                page_count: String(this.form.page_count || '').trim(),
+                box_id: this.form.box_id
+            }).then(res => {
+                const d = res.data || {};
+                if (d.code === 200) {
+                    window.antd.message.success(d.msg || '保存成功');
+                    this.closeForm();
+                    this.loadList();
+                } else if (d.code !== 401) {
+                    // 编号冲突直接落到字段上，用户不必再猜哪里错了
+                    if (d.msg && d.msg.indexOf('档案编号') !== -1) {
+                        this.errors = Object.assign({}, this.errors, { archive_no: d.msg });
+                    }
+                    window.antd.message.error(d.msg || '保存失败');
+                }
+            }).catch(() => {
+                window.antd.message.error('保存失败，请检查网络');
+            }).finally(() => {
+                this.submitting = false;
+            });
+        },
+
+        /* ==================== 销毁 ==================== */
+        openDestroy(item) {
+            if (!item) return;
+            this.destroyRow = item;
+            this.destroyNo = '';
+            this.destroyReason = '';
+            this.destroySubmitting = false;
+            this.destroyVisible = true;
+
+            // 展示「本次将以谁的身份登记销毁」
+            axios.get('/dms/archive_file/current_user').then(res => {
+                const d = res.data || {};
+                if (d.code === 200 && d.data) {
+                    this.currentUserName = d.data.real_name || d.data.username || '';
+                }
+            }).catch(() => {});
+        },
+
+        closeDestroy() {
+            this.destroyVisible = false;
+            this.destroySubmitting = false;
+            this.destroyRow = null;
+            this.destroyNo = '';
+            this.destroyReason = '';
+        },
+
+        submitDestroy() {
+            const row = this.destroyRow;
+            if (!row || this.destroySubmitting) return;
+
+            const no = String(this.destroyNo || '').trim();
+            if (!no) {
+                window.antd.message.warning('请输入档案编号以确认销毁');
+                return;
+            }
+            if (no.toLowerCase() !== String(row.archive_no || '').trim().toLowerCase()) {
+                window.antd.message.error('档案编号与当前档案不一致，请核对后重新输入');
+                return;
+            }
+
+            this.destroySubmitting = true;
+            axios.post('/dms/archive_file/destroy', {
+                id: row.source === 'doc' ? 0 : row.id,
+                source: row.source,
+                draft_id: row.draft_id || 0,
+                archive_no: no,
+                reason: String(this.destroyReason || '').trim()
+            }).then(res => {
+                const d = res.data || {};
+                if (d.code === 200) {
+                    window.antd.message.success(d.msg || '销毁登记成功');
+                    this.closeDestroy();
+                    this.loadList();
+                } else if (d.code !== 401) {
+                    window.antd.message.error(d.msg || '销毁登记失败');
+                }
+            }).catch(() => {
+                window.antd.message.error('销毁登记失败，请检查网络');
+            }).finally(() => {
+                this.destroySubmitting = false;
+            });
+        }
+    });
+
+    /** 点击页面其他位置收起所在位置下拉 */
+    document.addEventListener('click', function (e) {
+        const vm = window.__vueApp;
+        if (!vm || !vm.placeDropdownOpen) return;
+        const box = e.target.closest ? e.target.closest('.pos-select') : null;
+        if (!box) vm.placeDropdownOpen = false;
+    });
+
+    window.appConfig.mounted = function () {
+        this.expandedMenus['archive_management'] = true;
+        this.loadList();
+    };
+})();
+</script>
+{/block}

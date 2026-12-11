@@ -1,0 +1,46 @@
+# ---- ThinkPHP 运行时 ----
+/runtime/
+thinkphp
+*.log
+
+# ---- 依赖与构建 ----
+/vendor/
+composer.lock
+node_modules/
+release/
+dist/
+build/
+out/
+.next/
+.output/
+.cache/
+.turbo/
+*.tmp
+*.asar
+
+# ---- 编辑器 / 系统 ----
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+
+# ---- AI 工具工作区（会话产物，不入库）----
+.twork/
+.workbuddy/
+.claude/
+.qoder/
+.trae/
+.twork-git
+
+# ---- 上传与导出产物（体积大、含业务数据）----
+/public/uploads/
+*.zip
+*.apk
+
+# ---- 根目录调试残留 ----
+/tmp_*
+/check_*.php
+/_test_*.php
+/test_*.php
+/temp_query.php
+/tmp_on.php

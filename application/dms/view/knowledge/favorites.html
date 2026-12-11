@@ -1,0 +1,108 @@
+{extend name="common/layout" /}
+
+{block name="title"}我的收藏 - 知识库{/block}
+
+{block name="current_top_menu"}knowledge{/block}
+
+{block name="current_menu"}kb_favorites{/block}
+
+{block name="css"}
+<style>
+.kb-fav-page { padding: 20px; max-width: 860px; margin: 0 auto; }
+.kb-fav-header { margin-bottom: 20px; }
+.kb-fav-header h3 { margin: 0 0 6px; font-size: 18px; color: #333; }
+.kb-fav-header p { margin: 0; font-size: 13px; color: #999; }
+.kb-fav-item { background: #fff; border: 1px solid #e8e8e8; border-radius: 8px; padding: 16px 20px; margin-bottom: 10px; }
+.kb-fav-question { font-size: 15px; color: #333; font-weight: 600; margin-bottom: 8px; }
+.kb-fav-answer { font-size: 13px; color: #666; line-height: 1.7; max-height: 88px; overflow: hidden; }
+.kb-fav-meta { display: flex; align-items: center; justify-content: space-between; margin-top: 10px; font-size: 12px; color: #999; }
+.kb-fav-actions { display: flex; gap: 12px; }
+.op-link { color: #CC0E3A; cursor: pointer; font-size: 13px; background: none; border: none; padding: 0; }
+.op-link:hover { text-decoration: underline; }
+.empty-tip { text-align: center; color: #999; padding: 60px 0; }
+</style>
+{/block}
+
+{block name="content"}
+<div class="kb-fav-page">
+    <div class="kb-fav-header">
+        <h3>⭐ 我的收藏</h3>
+        <p>你收藏的问答记录</p>
+    </div>
+
+    <div v-for="item in favList" :key="item.id" class="kb-fav-item">
+        <div class="kb-fav-question">Q：{{ item.question }}</div>
+        <div class="kb-fav-answer">{{ plainText(item.answer) }}</div>
+        <div class="kb-fav-meta">
+            <span>{{ item.create_time || '' }}</span>
+            <div class="kb-fav-actions">
+                <button class="op-link" @click="viewAnswer(item)">查看完整回答</button>
+                <button class="op-link" @click="toggleFavorite(item)">取消收藏</button>
+            </div>
+        </div>
+    </div>
+
+    <div v-if="favList.length === 0" class="empty-tip">
+        <div style="font-size:48px;margin-bottom:12px;">⭐</div>
+        <div>暂无收藏，在回答中心收藏你喜欢的答案吧</div>
+    </div>
+
+    <!-- 查看完整回答弹窗 -->
+    <div class="kb-modal-mask" v-if="showAnswer" @click.self="showAnswer = false" style="position:fixed;inset:0;background:rgba(0,0,0,0.45);z-index:2000;display:flex;align-items:center;justify-content:center;padding:24px;">
+        <div style="background:#fff;border-radius:8px;width:720px;max-width:94%;max-height:84%;display:flex;flex-direction:column;overflow:hidden;">
+            <div style="padding:16px 20px;border-bottom:1px solid #f0f0f0;display:flex;justify-content:space-between;align-items:center;">
+                <span style="font-size:15px;font-weight:600;color:#333;">问答详情</span>
+                <button @click="showAnswer = false" style="background:none;border:none;font-size:22px;color:#999;cursor:pointer;">×</button>
+            </div>
+            <div style="padding:20px;overflow-y:auto;line-height:1.8;font-size:14px;white-space:pre-wrap;word-break:break-word;">
+                <div style="color:#CC0E3A;font-weight:600;margin-bottom:12px;">Q：{{ currentItem.question }}</div>
+                <div>{{ currentItem.answer }}</div>
+            </div>
+        </div>
+    </div>
+</div>
+{/block}
+
+{block name="script"}
+<script>
+const kbFavData = {
+    favList: [],
+    showAnswer: false,
+    currentItem: {},
+};
+
+const kbFavMethods = {
+    loadFavorites() {
+        axios.get('/dms/knowledge/getFavorites').then(res => {
+            if (res.data.code === 200) {
+                this.favList = res.data.data || [];
+            }
+        }).catch(() => {});
+    },
+    plainText(md) {
+        // 去掉 Markdown 标记，取纯文本摘要
+        return (md || '').replace(/```[\s\S]*?```/g, ' [代码] ')
+            .replace(/[#*`>|]/g, '').replace(/\n+/g, ' ').substring(0, 120);
+    },
+    viewAnswer(item) {
+        this.currentItem = item;
+        this.showAnswer = true;
+    },
+    toggleFavorite(item) {
+        axios.post('/dms/knowledge/toggleFavorite', { id: item.id }).then(res => {
+            if (res.data.code === 200) {
+                antd.message.success('已取消收藏');
+                this.loadFavorites();
+            }
+        }).catch(() => {});
+    },
+};
+
+Object.assign(window.appConfig.data, kbFavData);
+Object.assign(window.appConfig.methods, kbFavMethods);
+
+window.appConfig.mounted = function() {
+    this.loadFavorites();
+};
+</script>
+{/block}

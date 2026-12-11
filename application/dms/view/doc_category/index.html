@@ -1,0 +1,2258 @@
+{extend name="common/layout" /}
+
+{block name="title"}文档分类配置 - 文档管理系统{/block}
+
+{block name="current_top_menu"}file_lifecycle{/block}
+
+{block name="current_menu"}doc_category{/block}
+
+{block name="css"}
+<style>
+/* 文档分类页面样式 */
+.doc-category-page { display: flex; height: calc(100vh - 60px); gap: 16px; padding: 16px; }
+
+/* 左侧分类树 */
+.tree-panel { width: 320px; min-width: 280px; background: #fff; border-radius: 8px; box-shadow: 0 2px 8px rgba(0,0,0,0.06); display: flex; flex-direction: column; overflow: hidden; }
+.tree-header { padding: 16px; border-bottom: 1px solid #f0f0f0; }
+.tree-header h3 { margin: 0 0 12px 0; font-size: 16px; font-weight: 600; color: #333; }
+.tree-search { display: flex; gap: 8px; margin-bottom: 8px; }
+.tree-search input { flex: 1; padding: 6px 12px; border: 1px solid #d9d9d9; border-radius: 4px; font-size: 14px; }
+.tree-search input:focus { border-color: #CC0E3A; outline: none; }
+.tree-search button { padding: 6px 12px; background: #CC0E3A; color: #fff; border: none; border-radius: 4px; cursor: pointer; }
+.tree-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.tree-actions button { padding: 4px 10px; font-size: 12px; border: 1px solid #d9d9d9; border-radius: 4px; background: #fff; cursor: pointer; }
+.tree-actions button:hover { border-color: #CC0E3A; color: #CC0E3A; }
+.tree-actions button.btn-primary-sm { background: #CC0E3A; color: #fff; border-color: #CC0E3A; }
+.tree-body { flex: 1; overflow-y: auto; padding: 8px; }
+
+/* 树节点 */
+.tree-node { user-select: none; }
+.tree-node-content { display: flex; align-items: center; padding: 6px 8px; border-radius: 4px; cursor: pointer; gap: 4px; transition: background 0.2s; }
+.tree-node-content:hover { background: #f5f5f5; }
+.tree-node-content.active { background: #fff1f5; color: #CC0E3A; }
+.tree-node-toggle { width: 16px; text-align: center; font-size: 10px; color: #999; cursor: pointer; flex-shrink: 0; }
+.tree-node-icon { font-size: 14px; flex-shrink: 0; }
+.tree-node-label { flex: 1; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tree-node-count { font-size: 12px; color: #999; background: #f5f5f5; padding: 0 6px; border-radius: 10px; flex-shrink: 0; }
+.tree-node-status { font-size: 10px; padding: 1px 4px; border-radius: 2px; flex-shrink: 0; }
+.tree-node-status.enabled { color: #52c41a; background: #f6ffed; }
+.tree-node-status.disabled { color: #ff4d4f; background: #fff2f0; }
+.tree-node-actions { display: none; gap: 4px; flex-shrink: 0; }
+.tree-node-content:hover .tree-node-actions { display: flex; }
+.tree-node-actions button { padding: 2px 6px; font-size: 11px; border: 1px solid #d9d9d9; border-radius: 3px; background: #fff; cursor: pointer; line-height: 1; }
+.tree-node-actions button:hover { border-color: #CC0E3A; color: #CC0E3A; }
+.tree-node-actions button.danger:hover { color: #ff4d4f; border-color: #ff4d4f; }
+.tree-node-children { margin-left: 20px; }
+
+/* 右侧配置区 */
+.config-panel { flex: 1; background: #fff; border-radius: 8px; box-shadow: 0 2px 8px rgba(0,0,0,0.06); display: flex; flex-direction: column; overflow: hidden; }
+.config-header { padding: 16px 20px; border-bottom: 1px solid #f0f0f0; display: flex; align-items: center; justify-content: space-between; }
+.config-header h3 { margin: 0; font-size: 16px; font-weight: 600; }
+.config-tabs { display: flex; border-bottom: 2px solid #f0f0f0; padding: 0 20px; background: #fafafa; flex-wrap: wrap; }
+.config-tab { padding: 10px 16px; font-size: 13px; cursor: pointer; border-bottom: 2px solid transparent; margin-bottom: -2px; transition: all 0.2s; white-space: nowrap; color: #666; }
+.config-tab:hover { color: #CC0E3A; }
+.config-tab.active { color: #CC0E3A; border-bottom-color: #CC0E3A; font-weight: 500; }
+.config-body { flex: 1; overflow-y: auto; padding: 20px; }
+.config-empty { display: flex; align-items: center; justify-content: center; height: 100%; color: #999; font-size: 14px; }
+
+/* 配置表单 */
+.config-form { max-width: 800px; }
+.config-form .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 16px; }
+.config-form .form-row.full { grid-template-columns: 1fr; }
+.config-form .form-item { display: flex; flex-direction: column; }
+.config-form .form-item label { font-size: 13px; color: #666; margin-bottom: 4px; font-weight: 500; }
+.config-form .form-item label.required::after { content: ' *'; color: #CC0E3A; }
+.config-form .form-input { padding: 6px 12px; border: 1px solid #d9d9d9; border-radius: 6px; font-size: 14px; transition: border-color 0.2s; }
+.config-form .form-input:focus { border-color: #CC0E3A; outline: none; box-shadow: 0 0 0 2px rgba(204,14,58,0.1); }
+.config-form .form-select { padding: 6px 12px; border: 1px solid #d9d9d9; border-radius: 6px; font-size: 14px; background: #fff; }
+.config-form .form-select:focus { border-color: #CC0E3A; outline: none; }
+.config-form .form-textarea { padding: 6px 12px; border: 1px solid #d9d9d9; border-radius: 6px; font-size: 14px; min-height: 80px; resize: vertical; }
+.config-form .form-textarea:focus { border-color: #CC0E3A; outline: none; }
+.config-form .switch-wrap { display: flex; align-items: center; gap: 8px; padding-top: 4px; }
+.config-form .switch { position: relative; display: inline-block; width: 44px; height: 22px; }
+.config-form .switch input { opacity: 0; width: 0; height: 0; }
+.config-form .switch .slider { position: absolute; cursor: pointer; top: 0; left: 0; right: 0; bottom: 0; background: #ccc; border-radius: 22px; transition: 0.3s; }
+.config-form .switch .slider:before { position: absolute; content: ''; height: 18px; width: 18px; left: 2px; bottom: 2px; background: #fff; border-radius: 50%; transition: 0.3s; }
+.config-form .switch input:checked + .slider { background: #CC0E3A; }
+.config-form .switch input:checked + .slider:before { transform: translateX(22px); }
+/* 操作按钮区：不限定在 .config-form 内，保证审批流程/文档模板/审计追踪等
+   非 config-form 容器的 tab 以及模态框也能正确渲染按钮样式 */
+.form-actions { display: flex; gap: 12px; margin-top: 24px; padding-top: 16px; border-top: 1px solid #f0f0f0; }
+.btn-save { padding: 8px 24px; background: #CC0E3A; color: #fff; border: none; border-radius: 6px; cursor: pointer; font-size: 14px; line-height: 1.4; transition: background 0.2s; }
+.btn-save:hover { background: #a00b2f; }
+.btn-save:active { background: #8a0927; }
+.btn-save:disabled { background: #e5a3b3; cursor: not-allowed; }
+.btn-reset { padding: 8px 24px; background: #fff; color: #666; border: 1px solid #d9d9d9; border-radius: 6px; cursor: pointer; font-size: 14px; line-height: 1.4; transition: all 0.2s; }
+.btn-reset:hover { border-color: #CC0E3A; color: #CC0E3A; }
+.btn-reset:active { background: #fff5f7; }
+
+/* 审计追踪表格 */
+.audit-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.audit-table th, .audit-table td { padding: 10px 12px; border: 1px solid #f0f0f0; text-align: left; }
+.audit-table th { background: #fafafa; font-weight: 600; color: #333; }
+.audit-table tr:hover { background: #fafafa; }
+.audit-type { display: inline-block; padding: 2px 8px; border-radius: 4px; font-size: 12px; }
+.audit-type.create { background: #e6f7ff; color: #1890ff; }
+.audit-type.edit { background: #fff7e6; color: #fa8c16; }
+.audit-type.delete { background: #fff2f0; color: #ff4d4f; }
+.audit-type.enable { background: #f6ffed; color: #52c41a; }
+.audit-type.disable { background: #fff2f0; color: #ff4d4f; }
+.audit-type.move { background: #f9f0ff; color: #722ed1; }
+.audit-type.sort { background: #e6fffb; color: #13c2c2; }
+.audit-type.template_upload { background: #f0f5ff; color: #2f54eb; }
+.audit-type.template_delete { background: #fff2f0; color: #ff4d4f; }
+.audit-type.template_edit { background: #fff7e6; color: #fa8c16; }
+
+/* 文档模板区域 */
+.template-section { }
+.template-upload-area { border: 2px dashed #d9d9d9; border-radius: 8px; padding: 24px; text-align: center; cursor: pointer; transition: all 0.3s; margin-bottom: 20px; background: #fafafa; }
+.template-upload-area:hover { border-color: #CC0E3A; background: #fff5f7; }
+.template-upload-area.drag-over { border-color: #CC0E3A; background: #fff5f7; }
+.template-upload-icon { font-size: 36px; color: #999; margin-bottom: 8px; }
+.template-upload-text { font-size: 14px; color: #666; }
+.template-upload-hint { font-size: 12px; color: #999; margin-top: 4px; }
+.template-upload-btn { display: inline-block; margin-top: 10px; padding: 6px 20px; background: #CC0E3A; color: #fff; border: none; border-radius: 6px; cursor: pointer; font-size: 13px; }
+.template-upload-btn:hover { background: #a00b2f; }
+
+.template-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.template-table th, .template-table td { padding: 10px 12px; border: 1px solid #f0f0f0; text-align: left; }
+.template-table th { background: #fafafa; font-weight: 600; color: #333; }
+.template-table tr:hover { background: #fafafa; }
+.template-file-icon { display: inline-block; width: 28px; height: 28px; line-height: 28px; text-align: center; border-radius: 4px; font-size: 11px; font-weight: 600; color: #fff; margin-right: 8px; vertical-align: middle; }
+.template-file-icon.word { background: #2b579a; }
+.template-file-icon.excel { background: #217346; }
+.template-file-icon.ppt { background: #d24726; }
+.template-file-icon.pdf { background: #e5322d; }
+.template-file-icon.text { background: #666; }
+.template-file-icon.file { background: #999; }
+.template-name-cell { display: flex; align-items: center; }
+.template-name-text { font-weight: 500; color: #333; }
+.template-desc { color: #999; font-size: 12px; margin-top: 2px; }
+.template-actions { display: flex; gap: 6px; }
+.template-actions button { padding: 3px 10px; font-size: 12px; border: 1px solid #d9d9d9; border-radius: 4px; background: #fff; cursor: pointer; transition: all 0.2s; }
+.template-actions button:hover { border-color: #CC0E3A; color: #CC0E3A; }
+.template-actions button.danger:hover { border-color: #ff4d4f; color: #ff4d4f; }
+.template-actions button.download { color: #CC0E3A; border-color: #CC0E3A; }
+.template-status { display: inline-block; padding: 2px 8px; border-radius: 4px; font-size: 12px; }
+.template-status.enabled { color: #52c41a; background: #f6ffed; }
+.template-status.disabled { color: #ff4d4f; background: #fff2f0; }
+
+/* 审批流程配置 */
+.approval-flow-container { max-width: 900px; }
+.approval-step-card { border: 1px solid #e8e8e8; border-radius: 8px; margin-bottom: 0; background: #fff; transition: box-shadow 0.2s; }
+.approval-step-card:hover { box-shadow: 0 2px 8px rgba(0,0,0,0.08); }
+.approval-step-card.disabled { opacity: 0.5; }
+.approval-step-header { display: flex; align-items: center; padding: 12px 16px; background: #fafafa; border-bottom: 1px solid #f0f0f0; border-radius: 8px 8px 0 0; gap: 10px; }
+.approval-step-number { width: 28px; height: 28px; border-radius: 50%; background: #CC0E3A; color: #fff; display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 600; flex-shrink: 0; }
+.approval-step-card.disabled .approval-step-number { background: #ccc; }
+.approval-step-title { font-size: 14px; font-weight: 600; color: #333; flex: 1; }
+.approval-step-badge { font-size: 11px; padding: 2px 8px; border-radius: 10px; background: #f0f5ff; color: #2f54eb; }
+.approval-step-badge.single { background: #fff7e6; color: #fa8c16; }
+.approval-step-body { padding: 16px; }
+.approval-connector { display: flex; align-items: center; justify-content: center; height: 32px; color: #CC0E3A; font-size: 18px; }
+.approval-connector::before { content: ''; display: block; width: 2px; height: 12px; background: #CC0E3A; margin: 0 auto; }
+.approval-connector::after { content: '▼'; display: block; font-size: 10px; margin-top: -4px; }
+
+/* 用户选择器 */
+.user-selector { position: relative; }
+.user-selector-input { display: flex; align-items: center; flex-wrap: wrap; gap: 4px; min-height: 36px; padding: 4px 8px; border: 1px solid #d9d9d9; border-radius: 6px; background: #fff; cursor: text; transition: border-color 0.2s; }
+.user-selector-input:focus-within { border-color: #CC0E3A; box-shadow: 0 0 0 2px rgba(204,14,58,0.1); }
+.user-selector-input .search-input { border: none; outline: none; flex: 1; min-width: 120px; font-size: 13px; padding: 2px 4px; }
+.user-tag { display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; background: #fff1f5; border: 1px solid #ffadd2; border-radius: 4px; font-size: 12px; color: #333; white-space: nowrap; }
+.user-tag .tag-dept { color: #999; font-size: 11px; }
+.user-tag .tag-remove { cursor: pointer; color: #999; font-size: 14px; line-height: 1; margin-left: 2px; }
+.user-tag .tag-remove:hover { color: #CC0E3A; }
+.user-dropdown { position: absolute; top: 100%; left: 0; right: 0; max-height: 240px; overflow-y: auto; background: #fff; border: 1px solid #d9d9d9; border-radius: 6px; box-shadow: 0 4px 12px rgba(0,0,0,0.12); z-index: 100; margin-top: 4px; }
+.user-dropdown-item { display: flex; align-items: center; padding: 8px 12px; cursor: pointer; font-size: 13px; transition: background 0.15s; gap: 8px; }
+.user-dropdown-item:hover { background: #fff5f7; }
+.user-dropdown-item.selected { background: #fff1f5; color: #CC0E3A; }
+.user-dropdown-item .item-name { font-weight: 500; }
+.user-dropdown-item .item-dept { color: #999; font-size: 12px; }
+.user-dropdown-item .item-check { margin-left: auto; color: #CC0E3A; font-size: 14px; }
+.user-dropdown-empty { padding: 16px; text-align: center; color: #999; font-size: 13px; }
+
+/* 引用流程选择区 */
+.workflow-link-bar { margin-bottom: 18px; padding: 14px 16px; background: #f0f7ff; border: 1px solid #bae0ff; border-radius: 8px; }
+.workflow-link-title { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600; color: #0958d9; margin-bottom: 10px; }
+.workflow-link-title .link-badge { font-size: 11px; font-weight: normal; padding: 1px 8px; border-radius: 10px; background: #fff; border: 1px solid #91d5ff; color: #0958d9; }
+.workflow-link-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.workflow-link-row select { flex: 1; min-width: 240px; padding: 6px 10px; border: 1px solid #d9d9d9; border-radius: 6px; font-size: 13px; background: #fff; }
+.workflow-link-row select:focus { border-color: #0958d9; outline: none; }
+.workflow-link-hint { margin-top: 8px; font-size: 12px; color: #666; line-height: 1.7; }
+.workflow-link-empty { font-size: 12px; color: #999; }
+.workflow-node-assignee { margin-top: 10px; padding: 10px 12px; background: #fff; border: 1px solid #e6f4ff; border-radius: 6px; font-size: 12px; }
+.workflow-node-assignee .wna-title { color: #666; margin-bottom: 6px; font-weight: 600; }
+.workflow-node-assignee .wna-row { display: flex; gap: 8px; padding: 4px 0; border-top: 1px dashed #f0f0f0; }
+.workflow-node-assignee .wna-row:first-of-type { border-top: none; }
+.workflow-node-assignee .wna-node { color: #333; min-width: 130px; font-weight: 500; }
+.workflow-node-assignee .wna-people { color: #0958d9; flex: 1; }
+.workflow-node-assignee .wna-empty { color: #bbb; }
+
+/* 超时设置行 */
+.approval-timeout-row { display: flex; align-items: center; gap: 8px; margin-top: 12px; padding-top: 12px; border-top: 1px dashed #f0f0f0; }
+.approval-timeout-row label { font-size: 13px; color: #666; white-space: nowrap; }
+.approval-timeout-row input { width: 80px; padding: 4px 8px; border: 1px solid #d9d9d9; border-radius: 4px; font-size: 13px; text-align: center; }
+.approval-timeout-row input:focus { border-color: #CC0E3A; outline: none; }
+.approval-timeout-row .timeout-hint { font-size: 12px; color: #999; }
+
+/* 模态框 */
+.modal-overlay { position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,0.45); z-index: 1000; display: flex; align-items: center; justify-content: center; }
+.modal-box { background: #fff; border-radius: 8px; padding: 24px; max-width: 500px; width: 90%; max-height: 80vh; overflow-y: auto; }
+.modal-box h3 { margin: 0 0 16px 0; font-size: 16px; font-weight: 600; }
+.modal-box .form-item { margin-bottom: 12px; }
+.modal-box .form-item label { display: block; font-size: 13px; color: #666; margin-bottom: 4px; }
+.modal-box .form-item input, .modal-box .form-item select { width: 100%; padding: 6px 12px; border: 1px solid #d9d9d9; border-radius: 6px; }
+.modal-box .form-item input:focus, .modal-box .form-item select:focus { border-color: #CC0E3A; outline: none; }
+.modal-box .modal-footer { display: flex; gap: 8px; justify-content: flex-end; margin-top: 20px; }
+</style>
+{/block}
+
+{block name="content"}
+<div class="doc-category-page">
+    <!-- 左侧：分类树 -->
+    <div class="tree-panel">
+        <div class="tree-header">
+            <h3>文档分类</h3>
+            <div class="tree-search">
+                <input type="text" v-model="treeKeyword" placeholder="搜索分类名称/编码" @keyup.enter="loadTree">
+                <button @click="loadTree">搜索</button>
+            </div>
+            <div class="tree-actions">
+                <button class="btn-primary-sm" @click="showAddModal(0)">+ 新增一级</button>
+                <button @click="toggleExpandAll">{{ allExpanded ? '全部收起' : '全部展开' }}</button>
+            </div>
+        </div>
+        <div class="tree-body">
+            <div v-if="treeLoading" style="text-align:center;padding:20px;color:#999;">加载中...</div>
+            <div v-else-if="treeData.length === 0" style="text-align:center;padding:20px;color:#999;">暂无分类数据</div>
+            <tree-node
+                v-for="node in treeData"
+                :key="node.id"
+                :node="node"
+                :selected-id="selectedCategoryId"
+                :expanded-ids="expandedIds"
+                @select="selectCategory"
+                @toggle="toggleNode"
+                @add-child="showAddModal"
+                @edit="showEditModal"
+                @toggle-status="handleToggleStatus"
+                @delete="handleDelete"
+            ></tree-node>
+        </div>
+    </div>
+
+    <!-- 右侧：配置区 -->
+    <div class="config-panel">
+        <template v-if="selectedCategoryId">
+            <div class="config-header">
+                <h3>{{ currentCategory.category_name || '分类配置' }}</h3>
+                <span style="color:#999;font-size:13px;">编码: {{ currentCategory.category_code }} | 层级: {{ currentCategory.category_level }}级</span>
+            </div>
+            <div class="config-tabs">
+                <div class="config-tab" :class="{active: activeTab === 'basic'}" @click="activeTab = 'basic'">基础信息</div>
+                <div class="config-tab" :class="{active: activeTab === 'numbering'}" @click="activeTab = 'numbering'">编号规则</div>
+                <div class="config-tab" :class="{active: activeTab === 'lifecycle'}" @click="activeTab = 'lifecycle'">生命周期</div>
+                <div class="config-tab" :class="{active: activeTab === 'approval'}" @click="activeTab = 'approval'; parseApprovalUserIds()">审批流程</div>
+                <div class="config-tab" :class="{active: activeTab === 'training'}" @click="activeTab = 'training'">培训规则</div>
+                <div class="config-tab" :class="{active: activeTab === 'review'}" @click="activeTab = 'review'">复核规则</div>
+                <div class="config-tab" :class="{active: activeTab === 'archive'}" @click="activeTab = 'archive'">归档规则</div>
+                <div class="config-tab" :class="{active: activeTab === 'print'}" @click="activeTab = 'print'">打印规则</div>
+                <div class="config-tab" :class="{active: activeTab === 'security'}" @click="activeTab = 'security'">密级规则</div>
+                <div class="config-tab" :class="{active: activeTab === 'template'}" @click="activeTab = 'template'; loadTemplateList()">文档模板</div>
+                <div class="config-tab" :class="{active: activeTab === 'audit'}" @click="activeTab = 'audit'; loadAuditLogs()">审计追踪</div>
+            </div>
+            <div class="config-body">
+                <!-- 基础信息 -->
+                <div v-if="activeTab === 'basic'" class="config-form">
+                    <div class="form-row">
+                        <div class="form-item">
+                            <label class="required">分类名称</label>
+                            <input type="text" class="form-input" v-model="currentCategory.category_name" placeholder="请输入分类名称">
+                        </div>
+                        <div class="form-item">
+                            <label class="required">分类编码</label>
+                            <input type="text" class="form-input" v-model="currentCategory.category_code" placeholder="请输入分类编码">
+                        </div>
+                    </div>
+                    <div class="form-row">
+                        <div class="form-item">
+                            <label>上级分类</label>
+                            <input type="text" class="form-input" :value="getParentName(currentCategory.parent_id)" disabled>
+                        </div>
+                        <div class="form-item">
+                            <label>分类路径</label>
+                            <input type="text" class="form-input" :value="currentCategory.category_path" disabled>
+                        </div>
+                    </div>
+                    <div class="form-row">
+                        <div class="form-item">
+                            <label>排序号</label>
+                            <input type="number" class="form-input" v-model.number="currentCategory.sort_order" placeholder="请输入排序号">
+                        </div>
+                        <div class="form-item">
+                            <label>分类状态</label>
+                            <div class="switch-wrap">
+                                <label class="switch">
+                                    <input type="checkbox" v-model="currentCategory.status" :true-value="1" :false-value="0">
+                                    <span class="slider"></span>
+                                </label>
+                                <span>{{ currentCategory.status === 1 ? '启用' : '停用' }}</span>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="form-row">
+                        <div class="form-item">
+                            <label>是否末级分类</label>
+                            <div class="switch-wrap">
+                                <label class="switch">
+                                    <input type="checkbox" v-model="currentCategory.is_leaf" :true-value="1" :false-value="0">
+                                    <span class="slider"></span>
+                                </label>
+                                <span>{{ currentCategory.is_leaf === 1 ? '是' : '否' }}</span>
+                            </div>
+                        </div>
+                        <div class="form-item">
+                            <label>是否允许新建文件</label>
+                            <div class="switch-wrap">
+                                <label class="switch">
+                                    <input type="checkbox" v-model="currentCategory.allow_create_file" :true-value="1" :false-value="0">
+                                    <span class="slider"></span>
+                                </label>
+                                <span>{{ currentCategory.allow_create_file === 1 ? '是' : '否' }}</span>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="form-row">
+                        <div class="form-item">
+                            <label>适用组织</label>
+                            <input type="text" class="form-input" v-model="currentCategory.apply_org" placeholder="请输入适用组织">
+                        </div>
+                        <div class="form-item">
+                            <label>适用部门</label>
+                            <input type="text" class="form-input" v-model="currentCategory.apply_dept" placeholder="请输入适用部门">
+                        </div>
+                    </div>
+                    <div class="form-row">
+                        <div class="form-item">
+                            <label>分类负责人</label>
+                            <input type="text" class="form-input" v-model="currentCategory.category_manager" placeholder="请输入分类负责人">
+                        </div>
+                        <div class="form-item">
+                            <label>默认文件管理员</label>
+                            <input type="text" class="form-input" v-model="currentCategory.default_file_admin" placeholder="请输入默认文件管理员">
+                        </div>
+                    </div>
+                    <div class="form-row full">
+                        <div class="form-item">
+                            <label>分类说明</label>
+                            <textarea class="form-textarea" v-model="currentCategory.description" placeholder="请输入分类说明"></textarea>
+                        </div>
+                    </div>
+                    <div class="form-actions">
+                        <button class="btn-save" @click="saveBasicInfo">保存基础信息</button>
+                        <button class="btn-reset" @click="loadDetail">重置</button>
+                    </div>
+                </div>
+
+                <!-- 编号规则 -->
+                <div v-if="activeTab === 'numbering'" class="config-form">
+                    <div class="form-row">
+                        <div class="form-item">
+                            <label>是否启用自动编号</label>
+                            <div class="switch-wrap">
+                                <label class="switch">
+                                    <input type="checkbox" v-model="numberingRule.is_auto_numbering" :true-value="1" :false-value="0">
+                                    <span class="slider"></span>
+                                </label>
+                                <span>{{ numberingRule.is_auto_numbering === 1 ? '是' : '否' }}</span>
+                            </div>
+                        </div>
+                        <div class="form-item">
+                            <label>编号规则名称</label>
+                            <input type="text" class="form-input" v-model="numberingRule.rule_name" placeholder="请输入编号规则名称">
+                        </div>
+                    </div>
+                    <div class="form-row">
+                        <div class="form-item">
+                            <label>编号前缀</label>
+                            <input type="text" class="form-input" v-model="numberingRule.number_prefix" placeholder="请输入编号前缀" @input="updateNumberExample">
+                        </div>
+                        <div class="form-item">
+                            <label>编号组成规则</label>
+                            <select class="form-select" v-model="numberingRule.number_composition" @change="updateNumberExample">
+                                <option value="">请选择编号组成规则</option>
+                                <option v-for="opt in numberCompositionOptions" :key="opt.value" :value="opt.value">{{ opt.label }}</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="form-row">
+                        <div class="form-item">
+                            <label>流水号位数</label>
+                            <input type="number" class="form-input" v-model.number="numberingRule.serial_digits" placeholder="请输入流水号位数" min="1" max="10" @input="updateNumberExample">
+                        </div>
+                        <div class="form-item">
+                            <label>流水号重置方式</label>
+                            <select class="form-select" v-model="numberingRule.serial_reset_mode" @change="updateNumberExample">
+                                <option value="never">不重置</option>
+                                <option value="year">按年重置</option>
+                                <option value="month">按月重置</option>
+                                <option value="day">按日重置</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="form-row">
+                        <div class="form-item">
+                            <label>版本号规则</label>
+                            <input type="text" class="form-input" v-model="numberingRule.version_rule" placeholder="如: V1.0递增">
+                        </div>
+                        <div class="form-item">
+                            <label>编号示例预览</label>
+                            <input type="text" class="form-input" v-model="numberingRule.number_example" placeholder="编号示例" disabled>
+                        </div>
+                    </div>
+                    <div class="form-row">
+                        <div class="form-item">
+                            <label>是否允许手动调整</label>
+                            <div class="switch-wrap">
+                                <label class="switch">
+                                    <input type="checkbox" v-model="numberingRule.allow_manual_adjust" :true-value="1" :false-value="0">
+                                    <span class="slider"></span>
+                                </label>
+                                <span>{{ numberingRule.allow_manual_adjust === 1 ? '是' : '否' }}</span>
+                            </div>
+                        </div>
+                        <div class="form-item">
+                            <label>编号唯一性校验</label>
+                            <div class="switch-wrap">
+                                <label class="switch">
+                                    <input type="checkbox" v-model="numberingRule.unique_check" :true-value="1" :false-value="0">
+                                    <span class="slider"></span>
+                                </label>
+                                <span>{{ numberingRule.unique_check === 1 ? '是' : '否' }}</span>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="form-row">
+                        <div class="form-item">
+                            <label>作废编号不可复用</label>
+                            <div class="switch-wrap">
+                                <label class="switch">
+                                    <input type="checkbox" v-model="numberingRule.void_no_reuse" :true-value="1" :false-value="0">
+                                    <span class="slider"></span>
+                                </label>
+                                <span>{{ numberingRule.void_no_reuse === 1 ? '是' : '否' }}</span>
+                            </div>
+                        </div>
+                        <div class="form-item"></div>
+                    </div>
+                    <div class="form-actions">
+                        <button class="btn-save" @click="saveNumberingRule">保存编号规则</button>
+                        <button class="btn-reset" @click="loadDetail">重置</button>
+                    </div>
+                </div>
+
+                <!-- 生命周期 -->
+                <div v-if="activeTab === 'lifecycle'" class="config-form">
+                    <div class="form-row">
+                        <div class="form-item">
+                            <label>是否允许起草</label>
+                            <div class="switch-wrap"><label class="switch"><input type="checkbox" v-model="lifecycleRule.allow_draft" :true-value="1" :false-value="0"><span class="slider"></span></label><span>{{ lifecycleRule.allow_draft === 1 ? '是' : '否' }}</span></div>
+                        </div>
+                        <div class="form-item">
+                            <label>是否允许修订</label>
+                            <div class="switch-wrap"><label class="switch"><input type="checkbox" v-model="lifecycleRule.allow_revision" :true-value="1" :false-value="0"><span class="slider"></span></label><span>{{ lifecycleRule.allow_revision === 1 ? '是' : '否' }}</span></div>
+                        </div>
+                    </div>
+                    <div class="form-row">
+                        <div class="form-item">
+                            <label>是否允许作废</label>
+                            <div class="switch-wrap"><label class="switch"><input type="checkbox" v-model="lifecycleRule.allow_void" :true-value="1" :false-value="0"><span class="slider"></span></label><span>{{ lifecycleRule.allow_void === 1 ? '是' : '否' }}</span></div>
+                        </div>
+                        <div class="form-item">
+                            <label>是否允许归档</label>
+                            <div class="switch-wrap"><label class="switch"><input type="checkbox" v-model="lifecycleRule.allow_archive" :true-value="1" :false-value="0"><span class="slider"></span></label><span>{{ lifecycleRule.allow_archive === 1 ? '是' : '否' }}</span></div>
+                        </div>
+                    </div>
+                    <div class="form-row">
+                        <div class="form-item">
+                            <label>是否支持草稿</label>
+                            <div class="switch-wrap"><label class="switch"><input type="checkbox" v-model="lifecycleRule.support_draft_status" :true-value="1" :false-value="0"><span class="slider"></span></label><span>{{ lifecycleRule.support_draft_status === 1 ? '是' : '否' }}</span></div>
+                        </div>
+                        <div class="form-item">
+                            <label>是否支持撤回</label>
+                            <div class="switch-wrap"><label class="switch"><input type="checkbox" v-model="lifecycleRule.support_withdraw" :true-value="1" :false-value="0"><span class="slider"></span></label><span>{{ lifecycleRule.support_withdraw === 1 ? '是' : '否' }}</span></div>
+                        </div>
+                    </div>
+                    <div class="form-row">
+                        <div class="form-item">
+                            <label>是否支持退回修改</label>
+                            <div class="switch-wrap"><label class="switch"><input type="checkbox" v-model="lifecycleRule.support_return" :true-value="1" :false-value="0"><span class="slider"></span></label><span>{{ lifecycleRule.support_return === 1 ? '是' : '否' }}</span></div>
+                        </div>
+                        <div class="form-item">
+                            <label>是否支持加签</label>
+                            <div class="switch-wrap"><label class="switch"><input type="checkbox" v-model="lifecycleRule.support_countersign_add" :true-value="1" :false-value="0"><span class="slider"></span></label><span>{{ lifecycleRule.support_countersign_add === 1 ? '是' : '否' }}</span></div>
+                        </div>
+                    </div>
+                    <div class="form-row">
+                        <div class="form-item">
+                            <label>是否支持会签</label>
+                            <div class="switch-wrap"><label class="switch"><input type="checkbox" v-model="lifecycleRule.support_countersign_multi" :true-value="1" :false-value="0"><span class="slider"></span></label><span>{{ lifecycleRule.support_countersign_multi === 1 ? '是' : '否' }}</span></div>
+                        </div>
+                        <div class="form-item">
+                            <label>是否培训后生效</label>
+                            <div class="switch-wrap"><label class="switch"><input type="checkbox" v-model="lifecycleRule.training_before_effect" :true-value="1" :false-value="0"><span class="slider"></span></label><span>{{ lifecycleRule.training_before_effect === 1 ? '是' : '否' }}</span></div>
+                        </div>
+                    </div>
+                    <div class="form-row">
+                        <div class="form-item">
+                            <label>是否指定日期生效</label>
+                            <div class="switch-wrap"><label class="switch"><input type="checkbox" v-model="lifecycleRule.specify_effect_date" :true-value="1" :false-value="0"><span class="slider"></span></label><span>{{ lifecycleRule.specify_effect_date === 1 ? '是' : '否' }}</span></div>
+                        </div>
+                        <div class="form-item">
+                            <label>新版本生效后自动作废旧版本</label>
+                            <div class="switch-wrap"><label class="switch"><input type="checkbox" v-model="lifecycleRule.auto_void_old_version" :true-value="1" :false-value="0"><span class="slider"></span></label><span>{{ lifecycleRule.auto_void_old_version === 1 ? '是' : '否' }}</span></div>
+                        </div>
+                    </div>
+                    <div class="form-row">
+                        <div class="form-item">
+                            <label>是否需要QA确认生效</label>
+                            <div class="switch-wrap"><label class="switch"><input type="checkbox" v-model="lifecycleRule.need_qa_confirm" :true-value="1" :false-value="0"><span class="slider"></span></label><span>{{ lifecycleRule.need_qa_confirm === 1 ? '是' : '否' }}</span></div>
+                        </div>
+                        <div class="form-item"></div>
+                    </div>
+                    <div class="form-actions">
+                        <button class="btn-save" @click="saveLifecycleRule">保存生命周期规则</button>
+                        <button class="btn-reset" @click="loadDetail">重置</button>
+                    </div>
+                </div>
+
+                <!-- 审批流程 -->
+                <div v-if="activeTab === 'approval'" class="approval-flow-container">
+
+                    <!-- 引用已发布流程：带入各审批节点已配置的处理人 -->
+                    <div class="workflow-link-bar">
+                        <div class="workflow-link-title">
+                            <span>引用流程管理的已发布流程</span>
+                            <span class="link-badge" v-if="linkedWorkflow">已引用：{{ linkedWorkflow.workflow_name }}</span>
+                            <span class="link-badge" v-else>未引用</span>
+                        </div>
+                        <div class="workflow-link-row">
+                            <select v-model="selectedWorkflowId" @change="onWorkflowChange">
+                                <option :value="0">— 不引用，使用下方固定审批步骤 —</option>
+                                <option v-for="wf in publishedWorkflows" :key="wf.id" :value="wf.id">
+                                    {{ wf.workflow_name }}（{{ wf.workflow_code }} / {{ wf.current_version }}）
+                                </option>
+                            </select>
+                            <button class="btn-save" style="padding:6px 14px;font-size:13px" @click="applyWorkflowAssignees"
+                                    :disabled="!selectedWorkflowId">
+                                按流程带入人员
+                            </button>
+                        </div>
+                        <div class="workflow-link-hint" v-if="selectedWorkflowId">
+                            选择流程后点击「按流程带入人员」，系统会把流程中各审批节点配置的处理人/角色，
+                            自动填充到下方对应审批步骤；带入后仍可手动调整。
+                        </div>
+                        <div class="workflow-link-hint workflow-link-empty" v-else-if="publishedWorkflows.length === 0">
+                            暂无已发布的流程。请先在「流程管理」中配置审批节点处理人并发布流程。
+                        </div>
+
+                        <!-- 流程节点人员预览 -->
+                        <div class="workflow-node-assignee" v-if="linkedWorkflowNodes.length > 0">
+                            <div class="wna-title">流程节点处理人（来自流程管理）</div>
+                            <div class="wna-row" v-for="n in linkedWorkflowNodes" :key="n.node_key">
+                                <span class="wna-node">{{ n.node_name }}</span>
+                                <span class="wna-people" v-if="n.peopleText">{{ n.peopleText }}</span>
+                                <span class="wna-people wna-empty" v-else>未配置</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 步骤1: 起草人员 -->
+                    <div class="approval-step-card">
+                        <div class="approval-step-header">
+                            <span class="approval-step-number">1</span>
+                            <span class="approval-step-title">起草人员</span>
+                            <span class="approval-step-badge">多选</span>
+                        </div>
+                        <div class="approval-step-body">
+                            <div class="user-selector" @click.stop>
+                                <div class="user-selector-input" @click.stop="openApprovalDropdown('drafter')">
+                                    <span class="user-tag" v-for="uid in selectedApprovalUsers.drafter" :key="uid">
+                                        {{ getUserDisplayName(uid) }}
+                                        <span class="tag-remove" @click.stop="removeApprovalUser('drafter', uid)">&times;</span>
+                                    </span>
+                                    <input type="text" class="search-input" v-model="approvalSearchKeyword" placeholder="搜索姓名/部门..." @input="filterApprovalUsers" @focus="openApprovalDropdown('drafter')" @click.stop>
+                                </div>
+                                <div class="user-dropdown" v-show="activeApprovalDropdown === 'drafter'">
+                                    <div class="user-dropdown-item" v-for="u in filteredApprovalUsers" :key="u.id"
+                                         :class="{selected: selectedApprovalUsers.drafter.includes(u.id)}"
+                                         @click.stop="toggleApprovalUser('drafter', u.id)">
+                                        <span class="item-name">{{ u.real_name || u.username }}</span>
+                                        <span class="item-dept" v-if="u.department_name">({{ u.department_name }})</span>
+                                        <span class="item-check" v-if="selectedApprovalUsers.drafter.includes(u.id)">✓</span>
+                                    </div>
+                                    <div class="user-dropdown-empty" v-if="filteredApprovalUsers.length === 0">无匹配用户</div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="approval-connector"></div>
+
+                    <!-- 步骤2: 编辑人员 -->
+                    <div class="approval-step-card">
+                        <div class="approval-step-header">
+                            <span class="approval-step-number">2</span>
+                            <span class="approval-step-title">编辑人员</span>
+                            <span class="approval-step-badge">多选</span>
+                        </div>
+                        <div class="approval-step-body">
+                            <div class="user-selector" @click.stop>
+                                <div class="user-selector-input" @click.stop="openApprovalDropdown('editor')">
+                                    <span class="user-tag" v-for="uid in selectedApprovalUsers.editor" :key="uid">
+                                        {{ getUserDisplayName(uid) }}
+                                        <span class="tag-remove" @click.stop="removeApprovalUser('editor', uid)">&times;</span>
+                                    </span>
+                                    <input type="text" class="search-input" v-model="approvalSearchKeyword" placeholder="搜索姓名/部门..." @input="filterApprovalUsers" @focus="openApprovalDropdown('editor')" @click.stop>
+                                </div>
+                                <div class="user-dropdown" v-show="activeApprovalDropdown === 'editor'">
+                                    <div class="user-dropdown-item" v-for="u in filteredApprovalUsers" :key="u.id"
+                                         :class="{selected: selectedApprovalUsers.editor.includes(u.id)}"
+                                         @click.stop="toggleApprovalUser('editor', u.id)">
+                                        <span class="item-name">{{ u.real_name || u.username }}</span>
+                                        <span class="item-dept" v-if="u.department_name">({{ u.department_name }})</span>
+                                        <span class="item-check" v-if="selectedApprovalUsers.editor.includes(u.id)">✓</span>
+                                    </div>
+                                    <div class="user-dropdown-empty" v-if="filteredApprovalUsers.length === 0">无匹配用户</div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="approval-connector"></div>
+
+                    <!-- 步骤3: QADC人员审核 -->
+                    <div class="approval-step-card" :class="{disabled: approvalFlow.qadc_enabled === 0}">
+                        <div class="approval-step-header">
+                            <span class="approval-step-number">3</span>
+                            <span class="approval-step-title">QADC人员审核</span>
+                            <span class="approval-step-badge">多选</span>
+                            <div class="switch-wrap" style="margin-left:auto;">
+                                <label class="switch">
+                                    <input type="checkbox" v-model="approvalFlow.qadc_enabled" :true-value="1" :false-value="0">
+                                    <span class="slider"></span>
+                                </label>
+                                <span style="font-size:12px;">{{ approvalFlow.qadc_enabled === 1 ? '启用' : '跳过' }}</span>
+                            </div>
+                        </div>
+                        <div class="approval-step-body" v-if="approvalFlow.qadc_enabled === 1">
+                            <div class="user-selector" @click.stop>
+                                <div class="user-selector-input" @click.stop="openApprovalDropdown('qadc')">
+                                    <span class="user-tag" v-for="uid in selectedApprovalUsers.qadc" :key="uid">
+                                        {{ getUserDisplayName(uid) }}
+                                        <span class="tag-remove" @click.stop="removeApprovalUser('qadc', uid)">&times;</span>
+                                    </span>
+                                    <input type="text" class="search-input" v-model="approvalSearchKeyword" placeholder="搜索姓名/部门..." @input="filterApprovalUsers" @focus="openApprovalDropdown('qadc')" @click.stop>
+                                </div>
+                                <div class="user-dropdown" v-show="activeApprovalDropdown === 'qadc'">
+                                    <div class="user-dropdown-item" v-for="u in filteredApprovalUsers" :key="u.id"
+                                         :class="{selected: selectedApprovalUsers.qadc.includes(u.id)}"
+                                         @click.stop="toggleApprovalUser('qadc', u.id)">
+                                        <span class="item-name">{{ u.real_name || u.username }}</span>
+                                        <span class="item-dept" v-if="u.department_name">({{ u.department_name }})</span>
+                                        <span class="item-check" v-if="selectedApprovalUsers.qadc.includes(u.id)">✓</span>
+                                    </div>
+                                    <div class="user-dropdown-empty" v-if="filteredApprovalUsers.length === 0">无匹配用户</div>
+                                </div>
+                            </div>
+                            <div class="approval-timeout-row">
+                                <label>审批超时:</label>
+                                <input type="number" v-model.number="approvalFlow.qadc_timeout" min="0" placeholder="0">
+                                <span class="timeout-hint">小时（0表示不限）</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="approval-connector" v-if="approvalFlow.qadc_enabled === 1"></div>
+
+                    <!-- 步骤4: 部门负责人审核 -->
+                    <div class="approval-step-card" :class="{disabled: approvalFlow.dept_head_enabled === 0}">
+                        <div class="approval-step-header">
+                            <span class="approval-step-number">4</span>
+                            <span class="approval-step-title">部门负责人审核</span>
+                            <span class="approval-step-badge">多选</span>
+                            <div class="switch-wrap" style="margin-left:auto;">
+                                <label class="switch">
+                                    <input type="checkbox" v-model="approvalFlow.dept_head_enabled" :true-value="1" :false-value="0">
+                                    <span class="slider"></span>
+                                </label>
+                                <span style="font-size:12px;">{{ approvalFlow.dept_head_enabled === 1 ? '启用' : '跳过' }}</span>
+                            </div>
+                        </div>
+                        <div class="approval-step-body" v-if="approvalFlow.dept_head_enabled === 1">
+                            <div class="user-selector" @click.stop>
+                                <div class="user-selector-input" @click.stop="openApprovalDropdown('deptHead')">
+                                    <span class="user-tag" v-for="uid in selectedApprovalUsers.deptHead" :key="uid">
+                                        {{ getUserDisplayName(uid) }}
+                                        <span class="tag-remove" @click.stop="removeApprovalUser('deptHead', uid)">&times;</span>
+                                    </span>
+                                    <input type="text" class="search-input" v-model="approvalSearchKeyword" placeholder="搜索姓名/部门..." @input="filterApprovalUsers" @focus="openApprovalDropdown('deptHead')" @click.stop>
+                                </div>
+                                <div class="user-dropdown" v-show="activeApprovalDropdown === 'deptHead'">
+                                    <div class="user-dropdown-item" v-for="u in filteredApprovalUsers" :key="u.id"
+                                         :class="{selected: selectedApprovalUsers.deptHead.includes(u.id)}"
+                                         @click.stop="toggleApprovalUser('deptHead', u.id)">
+                                        <span class="item-name">{{ u.real_name || u.username }}</span>
+                                        <span class="item-dept" v-if="u.department_name">({{ u.department_name }})</span>
+                                        <span class="item-check" v-if="selectedApprovalUsers.deptHead.includes(u.id)">✓</span>
+                                    </div>
+                                    <div class="user-dropdown-empty" v-if="filteredApprovalUsers.length === 0">无匹配用户</div>
+                                </div>
+                            </div>
+                            <div class="approval-timeout-row">
+                                <label>审批超时:</label>
+                                <input type="number" v-model.number="approvalFlow.dept_head_timeout" min="0" placeholder="0">
+                                <span class="timeout-hint">小时（0表示不限）</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="approval-connector" v-if="approvalFlow.dept_head_enabled === 1"></div>
+
+                    <!-- 步骤5: 质量负责人审核 -->
+                    <div class="approval-step-card">
+                        <div class="approval-step-header">
+                            <span class="approval-step-number">5</span>
+                            <span class="approval-step-title">质量负责人审核</span>
+                            <span class="approval-step-badge single">单选</span>
+                        </div>
+                        <div class="approval-step-body">
+                            <div class="user-selector" @click.stop>
+                                <div class="user-selector-input" @click.stop="openApprovalDropdown('qualityHead')">
+                                    <span class="user-tag" v-for="uid in selectedApprovalUsers.qualityHead" :key="uid">
+                                        {{ getUserDisplayName(uid) }}
+                                        <span class="tag-remove" @click.stop="removeApprovalUser('qualityHead', uid)">&times;</span>
+                                    </span>
+                                    <input type="text" class="search-input" v-model="approvalSearchKeyword" placeholder="搜索姓名/部门..." @input="filterApprovalUsers" @focus="openApprovalDropdown('qualityHead')" @click.stop v-if="selectedApprovalUsers.qualityHead.length === 0">
+                                </div>
+                                <div class="user-dropdown" v-show="activeApprovalDropdown === 'qualityHead'">
+                                    <div class="user-dropdown-item" v-for="u in filteredApprovalUsers" :key="u.id"
+                                         :class="{selected: selectedApprovalUsers.qualityHead.includes(u.id)}"
+                                         @click.stop="toggleApprovalUser('qualityHead', u.id)">
+                                        <span class="item-name">{{ u.real_name || u.username }}</span>
+                                        <span class="item-dept" v-if="u.department_name">({{ u.department_name }})</span>
+                                        <span class="item-check" v-if="selectedApprovalUsers.qualityHead.includes(u.id)">✓</span>
+                                    </div>
+                                    <div class="user-dropdown-empty" v-if="filteredApprovalUsers.length === 0">无匹配用户</div>
+                                </div>
+                            </div>
+                            <div class="approval-timeout-row">
+                                <label>审批超时:</label>
+                                <input type="number" v-model.number="approvalFlow.quality_head_timeout" min="0" placeholder="0">
+                                <span class="timeout-hint">小时（0表示不限）</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 审批完成后动作 -->
+                    <div style="margin-top:20px;padding:16px;background:#fafafa;border-radius:8px;border:1px solid #f0f0f0;">
+                        <div style="display:flex;align-items:center;gap:16px;">
+                            <label style="font-size:13px;color:#666;font-weight:500;white-space:nowrap;">审批完成后动作:</label>
+                            <select class="form-select" v-model="approvalFlow.post_approval_action" style="width:200px;">
+                                <option value="immediate">立即生效</option>
+                                <option value="pending">待生效</option>
+                                <option value="training">培训后生效</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="form-actions">
+                        <button class="btn-save" @click="saveApprovalFlow">保存审批流程</button>
+                        <button class="btn-reset" @click="loadDetail">重置</button>
+                    </div>
+                </div>
+
+                <!-- 培训规则 -->
+                <div v-if="activeTab === 'training'" class="config-form">
+                    <div class="form-row">
+                        <div class="form-item">
+                            <label>是否需要培训</label>
+                            <div class="switch-wrap"><label class="switch"><input type="checkbox" v-model="trainingRule.need_training" :true-value="1" :false-value="0"><span class="slider"></span></label><span>{{ trainingRule.need_training === 1 ? '是' : '否' }}</span></div>
+                        </div>
+                        <div class="form-item">
+                            <label>培训触发时点</label>
+                            <select class="form-select" v-model="trainingRule.training_trigger">
+                                <option value="after_approve">批准后</option>
+                                <option value="before_effect">生效前</option>
+                                <option value="after_effect">生效后</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="form-row">
+                        <div class="form-item">
+                            <label>培训完成是否影响文件生效</label>
+                            <div class="switch-wrap"><label class="switch"><input type="checkbox" v-model="trainingRule.training_affects_effect" :true-value="1" :false-value="0"><span class="slider"></span></label><span>{{ trainingRule.training_affects_effect === 1 ? '是' : '否' }}</span></div>
+                        </div>
+                        <div class="form-item">
+                            <label>培训方式</label>
+                            <select class="form-select" v-model="trainingRule.training_method">
+                                <option value="read_confirm">阅读确认</option>
+                                <option value="online_exam">在线考试</option>
+                                <option value="offline">线下培训</option>
+                                <option value="practice">实操确认</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="form-row">
+                        <div class="form-item">
+                            <label>是否需要考试</label>
+                            <div class="switch-wrap"><label class="switch"><input type="checkbox" v-model="trainingRule.need_exam" :true-value="1" :false-value="0"><span class="slider"></span></label><span>{{ trainingRule.need_exam === 1 ? '是' : '否' }}</span></div>
+                        </div>
+                        <div class="form-item">
+                            <label>及格分数</label>
+                            <input type="number" class="form-input" v-model.number="trainingRule.pass_score" placeholder="请输入及格分数" min="0" max="100">
+                        </div>
+                    </div>
+                    <div class="form-row">
+                        <div class="form-item">
+                            <label>补考次数</label>
+                            <input type="number" class="form-input" v-model.number="trainingRule.retry_count" placeholder="请输入补考次数" min="0">
+                        </div>
+                        <div class="form-item">
+                            <label>文件修订后是否需要再培训</label>
+                            <div class="switch-wrap"><label class="switch"><input type="checkbox" v-model="trainingRule.revision_need_retrain" :true-value="1" :false-value="0"><span class="slider"></span></label><span>{{ trainingRule.revision_need_retrain === 1 ? '是' : '否' }}</span></div>
+                        </div>
+                    </div>
+                    <div class="form-row">
+                        <div class="form-item">
+                            <label>培训完成期限（天）</label>
+                            <input type="number" class="form-input" v-model.number="trainingRule.training_deadline" placeholder="请输入天数" min="1">
+                        </div>
+                        <div class="form-item">
+                            <label>培训超期提醒</label>
+                            <div class="switch-wrap"><label class="switch"><input type="checkbox" v-model="trainingRule.training_overdue_remind" :true-value="1" :false-value="0"><span class="slider"></span></label><span>{{ trainingRule.training_overdue_remind === 1 ? '是' : '否' }}</span></div>
+                        </div>
+                    </div>
+                    <div class="form-actions">
+                        <button class="btn-save" @click="saveTrainingRule">保存培训规则</button>
+                        <button class="btn-reset" @click="loadDetail">重置</button>
+                    </div>
+                </div>
+
+                <!-- 复核规则 -->
+                <div v-if="activeTab === 'review'" class="config-form">
+                    <div class="form-row">
+                        <div class="form-item">
+                            <label>是否需要定期复核</label>
+                            <div class="switch-wrap"><label class="switch"><input type="checkbox" v-model="reviewRule.need_periodic_review" :true-value="1" :false-value="0"><span class="slider"></span></label><span>{{ reviewRule.need_periodic_review === 1 ? '是' : '否' }}</span></div>
+                        </div>
+                        <div class="form-item">
+                            <label>复核周期（天）</label>
+                            <input type="number" class="form-input" v-model.number="reviewRule.review_cycle" placeholder="请输入天数" min="1">
+                        </div>
+                    </div>
+                    <div class="form-row">
+                        <div class="form-item">
+                            <label>提前提醒天数</label>
+                            <input type="number" class="form-input" v-model.number="reviewRule.advance_remind_days" placeholder="请输入天数" min="0">
+                        </div>
+                        <div class="form-item">
+                            <label>复核流程</label>
+                            <select class="form-select" v-model="reviewRule.review_workflow_id">
+                                <option :value="0">— 不指定复核流程 —</option>
+                                <option v-for="wf in publishedWorkflows" :key="wf.id" :value="wf.id">
+                                    {{ wf.workflow_name }}（{{ wf.workflow_code }} / {{ wf.current_version }}）
+                                </option>
+                            </select>
+                            <div style="font-size:12px;color:#999;margin-top:4px;">数据来源：流程管理模块已发布流程。</div>
+                        </div>
+                    </div>
+                    <div class="form-row">
+                        <div class="form-item">
+                            <label>默认复核责任人</label>
+                            <div class="user-selector" @click.stop>
+                                <div class="user-selector-input" @click.stop="openReviewUserDropdown('reviewer')">
+                                    <span class="user-tag" v-if="reviewRule.default_reviewer_id > 0">
+                                        {{ getUserDisplayName(reviewRule.default_reviewer_id) }}
+                                        <span class="tag-remove" @click.stop="clearReviewUser('reviewer')">&times;</span>
+                                    </span>
+                                    <input type="text" class="search-input" v-model="reviewUserKeyword" placeholder="搜索姓名/部门..." @input="filterReviewUsers" @focus="openReviewUserDropdown('reviewer')" @click.stop v-if="reviewRule.default_reviewer_id === 0">
+                                </div>
+                                <div class="user-dropdown" v-show="reviewUserDropdown === 'reviewer'">
+                                    <div class="user-dropdown-item" v-for="u in filteredReviewUsers" :key="u.id"
+                                         :class="{selected: reviewRule.default_reviewer_id === u.id}"
+                                         @click.stop="selectReviewUser('reviewer', u.id)">
+                                        <span class="item-name">{{ u.real_name || u.username }}</span>
+                                        <span class="item-dept" v-if="u.department_name">({{ u.department_name }})</span>
+                                        <span class="item-check" v-if="reviewRule.default_reviewer_id === u.id">✓</span>
+                                    </div>
+                                    <div class="user-dropdown-empty" v-if="filteredReviewUsers.length === 0">无匹配用户</div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="form-item">
+                            <label>复核逾期升级对象</label>
+                            <div class="user-selector" @click.stop>
+                                <div class="user-selector-input" @click.stop="openReviewUserDropdown('escalation')">
+                                    <span class="user-tag" v-if="reviewRule.overdue_escalation_id > 0">
+                                        {{ getUserDisplayName(reviewRule.overdue_escalation_id) }}
+                                        <span class="tag-remove" @click.stop="clearReviewUser('escalation')">&times;</span>
+                                    </span>
+                                    <input type="text" class="search-input" v-model="reviewUserKeyword" placeholder="搜索姓名/部门..." @input="filterReviewUsers" @focus="openReviewUserDropdown('escalation')" @click.stop v-if="reviewRule.overdue_escalation_id === 0">
+                                </div>
+                                <div class="user-dropdown" v-show="reviewUserDropdown === 'escalation'">
+                                    <div class="user-dropdown-item" v-for="u in filteredReviewUsers" :key="u.id"
+                                         :class="{selected: reviewRule.overdue_escalation_id === u.id}"
+                                         @click.stop="selectReviewUser('escalation', u.id)">
+                                        <span class="item-name">{{ u.real_name || u.username }}</span>
+                                        <span class="item-dept" v-if="u.department_name">({{ u.department_name }})</span>
+                                        <span class="item-check" v-if="reviewRule.overdue_escalation_id === u.id">✓</span>
+                                    </div>
+                                    <div class="user-dropdown-empty" v-if="filteredReviewUsers.length === 0">无匹配用户</div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="form-row">
+                        <div class="form-item">
+                            <label>复核记录归档</label>
+                            <div class="switch-wrap"><label class="switch"><input type="checkbox" v-model="reviewRule.review_record_archive" :true-value="1" :false-value="0"><span class="slider"></span></label><span>{{ reviewRule.review_record_archive === 1 ? '是' : '否' }}</span></div>
+                        </div>
+                    </div>
+                    <div class="form-actions">
+                        <button class="btn-save" @click="saveReviewRule">保存复核规则</button>
+                        <button class="btn-reset" @click="loadDetail">重置</button>
+                    </div>
+                </div>
+
+                <!-- 归档规则 -->
+                <div v-if="activeTab === 'archive'" class="config-form">
+                    <div class="form-row">
+                        <div class="form-item">
+                            <label>是否自动归档</label>
+                            <div class="switch-wrap"><label class="switch"><input type="checkbox" v-model="archiveRule.auto_archive" :true-value="1" :false-value="0"><span class="slider"></span></label><span>{{ archiveRule.auto_archive === 1 ? '是' : '否' }}</span></div>
+                        </div>
+                        <div class="form-item">
+                            <label>归档触发条件</label>
+                            <select class="form-select" v-model="archiveRule.archive_trigger">
+                                <option value="manual">手动归档</option>
+                                <option value="voided">作废后</option>
+                                <option value="new_version">新版本生效后</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="form-row">
+                        <div class="form-item">
+                            <label>保存期限（天）</label>
+                            <input type="number" class="form-input" v-model.number="archiveRule.retention_period" placeholder="0表示永久" min="0">
+                        </div>
+                        <div class="form-item">
+                            <label>保存期限计算方式</label>
+                            <select class="form-select" v-model="archiveRule.retention_calc_method">
+                                <option value="from_effective">从生效日</option>
+                                <option value="from_void">从作废日</option>
+                                <option value="from_archive">从归档日</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="form-row">
+                        <div class="form-item">
+                            <label>到期提醒</label>
+                            <div class="switch-wrap"><label class="switch"><input type="checkbox" v-model="archiveRule.expiry_remind" :true-value="1" :false-value="0"><span class="slider"></span></label><span>{{ archiveRule.expiry_remind === 1 ? '是' : '否' }}</span></div>
+                        </div>
+                        <div class="form-item">
+                            <label>到期处置方式</label>
+                            <select class="form-select" v-model="archiveRule.expiry_action">
+                                <option value="continue">继续保存</option>
+                                <option value="apply_destroy">申请销毁</option>
+                                <option value="long_term">转长期归档</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="form-row">
+                        <div class="form-item">
+                            <label>归档水印文字</label>
+                            <input type="text" class="form-input" v-model="archiveRule.archive_watermark" placeholder="请输入归档水印">
+                        </div>
+                        <div class="form-item">
+                            <label>是否允许历史版本下载</label>
+                            <div class="switch-wrap"><label class="switch"><input type="checkbox" v-model="archiveRule.allow_history_download" :true-value="1" :false-value="0"><span class="slider"></span></label><span>{{ archiveRule.allow_history_download === 1 ? '是' : '否' }}</span></div>
+                        </div>
+                    </div>
+                    <div class="form-actions">
+                        <button class="btn-save" @click="saveArchiveRule">保存归档规则</button>
+                        <button class="btn-reset" @click="loadDetail">重置</button>
+                    </div>
+                </div>
+
+                <!-- 打印规则 -->
+                <div v-if="activeTab === 'print'" class="config-form">
+                    <div class="form-row">
+                        <div class="form-item">
+                            <label>是否允许打印</label>
+                            <div class="switch-wrap"><label class="switch"><input type="checkbox" v-model="printRule.allow_print" :true-value="1" :false-value="0"><span class="slider"></span></label><span>{{ printRule.allow_print === 1 ? '是' : '否' }}</span></div>
+                        </div>
+                        <div class="form-item">
+                            <label>是否需要打印审批</label>
+                            <div class="switch-wrap"><label class="switch"><input type="checkbox" v-model="printRule.need_print_approval" :true-value="1" :false-value="0"><span class="slider"></span></label><span>{{ printRule.need_print_approval === 1 ? '是' : '否' }}</span></div>
+                        </div>
+                    </div>
+                    <div class="form-row">
+                        <div class="form-item">
+                            <label>默认打印水印</label>
+                            <input type="text" class="form-input" v-model="printRule.default_watermark" placeholder="请输入打印水印文字">
+                        </div>
+                        <div class="form-item">
+                            <label>是否生成受控副本号</label>
+                            <div class="switch-wrap"><label class="switch"><input type="checkbox" v-model="printRule.generate_controlled_copy" :true-value="1" :false-value="0"><span class="slider"></span></label><span>{{ printRule.generate_controlled_copy === 1 ? '是' : '否' }}</span></div>
+                        </div>
+                    </div>
+                    <div class="form-row">
+                        <div class="form-item">
+                            <label>是否限制打印份数</label>
+                            <div class="switch-wrap"><label class="switch"><input type="checkbox" v-model="printRule.limit_print_count" :true-value="1" :false-value="0"><span class="slider"></span></label><span>{{ printRule.limit_print_count === 1 ? '是' : '否' }}</span></div>
+                        </div>
+                        <div class="form-item">
+                            <label>最大打印份数</label>
+                            <input type="number" class="form-input" v-model.number="printRule.max_print_count" placeholder="请输入最大份数" min="0">
+                        </div>
+                    </div>
+                    <div class="form-row">
+                        <div class="form-item">
+                            <label>是否记录打印人</label>
+                            <div class="switch-wrap"><label class="switch"><input type="checkbox" v-model="printRule.record_printer" :true-value="1" :false-value="0"><span class="slider"></span></label><span>{{ printRule.record_printer === 1 ? '是' : '否' }}</span></div>
+                        </div>
+                        <div class="form-item">
+                            <label>是否记录打印时间</label>
+                            <div class="switch-wrap"><label class="switch"><input type="checkbox" v-model="printRule.record_print_time" :true-value="1" :false-value="0"><span class="slider"></span></label><span>{{ printRule.record_print_time === 1 ? '是' : '否' }}</span></div>
+                        </div>
+                    </div>
+                    <div class="form-row">
+                        <div class="form-item">
+                            <label>是否要求回收</label>
+                            <div class="switch-wrap"><label class="switch"><input type="checkbox" v-model="printRule.require_recovery" :true-value="1" :false-value="0"><span class="slider"></span></label><span>{{ printRule.require_recovery === 1 ? '是' : '否' }}</span></div>
+                        </div>
+                        <div class="form-item">
+                            <label>是否要求销毁记录</label>
+                            <div class="switch-wrap"><label class="switch"><input type="checkbox" v-model="printRule.require_destroy_record" :true-value="1" :false-value="0"><span class="slider"></span></label><span>{{ printRule.require_destroy_record === 1 ? '是' : '否' }}</span></div>
+                        </div>
+                    </div>
+                    <div class="form-actions">
+                        <button class="btn-save" @click="savePrintRule">保存打印规则</button>
+                        <button class="btn-reset" @click="loadDetail">重置</button>
+                    </div>
+                </div>
+
+                <!-- 密级规则 -->
+                <div v-if="activeTab === 'security'" class="config-form">
+                    <div class="form-row">
+                        <div class="form-item">
+                            <label>文件密级</label>
+                            <select class="form-select" v-model="securityLevel.security_level">
+                                <option value="public">公开</option>
+                                <option value="internal">内部</option>
+                                <option value="controlled">受控</option>
+                                <option value="confidential">机密</option>
+                                <option value="top_secret">绝密</option>
+                            </select>
+                        </div>
+                        <div class="form-item"></div>
+                    </div>
+                    <div class="form-actions">
+                        <button class="btn-save" @click="saveSecurityLevel">保存密级规则</button>
+                        <button class="btn-reset" @click="loadDetail">重置</button>
+                    </div>
+                </div>
+
+                <!-- 文档模板 -->
+                <div v-if="activeTab === 'template'" class="template-section">
+                    <!-- 上传区域 -->
+                    <div class="template-upload-area"
+                         :class="{'drag-over': templateDragOver}"
+                         @click="triggerTemplateUpload"
+                         @dragover.prevent="templateDragOver = true"
+                         @dragleave="templateDragOver = false"
+                         @drop.prevent="handleTemplateDrop">
+                        <div class="template-upload-icon">📤</div>
+                        <div class="template-upload-text">点击或拖拽上传模板文件</div>
+                        <div class="template-upload-hint">支持 doc/docx/xls/xlsx/ppt/pptx/pdf/txt 等格式，单文件不超过50MB</div>
+                        <button class="template-upload-btn" @click.stop="triggerTemplateUpload">选择文件</button>
+                        <input type="file" ref="templateFileInput" style="display:none"
+                               accept=".doc,.docx,.xls,.xlsx,.ppt,.pptx,.pdf,.txt,.dotx,.xltx,.potx"
+                               multiple
+                               @change="handleTemplateFileSelect">
+                    </div>
+
+                    <!-- 上传进度 -->
+                    <div v-if="templateUploading" style="margin-bottom:16px;padding:12px;background:#f6ffed;border-radius:6px;font-size:13px;color:#52c41a;">
+                        ⏳ 正在上传模板文件，请稍候...
+                    </div>
+
+                    <!-- 模板列表 -->
+                    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;">
+                        <h4 style="margin:0;font-size:14px;font-weight:600;color:#333;">模板列表（{{ templateList.length }}个）</h4>
+                        <button class="btn-reset" @click="loadTemplateList" style="padding:4px 12px;font-size:13px;">刷新</button>
+                    </div>
+
+                    <table class="template-table" v-if="templateList.length > 0">
+                        <thead>
+                            <tr>
+                                <th style="width:30%">模板名称</th>
+                                <th style="width:10%">文件类型</th>
+                                <th style="width:10%">文件大小</th>
+                                <th style="width:10%">状态</th>
+                                <th style="width:12%">上传人</th>
+                                <th style="width:14%">上传时间</th>
+                                <th style="width:14%">操作</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr v-for="tpl in templateList" :key="tpl.id">
+                                <td>
+                                    <div class="template-name-cell">
+                                        <span class="template-file-icon" :class="tpl.file_icon">{{ tpl.file_extension.toUpperCase().substring(0,4) }}</span>
+                                        <div>
+                                            <div class="template-name-text">{{ tpl.template_name }}</div>
+                                            <div class="template-desc" v-if="tpl.description">{{ tpl.description }}</div>
+                                        </div>
+                                    </div>
+                                </td>
+                                <td>{{ tpl.file_extension.toUpperCase() }}</td>
+                                <td>{{ tpl.file_size_text }}</td>
+                                <td>
+                                    <span class="template-status" :class="tpl.status === 1 ? 'enabled' : 'disabled'">
+                                        {{ tpl.status === 1 ? '启用' : '停用' }}
+                                    </span>
+                                </td>
+                                <td>{{ tpl.upload_username }}</td>
+                                <td>{{ tpl.create_time }}</td>
+                                <td>
+                                    <div class="template-actions">
+                                        <button class="download" @click="downloadTemplate(tpl.id)" title="下载">下载</button>
+                                        <button @click="toggleTemplateStatus(tpl)" :title="tpl.status === 1 ? '停用' : '启用'">
+                                            {{ tpl.status === 1 ? '停用' : '启用' }}
+                                        </button>
+                                        <button class="danger" @click="deleteTemplate(tpl)" title="删除">删除</button>
+                                    </div>
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                    <div v-else style="text-align:center;padding:40px;color:#999;">
+                        <div style="font-size:36px;margin-bottom:8px;">📋</div>
+                        <div>暂无模板文件，请上传文档模板</div>
+                    </div>
+                </div>
+
+                <!-- 审计追踪 -->
+                <div v-if="activeTab === 'audit'">
+                    <div style="margin-bottom:12px;display:flex;gap:8px;">
+                        <button class="btn-reset" @click="loadAuditLogs" style="padding:4px 12px;font-size:13px;">刷新</button>
+                    </div>
+                    <table class="audit-table" v-if="auditLogs.length > 0">
+                        <thead>
+                            <tr>
+                                <th>操作时间</th>
+                                <th>操作人</th>
+                                <th>操作类型</th>
+                                <th>操作对象</th>
+                                <th>变更原因</th>
+                                <th>操作IP</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr v-for="log in auditLogs" :key="log.id">
+                                <td>{{ log.operate_time }}</td>
+                                <td>{{ log.operator_name }}</td>
+                                <td><span class="audit-type" :class="log.operate_type">{{ getAuditTypeName(log.operate_type) }}</span></td>
+                                <td>{{ log.operate_object }}</td>
+                                <td>{{ log.change_reason || '-' }}</td>
+                                <td>{{ log.operate_ip }}</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                    <div v-else style="text-align:center;padding:40px;color:#999;">暂无审计记录</div>
+                </div>
+            </div>
+        </template>
+        <template v-else>
+            <div class="config-empty">请在左侧选择一个文档分类进行配置</div>
+        </template>
+    </div>
+</div>
+
+<!-- 新增/编辑分类模态框 -->
+<div class="modal-overlay" v-if="categoryModalVisible" @click.self="categoryModalVisible = false">
+    <div class="modal-box" @click.stop>
+        <h3>{{ categoryModalTitle }}</h3>
+        <div class="form-item">
+            <label>分类名称 <span style="color:#CC0E3A">*</span></label>
+            <input type="text" v-model="categoryForm.category_name" placeholder="请输入分类名称">
+        </div>
+        <div class="form-item">
+            <label>分类编码 <span style="color:#CC0E3A">*</span></label>
+            <input type="text" v-model="categoryForm.category_code" placeholder="请输入分类编码">
+        </div>
+        <div class="form-item">
+            <label>排序号</label>
+            <input type="number" v-model.number="categoryForm.sort_order" placeholder="请输入排序号" min="0">
+        </div>
+        <div class="form-item">
+            <label>分类说明</label>
+            <textarea v-model="categoryForm.description" placeholder="请输入分类说明" style="width:100%;padding:6px 12px;border:1px solid #d9d9d9;border-radius:6px;min-height:60px;"></textarea>
+        </div>
+        <div class="modal-footer">
+            <button class="btn-save" @click="submitCategoryForm">确定</button>
+            <button class="btn-reset" @click="categoryModalVisible = false">取消</button>
+        </div>
+    </div>
+</div>
+{/block}
+
+{block name="script"}
+<script>
+// 树节点组件
+const TreeNode = {
+    name: 'tree-node',
+    props: ['node', 'selectedId', 'expandedIds'],
+    template: `
+        <div class="tree-node">
+            <div class="tree-node-content" :class="{active: node.id === selectedId}" @click="$emit('select', node.id)">
+                <span class="tree-node-toggle" @click.stop="$emit('toggle', node.id)">
+                    <template v-if="node.children && node.children.length > 0">
+                        {{ expandedIds.includes(node.id) ? '▼' : '▶' }}
+                    </template>
+                </span>
+                <span class="tree-node-icon">📁</span>
+                <span class="tree-node-label">{{ node.category_name }}</span>
+                <span class="tree-node-count" v-if="node.file_count > 0">{{ node.file_count }}</span>
+                <span class="tree-node-status" :class="node.status === 1 ? 'enabled' : 'disabled'">{{ node.status === 1 ? '启用' : '停用' }}</span>
+                <div class="tree-node-actions">
+                    <button @click.stop="$emit('add-child', node.id)" title="新增子分类">+</button>
+                    <button @click.stop="$emit('edit', node)" title="编辑">✎</button>
+                    <button @click.stop="$emit('toggle-status', node)" title="启用/停用">{{ node.status === 1 ? '⏸' : '▶' }}</button>
+                    <button class="danger" @click.stop="$emit('delete', node)" title="删除">✕</button>
+                </div>
+            </div>
+            <div class="tree-node-children" v-if="node.children && node.children.length > 0 && expandedIds.includes(node.id)">
+                <tree-node
+                    v-for="child in node.children"
+                    :key="child.id"
+                    :node="child"
+                    :selected-id="selectedId"
+                    :expanded-ids="expandedIds"
+                    @select="$emit('select', $event)"
+                    @toggle="$emit('toggle', $event)"
+                    @add-child="$emit('add-child', $event)"
+                    @edit="$emit('edit', $event)"
+                    @toggle-status="$emit('toggle-status', $event)"
+                    @delete="$emit('delete', $event)"
+                ></tree-node>
+            </div>
+        </div>
+    `
+};
+
+// 页面数据
+const pageData = {
+    // 树相关
+    treeData: [],
+    treeLoading: false,
+    treeKeyword: '',
+    selectedCategoryId: 0,
+    expandedIds: [],
+    allExpanded: true,
+
+    // 配置相关
+    activeTab: 'basic',
+    currentCategory: {},
+    numberingRule: { is_auto_numbering: 1, serial_digits: 4, serial_reset_mode: 'never', unique_check: 1, void_no_reuse: 1 },
+    // 编号组成规则可选项（value 直接存储为中文组成描述，与历史数据兼容）
+    numberCompositionOptions: [
+        { value: '前缀+年月+流水号', label: '前缀+年月+流水号（例：XX-202611-0001）' },
+        { value: '前缀+年+流水号', label: '前缀+年+流水号（例：XX-2026-0001）' },
+        { value: '前缀+年月日+流水号', label: '前缀+年月日+流水号（例：XX-20261127-0001）' },
+        { value: '前缀+月日+流水号', label: '前缀+月日+流水号（例：XX-1127-0001）' },
+        { value: '前缀+流水号', label: '前缀+流水号（例：XX-0001）' },
+        { value: '前缀+版本号+流水号', label: '前缀+版本号+流水号（例：XX-V1.0-0001）' },
+        { value: '年+流水号', label: '年+流水号（例：2026-0001）' },
+        { value: '年月+流水号', label: '年月+流水号（例：202611-0001）' },
+        { value: '流水号', label: '仅流水号（例：0001）' }
+    ],
+    lifecycleRule: { allow_draft: 1, allow_revision: 1, allow_void: 1, allow_archive: 1, support_draft_status: 1, support_withdraw: 1, support_return: 1, auto_void_old_version: 1 },
+    approvalFlow: { post_approval_action: 'immediate', qadc_enabled: 1, qadc_timeout: 0, dept_head_enabled: 1, dept_head_timeout: 0, quality_head_timeout: 0 },
+    // 引用流程（来自流程管理已发布的流程）
+    publishedWorkflows: [],
+    selectedWorkflowId: 0,
+    linkedWorkflow: null,
+    linkedWorkflowNodes: [],
+    stepSourceNodeKey: {},
+    // 审批流用户选择
+    approvalUserList: [],
+    approvalUserMap: {},
+    selectedApprovalUsers: { drafter: [], editor: [], qadc: [], deptHead: [], qualityHead: [] },
+    approvalSearchKeyword: '',
+    filteredApprovalUsers: [],
+    activeApprovalDropdown: '',
+    trainingRule: { training_trigger: 'after_approve', training_method: 'read_confirm', pass_score: 60, retry_count: 3, training_deadline: 7, training_overdue_remind: 1 },
+    reviewRule: { review_cycle: 365, advance_remind_days: 30, review_record_archive: 1, default_reviewer_id: 0, overdue_escalation_id: 0, review_workflow_id: 0 },
+    // 复核规则用户下拉
+    reviewUserDropdown: '',      // '' | 'reviewer' | 'escalation'
+    reviewUserKeyword: '',
+    filteredReviewUsers: [],
+    archiveRule: { archive_trigger: 'manual', retention_calc_method: 'from_effective', expiry_action: 'continue', expiry_remind: 1, allow_history_download: 1 },
+    printRule: { allow_print: 1, record_printer: 1, record_print_time: 1 },
+    securityLevel: { security_level: 'internal' },
+
+    // 文档模板
+    templateList: [],
+    templateUploading: false,
+    templateDragOver: false,
+
+    // 审计追踪
+    auditLogs: [],
+
+    // 模态框
+    categoryModalVisible: false,
+    categoryModalTitle: '新增分类',
+    categoryForm: { parent_id: 0, category_name: '', category_code: '', sort_order: 0, description: '', is_edit: false, id: 0 }
+};
+
+const pageMethods = {
+    // 加载分类树
+    loadTree() {
+        this.treeLoading = true;
+        axios.get('/dms/doc_category/getTree', {
+            params: { keyword: this.treeKeyword }
+        }).then(res => {
+            if (res.data.code === 200) {
+                this.treeData = res.data.data || [];
+                if (this.allExpanded) {
+                    this.expandAllNodes(this.treeData);
+                }
+            }
+        }).finally(() => {
+            this.treeLoading = false;
+        });
+    },
+
+    // 展开所有节点
+    expandAllNodes(nodes) {
+        nodes.forEach(node => {
+            if (node.children && node.children.length > 0) {
+                if (!this.expandedIds.includes(node.id)) {
+                    this.expandedIds.push(node.id);
+                }
+                this.expandAllNodes(node.children);
+            }
+        });
+    },
+
+    // 收起所有节点
+    collapseAllNodes() {
+        this.expandedIds = [];
+    },
+
+    // 切换展开/收起
+    toggleExpandAll() {
+        this.allExpanded = !this.allExpanded;
+        if (this.allExpanded) {
+            this.expandAllNodes(this.treeData);
+        } else {
+            this.collapseAllNodes();
+        }
+    },
+
+    // 切换节点展开状态
+    toggleNode(id) {
+        const idx = this.expandedIds.indexOf(id);
+        if (idx >= 0) {
+            this.expandedIds.splice(idx, 1);
+        } else {
+            this.expandedIds.push(id);
+        }
+    },
+
+    // 选择分类
+    selectCategory(id) {
+        this.selectedCategoryId = id;
+        this.activeTab = 'basic';
+        this.loadDetail();
+    },
+
+    // 加载分类详情
+    loadDetail() {
+        if (!this.selectedCategoryId) return;
+        axios.get('/dms/doc_category/getDetail', {
+            params: { id: this.selectedCategoryId }
+        }).then(res => {
+            if (res.data.code === 200) {
+                const data = res.data.data;
+                this.currentCategory = data;
+
+                // 设置各规则数据
+                this.numberingRule = data.numbering_rule || { is_auto_numbering: 1, serial_digits: 4, serial_reset_mode: 'never', unique_check: 1, void_no_reuse: 1 };
+                // 兼容历史自定义值：不在下拉选项内的旧值补入选项，避免下拉显示空白
+                this.ensureCompositionOption(this.numberingRule.number_composition);
+                this.updateNumberExample();
+                this.lifecycleRule = data.lifecycle_rule || { allow_draft: 1, allow_revision: 1, allow_void: 1, allow_archive: 1, support_draft_status: 1, support_withdraw: 1, support_return: 1, auto_void_old_version: 1 };
+                this.approvalFlow = data.approval_flow || { post_approval_action: 'immediate', qadc_enabled: 1, qadc_timeout: 0, dept_head_enabled: 1, dept_head_timeout: 0, quality_head_timeout: 0 };
+                // 确保新字段有默认值
+                if (this.approvalFlow.qadc_enabled === undefined) this.approvalFlow.qadc_enabled = 1;
+                if (this.approvalFlow.dept_head_enabled === undefined) this.approvalFlow.dept_head_enabled = 1;
+                if (this.approvalFlow.qadc_timeout === undefined) this.approvalFlow.qadc_timeout = 0;
+                if (this.approvalFlow.dept_head_timeout === undefined) this.approvalFlow.dept_head_timeout = 0;
+                if (this.approvalFlow.quality_head_timeout === undefined) this.approvalFlow.quality_head_timeout = 0;
+                // 解析审批流用户ID
+                this.parseApprovalUserIds();
+                // 恢复「引用流程」状态
+                this.restoreLinkedWorkflow();
+                this.trainingRule = data.training_rule || { training_trigger: 'after_approve', training_method: 'read_confirm', pass_score: 60, retry_count: 3, training_deadline: 7, training_overdue_remind: 1 };
+                this.reviewRule = data.review_rule || { review_cycle: 365, advance_remind_days: 30, review_record_archive: 1, default_reviewer_id: 0, overdue_escalation_id: 0, review_workflow_id: 0 };
+                if (this.reviewRule.default_reviewer_id === undefined) this.reviewRule.default_reviewer_id = 0;
+                if (this.reviewRule.overdue_escalation_id === undefined) this.reviewRule.overdue_escalation_id = 0;
+                if (this.reviewRule.review_workflow_id === undefined) this.reviewRule.review_workflow_id = 0;
+                this.archiveRule = data.archive_rule || { archive_trigger: 'manual', retention_calc_method: 'from_effective', expiry_action: 'continue', expiry_remind: 1, allow_history_download: 1 };
+                this.printRule = data.print_rule || { allow_print: 1, record_printer: 1, record_print_time: 1 };
+                this.securityLevel = data.security_level || { security_level: 'internal' };
+            }
+        });
+    },
+
+    // 获取父级分类名称
+    getParentName(parentId) {
+        if (!parentId) return '无（一级分类）';
+        const found = this.findNode(this.treeData, parentId);
+        return found ? found.category_name : '未知';
+    },
+
+    // 查找树节点
+    findNode(nodes, id) {
+        for (let node of nodes) {
+            if (node.id === id) return node;
+            if (node.children) {
+                const found = this.findNode(node.children, id);
+                if (found) return found;
+            }
+        }
+        return null;
+    },
+
+    // 显示新增模态框
+    showAddModal(parentId) {
+        this.categoryModalTitle = parentId > 0 ? '新增子分类' : '新增一级分类';
+        this.categoryForm = { parent_id: parentId, category_name: '', category_code: '', sort_order: 0, description: '', is_edit: false, id: 0 };
+        this.categoryModalVisible = true;
+    },
+
+    // 显示编辑模态框
+    showEditModal(node) {
+        this.categoryModalTitle = '编辑分类';
+        this.categoryForm = {
+            parent_id: node.parent_id,
+            category_name: node.category_name,
+            category_code: node.category_code,
+            sort_order: node.sort_order,
+            description: node.description || '',
+            is_edit: true,
+            id: node.id
+        };
+        this.categoryModalVisible = true;
+    },
+
+    // 提交分类表单
+    submitCategoryForm() {
+        if (!this.categoryForm.category_name) {
+            antd.message.error('请输入分类名称');
+            return;
+        }
+        if (!this.categoryForm.category_code) {
+            antd.message.error('请输入分类编码');
+            return;
+        }
+
+        const url = this.categoryForm.is_edit ? '/dms/doc_category/edit' : '/dms/doc_category/add';
+        const data = this.categoryForm.is_edit
+            ? { id: this.categoryForm.id, category_name: this.categoryForm.category_name, category_code: this.categoryForm.category_code, sort_order: this.categoryForm.sort_order, description: this.categoryForm.description }
+            : { parent_id: this.categoryForm.parent_id, category_name: this.categoryForm.category_name, category_code: this.categoryForm.category_code, sort_order: this.categoryForm.sort_order, description: this.categoryForm.description };
+
+        axios.post(url, data).then(res => {
+            if (res.data.code === 200) {
+                antd.message.success(res.data.msg);
+                this.categoryModalVisible = false;
+                this.loadTree();
+                if (this.categoryForm.is_edit) {
+                    this.loadDetail();
+                }
+            } else {
+                antd.message.error(res.data.msg);
+            }
+        });
+    },
+
+    // 启用/停用
+    handleToggleStatus(node) {
+        const newStatus = node.status === 1 ? 0 : 1;
+        const actionText = newStatus === 1 ? '启用' : '停用';
+        if (!confirm('确定要' + actionText + '分类"' + node.category_name + '"吗？')) return;
+
+        axios.post('/dms/doc_category/toggleStatus', { id: node.id, status: newStatus }).then(res => {
+            if (res.data.code === 200) {
+                antd.message.success(res.data.msg);
+                this.loadTree();
+                if (this.selectedCategoryId === node.id) {
+                    this.loadDetail();
+                }
+            } else {
+                antd.message.error(res.data.msg);
+            }
+        });
+    },
+
+    // 删除分类
+    handleDelete(node) {
+        if (!confirm('确定要删除分类"' + node.category_name + '"吗？此操作不可恢复。')) return;
+
+        axios.post('/dms/doc_category/delete', { id: node.id }).then(res => {
+            if (res.data.code === 200) {
+                antd.message.success(res.data.msg);
+                if (this.selectedCategoryId === node.id) {
+                    this.selectedCategoryId = 0;
+                    this.currentCategory = {};
+                }
+                this.loadTree();
+            } else {
+                antd.message.error(res.data.msg);
+            }
+        });
+    },
+
+    // 保存基础信息
+    saveBasicInfo() {
+        if (!this.currentCategory.category_name) {
+            antd.message.error('分类名称不能为空');
+            return;
+        }
+        axios.post('/dms/doc_category/edit', {
+            id: this.selectedCategoryId,
+            category_name: this.currentCategory.category_name,
+            category_code: this.currentCategory.category_code,
+            sort_order: this.currentCategory.sort_order,
+            status: this.currentCategory.status,
+            is_leaf: this.currentCategory.is_leaf,
+            allow_create_file: this.currentCategory.allow_create_file,
+            apply_org: this.currentCategory.apply_org,
+            apply_dept: this.currentCategory.apply_dept,
+            category_manager: this.currentCategory.category_manager,
+            default_file_admin: this.currentCategory.default_file_admin,
+            description: this.currentCategory.description
+        }).then(res => {
+            if (res.data.code === 200) {
+                antd.message.success(res.data.msg);
+                this.loadTree();
+            } else {
+                antd.message.error(res.data.msg);
+            }
+        });
+    },
+
+    // 兼容历史自定义组成规则：若当前值不在下拉选项内，则动态补入一项
+    ensureCompositionOption(value) {
+        if (!value) return;
+        const exists = this.numberCompositionOptions.some(opt => opt.value === value);
+        if (!exists) {
+            this.numberCompositionOptions.push({ value: value, label: value + '（历史配置）' });
+        }
+    },
+
+    // 根据前缀/组成规则/流水号位数生成编号示例预览（分片渲染，与后端 generateDocCode 完全对齐）
+    updateNumberExample() {
+        const rule = this.numberingRule || {};
+        const composition = rule.number_composition || '';
+        if (!composition) {
+            rule.number_example = '';
+            return;
+        }
+        const prefix = rule.number_prefix || '';
+        const version = rule.version_rule || 'V1.0';
+        const digits = Math.min(Math.max(parseInt(rule.serial_digits, 10) || 4, 1), 10);
+        const serial = '0'.repeat(Math.max(digits - 1, 0)) + '1';
+        const now = new Date();
+        const yyyy = String(now.getFullYear());
+        const mm = String(now.getMonth() + 1).padStart(2, '0');
+        const dd = String(now.getDate()).padStart(2, '0');
+
+        // 按 + / ＋ 拆分组成规则，逐片渲染后用 "-" 连接
+        let segments = composition.split(/[+＋]/).map(function (s) { return s.trim(); }).filter(function (s) { return s !== ''; });
+        if (segments.indexOf('流水号') < 0) {
+            segments.push('流水号');
+        }
+
+        const parts = [];
+        segments.forEach(function (seg) {
+            let out;
+            switch (seg) {
+                case '前缀':   out = prefix; break;
+                case '年':     out = yyyy; break;
+                case '年月':   out = yyyy + mm; break;
+                case '年月日': out = yyyy + mm + dd; break;
+                case '月日':   out = mm + dd; break;
+                case '版本号':
+                case '版本':   out = version; break;
+                case '流水号': out = serial; break;
+                default:       out = seg; break;   // 兼容历史自定义文字
+            }
+            if (out !== '') {
+                parts.push(out);
+            }
+        });
+
+        rule.number_example = parts.join('-');
+    },
+
+    // 保存编号规则
+    saveNumberingRule() {
+        if (!this.numberingRule.number_composition) {
+            antd.message.warning('请选择编号组成规则');
+            return;
+        }
+        this.updateNumberExample();
+        const data = { ...this.numberingRule, category_id: this.selectedCategoryId };
+        axios.post('/dms/doc_category/saveNumberingRule', data).then(res => {
+            if (res.data.code === 200) { antd.message.success(res.data.msg); } else { antd.message.error(res.data.msg); }
+        });
+    },
+
+    // 保存生命周期规则
+    saveLifecycleRule() {
+        const data = { ...this.lifecycleRule, category_id: this.selectedCategoryId };
+        axios.post('/dms/doc_category/saveLifecycleRule', data).then(res => {
+            if (res.data.code === 200) { antd.message.success(res.data.msg); } else { antd.message.error(res.data.msg); }
+        });
+    },
+
+    // 保存审批流程
+    saveApprovalFlow() {
+        const wf = this.findPublishedWorkflow(this.selectedWorkflowId);
+        const data = {
+            ...this.approvalFlow,
+            category_id: this.selectedCategoryId,
+            workflow_id: this.selectedWorkflowId || 0,
+            workflow_version_id: wf ? (wf.version_id || 0) : 0,
+            drafter_user_ids: this.selectedApprovalUsers.drafter.join(','),
+            editor_user_ids: this.selectedApprovalUsers.editor.join(','),
+            qadc_user_ids: this.selectedApprovalUsers.qadc.join(','),
+            dept_head_user_ids: this.selectedApprovalUsers.deptHead.join(','),
+            quality_head_user_id: this.selectedApprovalUsers.qualityHead.length > 0 ? this.selectedApprovalUsers.qualityHead[0] : 0,
+            node_assignees: this.buildNodeAssigneesPayload()
+        };
+        axios.post('/dms/doc_category/saveApprovalFlow', data).then(res => {
+            if (res.data.code === 200) {
+                antd.message.success(res.data.msg);
+                this.loadDetail();
+            } else {
+                antd.message.error(res.data.msg);
+            }
+        });
+    },
+
+    // ========== 引用流程（流程管理 → 文档审批流 带入人员） ==========
+
+    // 加载已发布流程列表
+    loadPublishedWorkflows() {
+        axios.get('/dms/doc_category/getPublishedWorkflowList').then(res => {
+            if (res.data.code === 200) {
+                this.publishedWorkflows = res.data.data || [];
+                // 已引用但下拉中没有（流程被停用/删除）时，仍保留当前选择并在提示中说明
+                if (this.selectedWorkflowId && !this.findPublishedWorkflow(this.selectedWorkflowId)) {
+                    antd.message.warning('当前引用的流程已停用或被删除，带入的人员可能失效');
+                }
+            }
+        });
+    },
+
+    findPublishedWorkflow(id) {
+        const nid = Number(id);
+        return this.publishedWorkflows.find(w => Number(w.id) === nid) || null;
+    },
+
+    // 切换引用流程
+    onWorkflowChange() {
+        const wf = this.findPublishedWorkflow(this.selectedWorkflowId);
+        this.linkedWorkflow = wf ? { id: wf.id, workflow_name: wf.workflow_name, current_version: wf.current_version } : null;
+        this.linkedWorkflowNodes = wf ? this.buildWorkflowNodePreview(wf) : [];
+        if (wf) {
+            antd.message.info('已选择流程「' + wf.workflow_name + '」，点击「按流程带入人员」应用到下方步骤');
+        }
+    },
+
+    // 构建流程节点人员预览文本
+    buildWorkflowNodePreview(wf) {
+        const nodes = (wf.nodes || []).filter(n => n.node_type === 'approval' || n.node_type === 'review');
+        return nodes.map(n => {
+            const names = [];
+            (n.users || []).forEach(u => names.push(u.name || ('用户#' + u.id)));
+            (n.roles || []).forEach(r => names.push('🏷' + (r.name || ('角色#' + r.id))));
+            return {
+                node_key: n.node_key,
+                node_name: n.node_name,
+                peopleText: names.join('、')
+            };
+        });
+    },
+
+    // 按流程节点名称关键词匹配到固定审批步骤，带入人员
+    applyWorkflowAssignees() {
+        const wf = this.findPublishedWorkflow(this.selectedWorkflowId);
+        if (!wf) {
+            antd.message.warning('请先选择要引用的流程');
+            return;
+        }
+
+        // 关键词 → 步骤键 的映射（按顺序匹配，先命中先得）
+        // 注意：质量负责人相关关键词必须排在 deptHead 之前判定，
+        // 否则「质量负责人」会被「负责人」抢走。
+        const rules = [
+            { step: 'drafter',     keywords: ['起草', '编制', '拟定'] },
+            { step: 'editor',      keywords: ['编辑', '修改'] },
+            { step: 'qualityHead', keywords: ['质量负责人', '质量授权人', '质量受权人', '质量总监', '批准', '放行'] },
+            { step: 'qadc',        keywords: ['qa', 'qadc', '质量保证', '质量管理'] },
+            { step: 'deptHead',    keywords: ['部门', '经理', '主管', '部长', '科室长', '车间主任', '负责人'] }
+        ];
+
+        const assigned = { drafter: [], editor: [], qadc: [], deptHead: [], qualityHead: [] };
+        const matchReport = [];
+        const approvalNodes = (wf.nodes || []).filter(n => n.node_type === 'approval' || n.node_type === 'review');
+
+        // 质量负责人为单选：先收集候选，最后只取第一个
+        let qualityHeadCandidate = null;
+        // 记录每个固定步骤最终来自哪个流程节点（用于保存后去重）
+        const stepSourceNodeKey = {};
+        // 重新带入时先清空旧的来源记录
+        this.stepSourceNodeKey = {};
+
+        approvalNodes.forEach(n => {
+            const nameLower = (n.node_name || '').toLowerCase();
+            let matchedStep = null;
+
+            // 质量负责人相关关键词优先匹配（避免被"负责人"等泛词抢走）
+            const qualityRule = rules.find(r => r.step === 'qualityHead');
+            const qualityHit = qualityRule && qualityRule.keywords.some(k => nameLower.indexOf(k) !== -1);
+            if (qualityHit) {
+                matchedStep = 'qualityHead';
+            } else {
+                for (let i = 0; i < rules.length; i++) {
+                    const r = rules[i];
+                    if (r.step === 'qualityHead') continue;
+                    if (r.keywords.some(k => nameLower.indexOf(k) !== -1)) {
+                        matchedStep = r.step;
+                        break;
+                    }
+                }
+            }
+
+            if (!matchedStep) {
+                matchReport.push({ node: n.node_name, step: null, count: (n.resolved_user_ids || []).length });
+                return;
+            }
+
+            const ids = (n.resolved_user_ids || []).map(Number).filter(id => id > 0);
+            if (matchedStep === 'qualityHead') {
+                if (!qualityHeadCandidate && ids.length > 0) {
+                    qualityHeadCandidate = ids[0];
+                    assigned.qualityHead = [ids[0]];
+                    stepSourceNodeKey.qualityHead = n.node_key;
+                }
+            } else {
+                ids.forEach(id => {
+                    if (assigned[matchedStep].indexOf(id) === -1) assigned[matchedStep].push(id);
+                });
+                if (ids.length > 0 && !stepSourceNodeKey[matchedStep]) {
+                    stepSourceNodeKey[matchedStep] = n.node_key;
+                }
+            }
+            matchReport.push({ node: n.node_name, step: matchedStep, count: ids.length });
+        });
+
+        // 记住来源节点，保存时写入 node_assignees 以便后端去重
+        this.stepSourceNodeKey = stepSourceNodeKey;
+
+        // 写入选择器
+        this.selectedApprovalUsers.drafter = assigned.drafter;
+        this.selectedApprovalUsers.editor = assigned.editor;
+        this.selectedApprovalUsers.qadc = assigned.qadc;
+        this.selectedApprovalUsers.deptHead = assigned.deptHead;
+        this.selectedApprovalUsers.qualityHead = assigned.qualityHead;
+
+        // 流程引用了 QA/部门节点则自动启用对应步骤
+        if (assigned.qadc.length > 0) this.approvalFlow.qadc_enabled = 1;
+        if (assigned.deptHead.length > 0) this.approvalFlow.dept_head_enabled = 1;
+
+        const unmatched = matchReport.filter(r => r.step === null);
+        if (unmatched.length > 0) {
+            antd.message.warning(
+                '已带入人员，但以下流程节点未匹配到固定审批步骤：' +
+                unmatched.map(u => u.node + '(' + u.count + '人)').join('、')
+            );
+        } else {
+            antd.message.success('已按流程「' + wf.workflow_name + '」带入审批人员，请确认后保存');
+        }
+    },
+
+    // 构建要持久化的节点人员绑定（保存时写入 node_assignees）
+    buildNodeAssigneesPayload() {
+        const wf = this.findPublishedWorkflow(this.selectedWorkflowId);
+        if (!wf) return {};
+
+        const nodeMap = {
+            drafter:     '起草',
+            editor:      '编辑',
+            qadc:        'QA审核',
+            deptHead:    '部门负责人审核',
+            qualityHead: '质量负责人批准'
+        };
+        const baseNodes = wf.nodes || [];
+        const payload = {};
+
+        // 先把流程自身节点原样保留（含 node_key，便于审计回溯）
+        baseNodes.forEach(n => {
+            if (n.node_type !== 'approval' && n.node_type !== 'review') return;
+            payload[n.node_key] = {
+                node_key: n.node_key,
+                node_name: n.node_name,
+                node_type: n.node_type,
+                users: n.users || [],
+                roles: n.roles || [],
+                resolved_user_ids: n.resolved_user_ids || [],
+                approval_mode: n.approval_mode || '',
+                deadline: n.deadline || '',
+                allow_reject: !!n.allow_reject,
+                reject_to_node: n.reject_to_node || ''
+            };
+        });
+
+        // 再叠加用户在页面上手动调整后的最终人员（按步骤键写一条汇总记录）
+        Object.keys(nodeMap).forEach(step => {
+            const ids = (this.selectedApprovalUsers[step] || []).map(Number).filter(id => id > 0);
+            const key = 'step_' + step;
+            payload[key] = {
+                node_key: key,
+                node_name: nodeMap[step],
+                node_type: step === 'drafter' ? 'draft' : (step === 'qualityHead' ? 'approve' : 'review'),
+                users: ids.map(id => {
+                    const u = this.approvalUserMap[id];
+                    return { id: id, name: u ? (u.real_name || u.username) : ('用户#' + id) };
+                }),
+                roles: [],
+                resolved_user_ids: ids,
+                // 该步骤承接的流程节点 key（后端据此避免重复追加节点）
+                source_node_key: (this.stepSourceNodeKey && this.stepSourceNodeKey[step]) ? this.stepSourceNodeKey[step] : '',
+                approval_mode: '',
+                deadline: '',
+                allow_reject: false,
+                reject_to_node: ''
+            };
+        });
+
+        return payload;
+    },
+
+    // 保存培训规则
+    saveTrainingRule() {
+        const data = { ...this.trainingRule, category_id: this.selectedCategoryId };
+        axios.post('/dms/doc_category/saveTrainingRule', data).then(res => {
+            if (res.data.code === 200) { antd.message.success(res.data.msg); } else { antd.message.error(res.data.msg); }
+        });
+    },
+
+    // ========== 复核规则用户选择 ==========
+
+    // 打开复核用户下拉
+    openReviewUserDropdown(step) {
+        this.reviewUserDropdown = step;
+        this.reviewUserKeyword = '';
+        this.filteredReviewUsers = this.approvalUserList;
+    },
+
+    // 关闭复核用户下拉
+    closeReviewUserDropdowns() {
+        this.reviewUserDropdown = '';
+        this.reviewUserKeyword = '';
+    },
+
+    // 搜索过滤复核用户
+    filterReviewUsers() {
+        const kw = (this.reviewUserKeyword || '').toLowerCase().trim();
+        if (!kw) {
+            this.filteredReviewUsers = this.approvalUserList;
+            return;
+        }
+        this.filteredReviewUsers = this.approvalUserList.filter(u => {
+            const name = (u.real_name || '').toLowerCase();
+            const username = (u.username || '').toLowerCase();
+            const dept = (u.department_name || '').toLowerCase();
+            return name.includes(kw) || username.includes(kw) || dept.includes(kw);
+        });
+    },
+
+    // 单选选中复核用户
+    selectReviewUser(step, userId) {
+        const user = this.approvalUserMap[userId];
+        const name = user ? (user.real_name || user.username) : ('用户#' + userId);
+        if (step === 'reviewer') {
+            this.reviewRule.default_reviewer_id = userId;
+            this.reviewRule.default_reviewer = name;
+        } else {
+            this.reviewRule.overdue_escalation_id = userId;
+            this.reviewRule.overdue_escalation = name;
+        }
+        this.reviewUserDropdown = '';
+        this.reviewUserKeyword = '';
+    },
+
+    // 清除复核用户
+    clearReviewUser(step) {
+        if (step === 'reviewer') {
+            this.reviewRule.default_reviewer_id = 0;
+            this.reviewRule.default_reviewer = '';
+        } else {
+            this.reviewRule.overdue_escalation_id = 0;
+            this.reviewRule.overdue_escalation = '';
+        }
+    },
+
+    // 保存复核规则
+    saveReviewRule() {
+        const data = { ...this.reviewRule, category_id: this.selectedCategoryId };
+        axios.post('/dms/doc_category/saveReviewRule', data).then(res => {
+            if (res.data.code === 200) { antd.message.success(res.data.msg); } else { antd.message.error(res.data.msg); }
+        });
+    },
+
+    // 保存归档规则
+    saveArchiveRule() {
+        const data = { ...this.archiveRule, category_id: this.selectedCategoryId };
+        axios.post('/dms/doc_category/saveArchiveRule', data).then(res => {
+            if (res.data.code === 200) { antd.message.success(res.data.msg); } else { antd.message.error(res.data.msg); }
+        });
+    },
+
+    // 保存打印规则
+    savePrintRule() {
+        const data = { ...this.printRule, category_id: this.selectedCategoryId };
+        axios.post('/dms/doc_category/savePrintRule', data).then(res => {
+            if (res.data.code === 200) { antd.message.success(res.data.msg); } else { antd.message.error(res.data.msg); }
+        });
+    },
+
+    // 保存密级规则
+    saveSecurityLevel() {
+        const data = { ...this.securityLevel, category_id: this.selectedCategoryId };
+        axios.post('/dms/doc_category/saveSecurityLevel', data).then(res => {
+            if (res.data.code === 200) { antd.message.success(res.data.msg); } else { antd.message.error(res.data.msg); }
+        });
+    },
+
+    // 加载审计日志
+    loadAuditLogs() {
+        if (!this.selectedCategoryId) return;
+        axios.get('/dms/doc_category/getAuditLogs', {
+            params: { category_id: this.selectedCategoryId, limit: 50 }
+        }).then(res => {
+            if (res.data.code === 200) {
+                this.auditLogs = res.data.data.list || [];
+            }
+        });
+    },
+
+    // 获取审计类型名称
+    getAuditTypeName(type) {
+        const map = { create: '新增', edit: '修改', delete: '删除', enable: '启用', disable: '停用', move: '移动', sort: '排序', numbering: '编号规则', approval: '审批流程', training: '培训规则', review: '复核规则', archive: '归档规则', print: '打印规则', security: '密级规则', template_upload: '上传模板', template_delete: '删除模板', template_edit: '编辑模板' };
+        return map[type] || type;
+    },
+
+    // ========== 审批流用户选择 ==========
+
+    // 加载用户列表（含部门名称）
+    loadApprovalUserList() {
+        axios.get('/dms/doc_category/getUserList').then(res => {
+            if (res.data.code === 200) {
+                this.approvalUserList = res.data.data || [];
+                // 构建用户Map用于快速查找
+                this.approvalUserMap = {};
+                this.approvalUserList.forEach(u => {
+                    this.approvalUserMap[u.id] = u;
+                });
+                this.filteredApprovalUsers = this.approvalUserList;
+            }
+        });
+    },
+
+    // 解析审批流用户ID（从逗号分隔字符串到数组）
+    parseApprovalUserIds() {
+        const af = this.approvalFlow;
+        this.selectedApprovalUsers.drafter = af.drafter_user_ids ? af.drafter_user_ids.split(',').map(Number).filter(id => id > 0) : [];
+        this.selectedApprovalUsers.editor = af.editor_user_ids ? af.editor_user_ids.split(',').map(Number).filter(id => id > 0) : [];
+        this.selectedApprovalUsers.qadc = af.qadc_user_ids ? af.qadc_user_ids.split(',').map(Number).filter(id => id > 0) : [];
+        this.selectedApprovalUsers.deptHead = af.dept_head_user_ids ? af.dept_head_user_ids.split(',').map(Number).filter(id => id > 0) : [];
+        this.selectedApprovalUsers.qualityHead = af.quality_head_user_id && af.quality_head_user_id > 0 ? [Number(af.quality_head_user_id)] : [];
+    },
+
+    // 恢复已引用流程的展示状态
+    restoreLinkedWorkflow() {
+        const wfId = this.approvalFlow ? Number(this.approvalFlow.workflow_id || 0) : 0;
+        this.selectedWorkflowId = wfId;
+
+        if (!wfId) {
+            this.linkedWorkflow = null;
+            this.linkedWorkflowNodes = [];
+            return;
+        }
+
+        const wf = this.findPublishedWorkflow(wfId);
+        if (wf) {
+            this.linkedWorkflow = { id: wf.id, workflow_name: wf.workflow_name, current_version: wf.current_version };
+            this.linkedWorkflowNodes = this.buildWorkflowNodePreview(wf);
+            return;
+        }
+
+        // 流程未在已发布列表中（被停用/删除）时，退化为用保存的 node_assignees 展示
+        this.linkedWorkflow = { id: wfId, workflow_name: '流程#' + wfId, current_version: '-' };
+        const na = this.approvalFlow.node_assignees;
+        let parsed = {};
+        if (na) {
+            if (typeof na === 'string') {
+                try { parsed = JSON.parse(na) || {}; } catch (e) { parsed = {}; }
+            } else if (typeof na === 'object') {
+                parsed = na;
+            }
+        }
+        const preview = [];
+        Object.keys(parsed).forEach(k => {
+            const item = parsed[k];
+            if (!item || !item.node_name || String(k).indexOf('step_') === 0) return;
+            const names = [];
+            (item.users || []).forEach(u => names.push(u.name || ('用户#' + u.id)));
+            (item.roles || []).forEach(r => names.push('🏷' + (r.name || ('角色#' + r.id))));
+            preview.push({ node_key: k, node_name: item.node_name, peopleText: names.join('、') });
+        });
+        this.linkedWorkflowNodes = preview;
+    },
+
+    // 获取用户显示名称
+    getUserDisplayName(uid) {
+        const user = this.approvalUserMap[uid];
+        if (!user) return '用户#' + uid;
+        const name = user.real_name || user.username;
+        return user.department_name ? name + '（' + user.department_name + '）' : name;
+    },
+
+    // 打开下拉框
+    openApprovalDropdown(step) {
+        this.activeApprovalDropdown = step;
+        this.approvalSearchKeyword = '';
+        this.filteredApprovalUsers = this.approvalUserList;
+    },
+
+    // 关闭所有下拉框
+    closeApprovalDropdowns() {
+        this.activeApprovalDropdown = '';
+        this.approvalSearchKeyword = '';
+    },
+
+    // 搜索过滤用户
+    filterApprovalUsers() {
+        const kw = (this.approvalSearchKeyword || '').toLowerCase().trim();
+        if (!kw) {
+            this.filteredApprovalUsers = this.approvalUserList;
+            return;
+        }
+        this.filteredApprovalUsers = this.approvalUserList.filter(u => {
+            const name = (u.real_name || '').toLowerCase();
+            const username = (u.username || '').toLowerCase();
+            const dept = (u.department_name || '').toLowerCase();
+            return name.includes(kw) || username.includes(kw) || dept.includes(kw);
+        });
+    },
+
+    // 切换多选用户
+    toggleApprovalUser(step, userId) {
+        const arr = this.selectedApprovalUsers[step];
+        if (!arr) return;
+        const idx = arr.indexOf(userId);
+        if (step === 'qualityHead') {
+            // 单选模式
+            this.selectedApprovalUsers.qualityHead = [userId];
+            this.activeApprovalDropdown = '';
+        } else {
+            // 多选模式
+            if (idx >= 0) {
+                arr.splice(idx, 1);
+            } else {
+                arr.push(userId);
+            }
+        }
+    },
+
+    // 移除用户
+    removeApprovalUser(step, userId) {
+        const arr = this.selectedApprovalUsers[step];
+        if (!arr) return;
+        const idx = arr.indexOf(userId);
+        if (idx >= 0) {
+            arr.splice(idx, 1);
+        }
+    },
+
+    // ========== 文档模板管理 ==========
+
+    // 加载模板列表
+    loadTemplateList() {
+        if (!this.selectedCategoryId) return;
+        axios.get('/dms/doc_category/getTemplateList', {
+            params: { category_id: this.selectedCategoryId }
+        }).then(res => {
+            if (res.data.code === 200) {
+                this.templateList = res.data.data || [];
+            }
+        });
+    },
+
+    // 触发文件选择
+    triggerTemplateUpload() {
+        if (this.$refs.templateFileInput) {
+            this.$refs.templateFileInput.click();
+        }
+    },
+
+    // 文件选择后上传
+    handleTemplateFileSelect(event) {
+        const files = event.target.files;
+        if (files && files.length > 0) {
+            this.uploadTemplateFiles(files);
+        }
+        // 清空input以便重复选择同一文件
+        event.target.value = '';
+    },
+
+    // 拖拽放置上传
+    handleTemplateDrop(event) {
+        this.templateDragOver = false;
+        const files = event.dataTransfer.files;
+        if (files && files.length > 0) {
+            this.uploadTemplateFiles(files);
+        }
+    },
+
+    // 批量上传模板文件
+    uploadTemplateFiles(files) {
+        if (!this.selectedCategoryId) {
+            antd.message.error('请先选择文档分类');
+            return;
+        }
+
+        this.templateUploading = true;
+        let uploadCount = 0;
+        let successCount = 0;
+        let failCount = 0;
+        const totalFiles = files.length;
+
+        const uploadNext = (index) => {
+            if (index >= totalFiles) {
+                this.templateUploading = false;
+                if (successCount > 0) {
+                    antd.message.success('成功上传 ' + successCount + ' 个模板文件' + (failCount > 0 ? '，' + failCount + ' 个失败' : ''));
+                    this.loadTemplateList();
+                } else {
+                    antd.message.error('上传失败，请检查文件格式和大小');
+                }
+                return;
+            }
+
+            const file = files[index];
+            const formData = new FormData();
+            formData.append('category_id', this.selectedCategoryId);
+            formData.append('template_file', file);
+
+            axios.post('/dms/doc_category/uploadTemplate', formData, {
+                headers: { 'Content-Type': 'multipart/form-data' }
+            }).then(res => {
+                if (res.data.code === 200) {
+                    successCount++;
+                } else {
+                    failCount++;
+                    antd.message.error(file.name + ': ' + res.data.msg);
+                }
+            }).catch(() => {
+                failCount++;
+                antd.message.error(file.name + ': 上传失败');
+            }).finally(() => {
+                uploadNext(index + 1);
+            });
+        };
+
+        uploadNext(0);
+    },
+
+    // 下载模板
+    downloadTemplate(id) {
+        window.open('/dms/doc_category/downloadTemplate?id=' + id, '_blank');
+    },
+
+    // 切换模板状态
+    toggleTemplateStatus(tpl) {
+        const newStatus = tpl.status === 1 ? 0 : 1;
+        const actionText = newStatus === 1 ? '启用' : '停用';
+        axios.post('/dms/doc_category/editTemplate', {
+            id: tpl.id,
+            status: newStatus
+        }).then(res => {
+            if (res.data.code === 200) {
+                antd.message.success(actionText + '成功');
+                // 直接更新当前行状态（立即刷新UI，避免Vue响应式延迟）
+                tpl.status = newStatus;
+            } else {
+                antd.message.error(res.data.msg);
+            }
+        });
+    },
+
+    // 删除模板
+    deleteTemplate(tpl) {
+        if (!confirm('确定要删除模板"' + tpl.template_name + '"吗？')) return;
+        axios.post('/dms/doc_category/deleteTemplate', { id: tpl.id }).then(res => {
+            if (res.data.code === 200) {
+                antd.message.success(res.data.msg);
+                this.loadTemplateList();
+            } else {
+                antd.message.error(res.data.msg);
+            }
+        });
+    }
+};
+
+// 注册组件
+window.appConfig.components = { 'tree-node': TreeNode };
+
+// 合并数据和方法
+Object.assign(window.appConfig.data, pageData);
+Object.assign(window.appConfig.methods, pageMethods);
+
+// 页面加载时初始化
+window.appConfig.mounted = function() {
+    var self = this;
+    this.loadTree();
+    this.loadApprovalUserList();
+    // 加载已发布流程列表（用于审批流程页「引用流程带入人员」）
+    this.loadPublishedWorkflows();
+    // 全局点击关闭审批流下拉框
+    document.addEventListener('click', () => {
+        this.closeApprovalDropdowns();
+        this.closeReviewUserDropdowns();
+    });
+};
+
+// 左侧菜单统一由 common/layout.html 的 menuConfig 维护（file_lifecycle → 文档管理），
+// 此页不再动态追加菜单项，确保与 doc_draft 等页面左侧菜单完全一致。
+</script>
+{/block}

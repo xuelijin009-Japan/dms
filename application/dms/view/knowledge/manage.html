@@ -1,0 +1,179 @@
+{extend name="common/layout" /}
+
+{block name="title"}知识库管理 - 知识库{/block}
+
+{block name="current_top_menu"}knowledge{/block}
+
+{block name="current_menu"}kb_manage{/block}
+
+{block name="css"}
+<style>
+.kb-manage-page { padding: 20px; }
+.kb-manage-toolbar { display: flex; align-items: center; gap: 12px; margin-bottom: 16px; }
+.kb-manage-toolbar input { flex: 1; max-width: 360px; padding: 8px 12px; border: 1px solid #d9d9d9; border-radius: 6px; font-size: 14px; }
+.kb-manage-toolbar input:focus { border-color: #CC0E3A; outline: none; }
+.kb-manage-toolbar .add-btn { padding: 8px 18px; background: #CC0E3A; color: #fff; border: none; border-radius: 6px; cursor: pointer; font-size: 14px; }
+.kb-manage-toolbar .add-btn:hover { background: #a00b2f; }
+
+.kb-table { width: 100%; border-collapse: collapse; background: #fff; border-radius: 8px; overflow: hidden; font-size: 13px; }
+.kb-table th, .kb-table td { padding: 12px 14px; border-bottom: 1px solid #f0f0f0; text-align: left; }
+.kb-table th { background: #fafafa; font-weight: 600; color: #333; }
+.kb-table tbody tr:hover { background: #fafafa; }
+.kb-table .title-link { color: #CC0E3A; cursor: pointer; }
+.kb-table .title-link:hover { text-decoration: underline; }
+.kb-tag { display: inline-block; padding: 1px 8px; border-radius: 10px; background: #f0f5ff; color: #1890ff; font-size: 12px; margin-right: 4px; }
+.op-link { color: #CC0E3A; cursor: pointer; font-size: 13px; background: none; border: none; padding: 0; margin-right: 8px; }
+.op-link:hover { text-decoration: underline; }
+.op-link-danger { color: #ff4d4f; }
+
+/* 编辑弹窗 */
+.kb-modal-mask { position: fixed; inset: 0; background: rgba(0,0,0,0.45); z-index: 2000; display: flex; align-items: center; justify-content: center; padding: 24px; }
+.kb-modal { background: #fff; border-radius: 8px; width: 640px; max-width: 94%; max-height: 88%; display: flex; flex-direction: column; overflow: hidden; }
+.kb-modal-header { padding: 14px 20px; border-bottom: 1px solid #f0f0f0; font-size: 15px; font-weight: 600; color: #333; display: flex; justify-content: space-between; align-items: center; }
+.kb-modal-close { background: none; border: none; font-size: 22px; color: #999; cursor: pointer; }
+.kb-modal-body { padding: 20px; overflow-y: auto; }
+.kb-form-item { margin-bottom: 14px; }
+.kb-form-item label { display: block; font-size: 13px; color: #666; margin-bottom: 5px; }
+.kb-form-item input, .kb-form-item textarea { width: 100%; padding: 8px 12px; border: 1px solid #d9d9d9; border-radius: 6px; font-size: 14px; box-sizing: border-box; font-family: inherit; }
+.kb-form-item input:focus, .kb-form-item textarea:focus { border-color: #CC0E3A; outline: none; }
+.kb-form-item textarea { min-height: 200px; resize: vertical; line-height: 1.7; }
+.kb-modal-footer { padding: 14px 20px; border-top: 1px solid #f0f0f0; display: flex; justify-content: flex-end; gap: 8px; }
+.btn { padding: 7px 18px; border-radius: 6px; cursor: pointer; font-size: 14px; border: 1px solid #d9d9d9; background: #fff; }
+.btn-primary { background: #CC0E3A; color: #fff; border-color: #CC0E3A; }
+.btn-primary:hover { background: #a00b2f; }
+.empty-tip { text-align: center; color: #999; padding: 60px 0; }
+</style>
+{/block}
+
+{block name="content"}
+<div class="kb-manage-page">
+    <div class="kb-manage-toolbar">
+        <input type="text" v-model="keyword" placeholder="搜索标题 / 内容 / 标签" @keyup.enter="loadList">
+        <button class="add-btn" @click="openEdit(null)">＋ 新增知识</button>
+    </div>
+
+    <table class="kb-table" v-if="docList.length > 0">
+        <thead>
+            <tr>
+                <th style="width:26%">标题</th>
+                <th style="width:16%">分类</th>
+                <th style="width:24%">标签</th>
+                <th style="width:14%">创建人</th>
+                <th style="width:16%">创建时间</th>
+                <th style="width:14%">操作</th>
+            </tr>
+        </thead>
+        <tbody>
+            <tr v-for="doc in docList" :key="doc.id">
+                <td><span class="title-link" @click="openEdit(doc)">{{ doc.title }}</span></td>
+                <td>{{ doc.category || '-' }}</td>
+                <td>
+                    <span class="kb-tag" v-for="t in (doc.tags || '').split(',')" :key="t" v-if="t.trim()">{{ t.trim() }}</span>
+                </td>
+                <td>{{ doc.create_username || '-' }}</td>
+                <td>{{ doc.create_time || '-' }}</td>
+                <td>
+                    <button class="op-link" @click="openEdit(doc)">编辑</button>
+                    <button class="op-link op-link-danger" @click="deleteDoc(doc)">删除</button>
+                </td>
+            </tr>
+        </tbody>
+    </table>
+    <div v-else class="empty-tip">
+        <div style="font-size:48px;margin-bottom:12px;">📚</div>
+        <div>暂无知识文档，点击「新增知识」添加</div>
+    </div>
+
+    <!-- 编辑弹窗 -->
+    <div class="kb-modal-mask" v-if="showEdit" @click.self="showEdit = false">
+        <div class="kb-modal">
+            <div class="kb-modal-header">
+                <span>{{ form.id ? '编辑知识' : '新增知识' }}</span>
+                <button class="kb-modal-close" @click="showEdit = false">×</button>
+            </div>
+            <div class="kb-modal-body">
+                <div class="kb-form-item">
+                    <label>标题 *</label>
+                    <input type="text" v-model="form.title" placeholder="请输入知识标题">
+                </div>
+                <div class="kb-form-item">
+                    <label>分类</label>
+                    <input type="text" v-model="form.category" placeholder="如：GMP、质量管理、设备管理">
+                </div>
+                <div class="kb-form-item">
+                    <label>标签（逗号分隔）</label>
+                    <input type="text" v-model="form.tags" placeholder="如：批记录, 偏差, CAPA">
+                </div>
+                <div class="kb-form-item">
+                    <label>内容 *</label>
+                    <textarea v-model="form.content" placeholder="请输入知识内容，支持 Markdown"></textarea>
+                </div>
+            </div>
+            <div class="kb-modal-footer">
+                <button class="btn" @click="showEdit = false">取消</button>
+                <button class="btn btn-primary" @click="saveDoc" :disabled="saving">{{ saving ? '保存中...' : '保存' }}</button>
+            </div>
+        </div>
+    </div>
+</div>
+{/block}
+
+{block name="script"}
+<script>
+const kbManageData = {
+    keyword: '',
+    docList: [],
+    showEdit: false,
+    saving: false,
+    form: { id: 0, title: '', category: '', tags: '', content: '' },
+};
+
+const kbManageMethods = {
+    loadList() {
+        axios.get('/dms/knowledge/getDocuments', { params: { keyword: this.keyword } }).then(res => {
+            if (res.data.code === 200) {
+                this.docList = res.data.data || [];
+            }
+        }).catch(() => {});
+    },
+    openEdit(doc) {
+        if (doc) {
+            this.form = { id: doc.id, title: doc.title, category: doc.category || '', tags: doc.tags || '', content: doc.content || '' };
+        } else {
+            this.form = { id: 0, title: '', category: '', tags: '', content: '' };
+        }
+        this.showEdit = true;
+    },
+    saveDoc() {
+        if (!this.form.title.trim()) { antd.message.warning('请输入标题'); return; }
+        if (!this.form.content.trim()) { antd.message.warning('请输入内容'); return; }
+        this.saving = true;
+        axios.post('/dms/knowledge/saveDocument', this.form).then(res => {
+            if (res.data.code === 200) {
+                antd.message.success('保存成功');
+                this.showEdit = false;
+                this.loadList();
+            } else {
+                antd.message.error(res.data.msg || '保存失败');
+            }
+        }).catch(() => { antd.message.error('保存失败'); }).finally(() => { this.saving = false; });
+    },
+    deleteDoc(doc) {
+        if (!confirm('确定删除知识「' + doc.title + '」吗？')) return;
+        axios.post('/dms/knowledge/deleteDocument', { id: doc.id }).then(res => {
+            if (res.data.code === 200) {
+                antd.message.success('删除成功');
+                this.loadList();
+            }
+        }).catch(() => {});
+    },
+};
+
+Object.assign(window.appConfig.data, kbManageData);
+Object.assign(window.appConfig.methods, kbManageMethods);
+
+window.appConfig.mounted = function() {
+    this.loadList();
+};
+</script>
+{/block}

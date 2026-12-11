@@ -1,0 +1,692 @@
+{extend name="common/layout" /}
+
+{block name="title"}档案盒管理 - 文件全生命周期管理系统{/block}
+
+{block name="current_top_menu"}file_lifecycle{/block}
+
+{block name="current_menu"}archive_box{/block}
+
+{block name="css"}
+<style>
+/* =============================================
+   档案盒管理
+   视觉规范沿用 doc_print / archive_cabinet
+   ============================================= */
+.archive-page { padding: 16px; display: flex; flex-direction: column; gap: 16px; }
+
+/* 面板 */
+.panel { background: #fff; border-radius: 8px; box-shadow: 0 2px 8px rgba(0,0,0,0.06); display: flex; flex-direction: column; overflow: hidden; }
+.panel-header { padding: 14px 20px; border-bottom: 1px solid #f0f0f0; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; }
+.panel-header h3 { margin: 0; font-size: 16px; font-weight: 600; color: #333; }
+.panel-body { padding: 0; overflow: auto; }
+
+/* 搜索 */
+.search-row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.search-input-wrapper { display: flex; flex: 1; min-width: 240px; max-width: 420px; }
+.search-input { flex: 1; padding: 7px 12px; border: 1px solid #d9d9d9; border-radius: 6px 0 0 6px; font-size: 14px; }
+.search-input:focus { border-color: #CC0E3A; outline: none; box-shadow: 0 0 0 2px rgba(204,14,58,0.1); }
+.search-btn { padding: 7px 20px; background: #CC0E3A; color: #fff; border: 1px solid #CC0E3A; border-radius: 0 6px 6px 0; cursor: pointer; font-size: 14px; white-space: nowrap; }
+.search-btn:hover { background: #a00b2f; }
+
+/* 按钮 */
+.btn-primary { display: inline-flex; align-items: center; gap: 4px; padding: 7px 18px; background: #CC0E3A; color: #fff; border: 1px solid #CC0E3A; border-radius: 6px; cursor: pointer; font-size: 13px; }
+.btn-primary:hover { background: #a00b2f; }
+.btn-primary:disabled { background: #d9a6b4; border-color: #d9a6b4; cursor: not-allowed; }
+.btn-default { padding: 7px 18px; background: #fff; color: #666; border: 1px solid #d9d9d9; border-radius: 6px; cursor: pointer; font-size: 13px; }
+.btn-default:hover { border-color: #999; }
+
+/* 表格 */
+.data-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.data-table th, .data-table td { padding: 10px 12px; border-bottom: 1px solid #f0f0f0; text-align: left; vertical-align: middle; }
+.data-table th { background: #fafafa; font-weight: 600; color: #333; position: sticky; top: 0; z-index: 1; white-space: nowrap; }
+.data-table tbody tr:hover { background: #fafafa; }
+.data-table .mono { font-family: monospace; font-size: 12px; }
+
+/* 标签 */
+.cat-tag { display: inline-block; padding: 1px 8px; margin: 2px 4px 2px 0; background: #f0f5ff; color: #2f54eb; border: 1px solid #adc6ff; border-radius: 4px; font-size: 12px; line-height: 18px; }
+.expire-text { font-size: 13px; }
+.expire-warn { color: #ff4d4f; font-weight: 600; }
+.expire-normal { color: #333; }
+.expire-empty { color: #ccc; }
+
+/* 操作列 */
+.op-link { color: #CC0E3A; cursor: pointer; margin-right: 10px; font-size: 13px; background: none; border: none; padding: 0; }
+.op-link:hover { text-decoration: underline; }
+.op-link.danger { color: #ff4d4f; }
+.op-link.placeholder { color: #bfbfbf; cursor: default; }
+.op-link.placeholder:hover { text-decoration: none; }
+
+/* 提示条 */
+.tip-bar { padding: 8px 20px; background: #f0f7ff; border-bottom: 1px solid #d0e4ff; font-size: 12px; color: #0958d9; line-height: 1.7; }
+
+/* 加载与空态 */
+.loading-mask { text-align: center; padding: 40px 0; color: #999; font-size: 14px; }
+.empty-data { text-align: center; padding: 40px 20px; color: #999; }
+.empty-data .empty-icon { font-size: 40px; margin-bottom: 10px; }
+
+/* 弹窗 */
+.modal-mask { position: fixed; inset: 0; background: rgba(0,0,0,0.45); z-index: 1000; display: flex; align-items: center; justify-content: center; }
+.modal-box { background: #fff; border-radius: 8px; width: 560px; max-width: 94vw; max-height: 86vh; box-shadow: 0 8px 32px rgba(0,0,0,0.16); display: flex; flex-direction: column; }
+.modal-header { padding: 16px 20px; border-bottom: 1px solid #f0f0f0; font-size: 16px; font-weight: 600; color: #333; display: flex; align-items: center; justify-content: space-between; }
+.modal-close { background: none; border: none; font-size: 20px; color: #999; cursor: pointer; line-height: 1; }
+.modal-close:hover { color: #CC0E3A; }
+.modal-body { padding: 20px; overflow-y: auto; }
+.modal-footer { padding: 12px 20px; border-top: 1px solid #f0f0f0; display: flex; justify-content: flex-end; gap: 8px; }
+
+/* 表单 */
+.form-item { margin-bottom: 16px; }
+.form-item label { display: block; margin-bottom: 6px; font-size: 13px; color: #333; font-weight: 500; }
+.form-item label .req { color: #CC0E3A; margin-left: 2px; }
+.form-input { width: 100%; box-sizing: border-box; padding: 8px 12px; border: 1px solid #d9d9d9; border-radius: 6px; font-size: 13px; }
+.form-input:focus { border-color: #CC0E3A; outline: none; box-shadow: 0 0 0 2px rgba(204,14,58,0.1); }
+.form-hint { font-size: 12px; color: #999; margin-top: 4px; line-height: 1.6; }
+.err-text { color: #ff4d4f; font-size: 12px; margin-top: 4px; }
+
+/* 多选分类下拉 */
+.cat-select-wrap { position: relative; }
+.cat-selected { display: flex; flex-wrap: wrap; gap: 6px; min-height: 34px; padding: 5px 8px; border: 1px solid #d9d9d9; border-radius: 6px; cursor: pointer; background: #fff; align-items: center; box-sizing: border-box; }
+.cat-selected:hover { border-color: #b0b0b0; }
+.cat-selected.open { border-color: #CC0E3A; box-shadow: 0 0 0 2px rgba(204,14,58,0.1); }
+.cat-chip { display: inline-flex; align-items: center; gap: 4px; padding: 1px 8px; background: #f0f5ff; color: #2f54eb; border: 1px solid #adc6ff; border-radius: 4px; font-size: 12px; line-height: 18px; }
+.cat-chip .chip-x { cursor: pointer; color: #8c8c8c; font-size: 13px; line-height: 1; }
+.cat-chip .chip-x:hover { color: #ff4d4f; }
+.cat-placeholder { color: #bfbfbf; font-size: 13px; }
+.cat-dropdown { position: absolute; top: calc(100% + 4px); left: 0; right: 0; background: #fff; border: 1px solid #d9d9d9; border-radius: 6px; box-shadow: 0 6px 20px rgba(0,0,0,0.12); z-index: 50; max-height: 280px; display: flex; flex-direction: column; }
+.cat-search { padding: 8px; border-bottom: 1px solid #f0f0f0; }
+.cat-search input { width: 100%; box-sizing: border-box; padding: 6px 10px; border: 1px solid #e8e8e8; border-radius: 4px; font-size: 13px; }
+.cat-search input:focus { border-color: #CC0E3A; outline: none; }
+.cat-options { overflow-y: auto; max-height: 230px; }
+.cat-option { padding: 7px 12px; font-size: 13px; cursor: pointer; display: flex; align-items: center; gap: 8px; }
+.cat-option:hover { background: #fafafa; }
+.cat-option.checked { background: #fff5f7; color: #CC0E3A; }
+.cat-option .chk { width: 14px; height: 14px; border: 1px solid #d9d9d9; border-radius: 3px; display: inline-flex; align-items: center; justify-content: center; font-size: 10px; color: #fff; flex-shrink: 0; }
+.cat-option.checked .chk { background: #CC0E3A; border-color: #CC0E3A; }
+.cat-empty { padding: 20px; text-align: center; color: #bbb; font-size: 13px; }
+
+/* ============ 打印预览区（仅打印时可见） ============ */
+#print-area { display: none; }
+</style>
+
+<!-- 打印样式：只在打印时生效，屏幕上不可见 -->
+<style media="print">
+@page { size: auto; margin: 8mm; }
+body * { visibility: hidden !important; }
+#print-area, #print-area * { visibility: visible !important; }
+#print-area { display: block !important; position: absolute; top: 0; left: 0; width: 100%; background: #fff; }
+.print-sheet { display: flex; flex-wrap: wrap; gap: 12mm; align-items: flex-start; }
+.print-item { break-inside: avoid; page-break-inside: avoid; }
+.print-label { font-family: "Microsoft YaHei", SimSun, sans-serif; color: #000; }
+/* 封面卡片：A6 横版 */
+.cover-card { width: 148mm; height: 100mm; border: 1.5px solid #000; box-sizing: border-box; padding: 7mm; display: flex; gap: 6mm; }
+.cover-main { flex: 1; display: flex; flex-direction: column; justify-content: space-between; min-width: 0; }
+.cover-title { font-size: 18pt; font-weight: 700; text-align: center; letter-spacing: 2px; margin-bottom: 3mm; }
+.cover-subtitle { font-size: 9pt; text-align: center; color: #333; margin-bottom: 4mm; }
+.cover-row { display: flex; font-size: 10pt; line-height: 1.9; }
+.cover-row .k { width: 22mm; flex-shrink: 0; color: #000; }
+.cover-row .v { flex: 1; border-bottom: 1px solid #999; padding-bottom: 0.5mm; word-break: break-all; }
+.cover-qr { width: 32mm; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1.5mm; }
+.cover-qr canvas, .cover-qr img { width: 30mm !important; height: 30mm !important; display: block; }
+.cover-qr-no { font-size: 7.5pt; text-align: center; font-family: monospace; word-break: break-all; }
+/* 盒脊贴：竖长条 */
+.spine-label { width: 55mm; height: 150mm; border: 1.5px solid #000; box-sizing: border-box; padding: 4mm 3mm; display: flex; flex-direction: column; align-items: center; gap: 2mm; }
+/* 盒脊上的档案盒名称：加粗、竖排（逐字竖列），文字过长时自动换到下一列 */
+.spine-name-wrap { width: 100%; flex: 1; display: flex; justify-content: center; align-items: flex-start; overflow: hidden; }
+.spine-name {
+    display: flex;
+    flex-direction: row-reverse;   /* 竖排从右往左读，符合中文竖排阅读习惯 */
+    justify-content: flex-start;
+    align-items: flex-start;
+    gap: 2mm;
+    height: 100%;
+}
+.spine-name-col {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    font-weight: 700;
+    font-size: 13pt;
+    line-height: 1.15;
+    letter-spacing: 0.5pt;
+}
+.spine-name-char { display: block; }
+.spine-no { font-size: 9pt; font-family: monospace; text-align: center; word-break: break-all; width: 100%; }
+.spine-expire { font-size: 7pt; text-align: center; color: #333; width: 100%; }
+.spine-qr { display: flex; flex-direction: column; align-items: center; gap: 1mm; margin-top: auto; }
+.spine-qr canvas, .spine-qr img { width: 32mm !important; height: 32mm !important; display: block; }
+.spine-qr-no { font-size: 6.5pt; font-family: monospace; text-align: center; word-break: break-all; }
+</style>
+{/block}
+
+{block name="content"}
+<div class="archive-page">
+    <div class="panel">
+        <div class="panel-header">
+            <div><h3>档案盒管理</h3></div>
+            <div class="search-row">
+                <div class="search-input-wrapper">
+                    <input
+                        type="text"
+                        class="search-input"
+                        v-model="keyword"
+                        placeholder="搜索档案盒编号 / 名称"
+                        @keyup.enter="loadList"
+                    >
+                    <button class="search-btn" @click="loadList">搜索</button>
+                </div>
+                <button class="btn-primary" @click="openAdd">+ 添加档案盒</button>
+            </div>
+        </div>
+        <div class="tip-bar">
+            点击「打印」可输出档案盒封面卡片与盒脊贴，两者均带二维码，扫码可识别档案盒编号。
+        </div>
+        <div class="panel-body">
+            <table class="data-table">
+                <thead>
+                    <tr>
+                        <th width="60">序号</th>
+                        <th width="170">档案盒编号</th>
+                        <th width="230">文档类型</th>
+                        <th>档案盒名称</th>
+                        <th width="140">档案有效期</th>
+                        <th width="180">操作</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr v-for="(item, idx) in list" :key="item.id">
+                        <td>{{ idx + 1 }}</td>
+                        <td class="mono">{{ item.box_no }}</td>
+                        <td style="white-space:normal;">
+                            <template v-if="item.category_names && item.category_names.length">
+                                <span class="cat-tag" v-for="(n, i) in item.category_names" :key="i">{{ n }}</span>
+                            </template>
+                            <span v-else style="color:#ccc;">—</span>
+                        </td>
+                        <td style="white-space:normal;">{{ item.box_name || '—' }}</td>
+                        <td>
+                            <span v-if="item.expire_date"
+                                  class="expire-text"
+                                  :class="item.is_expired ? 'expire-warn' : 'expire-normal'"
+                            >{{ item.expire_date }}<span v-if="item.is_expired"> (已过期)</span></span>
+                            <span v-else class="expire-empty">—</span>
+                        </td>
+                        <td>
+                            <button class="op-link placeholder" title="后续开发">查看</button>
+                            <button class="op-link" @click="printBox(item)">打印</button>
+                            <button class="op-link placeholder" title="后续开发">位置</button>
+                            <button class="op-link danger" @click="confirmDelete(item)">删除</button>
+                        </td>
+                    </tr>
+                    <tr v-if="!loading && list.length === 0">
+                        <td colspan="6">
+                            <div class="empty-data">
+                                <div class="empty-icon">📦</div>
+                                <div>暂无档案盒，点击右上角「添加档案盒」开始</div>
+                            </div>
+                        </td>
+                    </tr>
+                    <tr v-if="loading">
+                        <td colspan="6"><div class="loading-mask">加载中...</div></td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<!-- ============ 添加档案盒弹窗 ============ -->
+<div v-if="addVisible" class="modal-mask" @click.self="closeAdd">
+    <div class="modal-box">
+        <div class="modal-header">
+            <span>添加档案盒</span>
+            <button class="modal-close" @click="closeAdd">×</button>
+        </div>
+        <div class="modal-body">
+            <div class="form-item">
+                <label>档案盒编号 <span class="req">*</span></label>
+                <input
+                    type="text"
+                    class="form-input"
+                    v-model="form.box_no"
+                    maxlength="50"
+                    placeholder="如：BOX-2026-001（不允许重复）"
+                    @keyup.enter="submitAdd"
+                >
+                <div class="form-hint">编号需全局唯一，重复将无法保存。</div>
+                <div class="err-text" v-if="errors.box_no">{{ errors.box_no }}</div>
+            </div>
+
+            <div class="form-item">
+                <label>档案盒名称 <span class="req">*</span></label>
+                <input
+                    type="text"
+                    class="form-input"
+                    v-model="form.box_name"
+                    maxlength="200"
+                    placeholder="如：2026年度质量管理文件"
+                    @keyup.enter="submitAdd"
+                >
+                <div class="err-text" v-if="errors.box_name">{{ errors.box_name }}</div>
+            </div>
+
+            <div class="form-item">
+                <label>是否绑定分类</label>
+                <div class="cat-select-wrap">
+                    <div class="cat-selected" :class="{open: dropdownOpen}" @click="toggleDropdown">
+                        <template v-if="selectedCategories.length">
+                            <span class="cat-chip" v-for="c in selectedCategories" :key="c.id">
+                                {{ c.category_name }}
+                                <span class="chip-x" @click.stop="removeCategory(c.id)">×</span>
+                            </span>
+                        </template>
+                        <span v-else class="cat-placeholder">请选择文档分类（可多选，非必填）</span>
+                    </div>
+
+                    <div class="cat-dropdown" v-if="dropdownOpen" @click.stop>
+                        <div class="cat-search">
+                            <input
+                                type="text"
+                                v-model="catKeyword"
+                                placeholder="搜索分类名称 / 编码"
+                                @input="loadCategories"
+                                @click.stop
+                            >
+                        </div>
+                        <div class="cat-options">
+                            <div
+                                class="cat-option"
+                                v-for="c in categoryOptions"
+                                :key="c.id"
+                                :class="{checked: isSelected(c.id)}"
+                                @click.stop="toggleCategory(c)"
+                            >
+                                <span class="chk">{{ isSelected(c.id) ? '✓' : '' }}</span>
+                                <span>{{ c.display_name }}{{ c.category_code ? '（' + c.category_code + '）' : '' }}</span>
+                            </div>
+                            <div class="cat-empty" v-if="categoryOptions.length === 0">无匹配分类</div>
+                        </div>
+                    </div>
+                </div>
+                <div class="form-hint">数据来源：文档分类；可多选，用于界定该档案盒收纳的档案类型。</div>
+            </div>
+
+            <div class="form-item">
+                <label>档案有效期</label>
+                <input type="date" class="form-input" v-model="form.expire_date">
+                <div class="form-hint">非必填，用于到期提醒与台账展示。</div>
+                <div class="err-text" v-if="errors.expire_date">{{ errors.expire_date }}</div>
+            </div>
+
+            <div class="form-item">
+                <label>备注</label>
+                <input type="text" class="form-input" v-model="form.remark" maxlength="500" placeholder="选填">
+            </div>
+        </div>
+        <div class="modal-footer">
+            <button class="btn-default" @click="closeAdd">取消</button>
+            <button class="btn-primary" :disabled="submitting" @click="submitAdd">
+                {{ submitting ? '保存中...' : '保存' }}
+            </button>
+        </div>
+    </div>
+</div>
+
+<!-- ============ 打印区域（屏幕不可见，仅打印时输出） ============ -->
+<div id="print-area">
+    <div class="print-sheet" v-if="printBoxData">
+        <!-- 封面卡片 -->
+        <div class="print-item">
+            <div class="cover-card print-label">
+                <div class="cover-main">
+                    <div>
+                        <div class="cover-title">档 案 盒 封 面</div>
+                        <div class="cover-subtitle">{{ printBoxData.box_name }}</div>
+                    </div>
+                    <div>
+                        <div class="cover-row">
+                            <span class="k">档案盒编号：</span>
+                            <span class="v">{{ printBoxData.box_no }}</span>
+                        </div>
+                        <div class="cover-row">
+                            <span class="k">文档类型：</span>
+                            <span class="v">{{ printBoxData.category_text || '—' }}</span>
+                        </div>
+                        <div class="cover-row">
+                            <span class="k">有效期至：</span>
+                            <span class="v">{{ printBoxData.expire_date || '—' }}</span>
+                        </div>
+                    </div>
+                </div>
+                <div class="cover-qr">
+                    <canvas :id="'qr-cover'" ref="qrCover"></canvas>
+                    <div class="cover-qr-no">{{ printBoxData.box_no }}</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 盒脊贴 -->
+        <div class="print-item">
+            <div class="spine-label print-label">
+                <!-- 档案盒名称：加粗竖排，过长自动换列 -->
+                <div class="spine-name-wrap">
+                    <div class="spine-name">
+                        <span class="spine-name-col" v-for="(col, ci) in spineNameColumns" :key="ci">
+                            <span class="spine-name-char" v-for="(ch, chi) in col" :key="chi">{{ ch }}</span>
+                        </span>
+                    </div>
+                </div>
+                <div class="spine-no">{{ printBoxData.box_no }}</div>
+                <div class="spine-expire" v-if="printBoxData.expire_date">有效期 {{ printBoxData.expire_date }}</div>
+                <div class="spine-qr">
+                    <canvas :id="'qr-spine'" ref="qrSpine"></canvas>
+                    <div class="spine-qr-no">{{ printBoxData.box_no }}</div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{/block}
+
+{block name="script"}
+<script src="/static3/js/qrcodegen.js"></script>
+<script>
+Object.assign(window.appConfig.data, {
+    keyword: '',
+    list: [],
+    loading: false,
+
+    addVisible: false,
+    submitting: false,
+    form: { box_no: '', box_name: '', expire_date: '', remark: '' },
+    errors: {},
+
+    // 分类多选下拉
+    dropdownOpen: false,
+    catKeyword: '',
+    categoryOptions: [],
+    selectedCategories: [],   // [{id, category_name, category_code}]
+
+    // 打印
+    printBoxData: null
+});
+
+Object.assign(window.appConfig.methods, {
+    /* ==================== 列表 ==================== */
+    loadList() {
+        this.loading = true;
+        axios.get('/dms/archive_box/getList', { params: { keyword: this.keyword } })
+            .then(res => {
+                const d = res.data || {};
+                if (d.code === 200) {
+                    this.list = d.data || [];
+                } else if (d.code !== 401) {
+                    window.antd.message.error(d.msg || '加载失败');
+                }
+            })
+            .catch(() => { window.antd.message.error('加载失败，请检查网络'); })
+            .finally(() => { this.loading = false; });
+    },
+
+    /* ==================== 新增 ==================== */
+    openAdd() {
+        this.form = { box_no: '', box_name: '', expire_date: '', remark: '' };
+        this.errors = {};
+        this.submitting = false;
+        this.selectedCategories = [];
+        this.catKeyword = '';
+        this.dropdownOpen = false;
+        this.addVisible = true;
+        this.loadCategories();
+    },
+
+    closeAdd() {
+        this.addVisible = false;
+        this.submitting = false;
+        this.dropdownOpen = false;
+    },
+
+    /* ==================== 分类多选下拉 ==================== */
+    loadCategories() {
+        axios.get('/dms/archive_box/categories', { params: { keyword: this.catKeyword } })
+            .then(res => {
+                const d = res.data || {};
+                if (d.code === 200) {
+                    this.categoryOptions = d.data || [];
+                }
+            })
+            .catch(() => {});
+    },
+
+    toggleDropdown() {
+        this.dropdownOpen = !this.dropdownOpen;
+        if (this.dropdownOpen && this.categoryOptions.length === 0) {
+            this.loadCategories();
+        }
+    },
+
+    isSelected(id) {
+        return this.selectedCategories.some(c => c.id === id);
+    },
+
+    toggleCategory(c) {
+        const idx = this.selectedCategories.findIndex(x => x.id === c.id);
+        if (idx >= 0) {
+            this.selectedCategories.splice(idx, 1);
+        } else {
+            this.selectedCategories.push({ id: c.id, category_name: c.category_name, category_code: c.category_code });
+        }
+    },
+
+    removeCategory(id) {
+        this.selectedCategories = this.selectedCategories.filter(c => c.id !== id);
+    },
+
+    /** 点击页面其他位置收起下拉
+     *
+     * 注意：本方法原先在 mounted 里绑定到 document，
+     * 但弹窗内的「保存」按钮点击同样会冒泡到 document，
+     * 会在提交前先触发收起逻辑、并因 e.target.closest 判断失误而干扰提交。
+     * 现改为仅由弹窗遮罩点击时调用，不再全局监听。
+     */
+    onDocClick(e) {
+        if (!this.dropdownOpen) return;
+        const box = e.target.closest ? e.target.closest('.cat-select-wrap') : null;
+        if (!box) this.dropdownOpen = false;
+    },
+
+    /* ==================== 保存 ==================== */
+    /**
+     * 构造表单编码请求体
+     *
+     * 为什么不用普通对象：axios.post(obj) 默认发送 application/json，
+     * 而 ThinkPHP 5.0 的 param() 对 JSON body 中数组字段的取值不稳定，
+     * 会出现「不选分类能存、选了分类就失败」。改用 urlencoded 提交可彻底规避。
+     */
+    buildFormData(obj) {
+        const p = new URLSearchParams();
+        Object.keys(obj).forEach(k => {
+            const v = obj[k];
+            if (v !== undefined && v !== null) p.append(k, v);
+        });
+        return p;
+    },
+
+    validateForm() {
+        const e = {};
+        const no = (this.form.box_no || '').trim();
+        if (!no) e.box_no = '请输入档案盒编号';
+
+        const name = (this.form.box_name || '').trim();
+        if (!name) e.box_name = '请输入档案盒名称';
+
+        // 日期类型 input 通常已限制格式，这里仍兜底校验合法性
+        const dt = this.form.expire_date;
+        if (dt && !/^\d{4}-\d{2}-\d{2}$/.test(dt)) {
+            e.expire_date = '档案有效期格式应为 YYYY-MM-DD';
+        }
+
+        this.errors = e;
+        return Object.keys(e).length === 0;
+    },
+
+    submitAdd() {
+        if (this.submitting) return;
+        if (!this.validateForm()) return;
+
+        this.submitting = true;
+
+        // 分类ID以逗号串提交：ThinkPHP 的 param() 对表单编码的解析最稳定，
+        // 数组参数走 JSON body 时若 Content-Type 不匹配会被丢弃，
+        // 表现为「不选分类能保存、选了分类就失败」。后端 parseCategoryIds 两种都支持。
+        const categoryIds = this.selectedCategories.map(c => c.id).join(',');
+
+        axios.post('/dms/archive_box/save',
+            // 用 URLSearchParams 强制 application/x-www-form-urlencoded
+            this.buildFormData({
+                box_no: (this.form.box_no || '').trim(),
+                box_name: (this.form.box_name || '').trim(),
+                category_ids: categoryIds,
+                expire_date: this.form.expire_date || '',
+                remark: (this.form.remark || '').trim()
+            })
+        ).then(res => {
+            const d = res.data || {};
+            if (d.code === 200) {
+                window.antd.message.success('保存成功');
+                this.closeAdd();
+                this.loadList();
+            } else if (d.code === 401) {
+                window.location.href = '/qrs/login/index';
+            } else {
+                if (d.msg && d.msg.indexOf('编号') !== -1) {
+                    this.errors = { box_no: d.msg };
+                }
+                window.antd.message.error(d.msg || '保存失败');
+            }
+        }).catch(() => {
+            window.antd.message.error('保存失败，请检查网络');
+        }).finally(() => {
+            this.submitting = false;
+        });
+    },
+
+    /* ==================== 删除 ==================== */
+    confirmDelete(item) {
+        if (!confirm('确定删除档案盒「' + item.box_no + ' — ' + item.box_name + '」吗？删除后不可恢复。')) {
+            return;
+        }
+        axios.post('/dms/archive_box/delete', { id: item.id })
+            .then(res => {
+                const d = res.data || {};
+                if (d.code === 200) {
+                    window.antd.message.success('删除成功');
+                    this.loadList();
+                } else if (d.code !== 401) {
+                    window.antd.message.error(d.msg || '删除失败');
+                }
+            })
+            .catch(() => { window.antd.message.error('删除失败，请检查网络'); });
+    },
+
+    /* ==================== 打印 ==================== */
+    /**
+     * 打印档案盒封面卡片 + 盒脊贴
+     *
+     * 二维码内容 = 档案盒编号，扫码即可识别。
+     * 实现要点：
+     *   1. 先把数据绑定到 #print-area（屏幕隐藏，仅 print 样式可见）；
+     *   2. 等 DOM 渲染完成后再绘制二维码，否则拿不到 canvas；
+     *   3. 用 window.print() 调起浏览器打印。
+     */
+    printBox(item) {
+        this.printBoxData = item;
+
+        this.$nextTick(() => {
+            setTimeout(() => {
+                try {
+                    this.renderQrTo('qr-cover', item.box_no);
+                    this.renderQrTo('qr-spine', item.box_no);
+                } catch (err) {
+                    console.warn('[打印] 二维码生成失败:', err);
+                }
+                window.print();
+                // 打印对话框关闭后清理，避免下次残留
+                setTimeout(() => { this.printBoxData = null; }, 500);
+            }, 60);
+        });
+    },
+
+    /** 用 qrcode.js 在指定 canvas 上绘制二维码 */
+    renderQrTo(canvasId, text) {
+        const canvas = document.getElementById(canvasId);
+        if (!canvas) return;
+        if (typeof qrcode === 'undefined') {
+            console.warn('[打印] qrcodegen.js 未加载');
+            return;
+        }
+
+        // 容错级别 M，自动选择最小版本
+        const qr = qrcode(0, 'M');
+        qr.addData(text || '');
+        qr.make();
+
+        const modCount = qr.getModuleCount();
+        const quiet = 4;                        // 静区（模块数）
+        const total = modCount + quiet * 2;
+
+        // 用足够高的分辨率保证打印清晰
+        const scale = Math.max(4, Math.ceil(480 / total));
+        const size = total * scale;
+
+        canvas.width = size;
+        canvas.height = size;
+        canvas.style.width = '100%';
+        canvas.style.height = 'auto';
+
+        const ctx = canvas.getContext('2d');
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, size, size);
+        ctx.fillStyle = '#000000';
+
+        for (let row = 0; row < modCount; row++) {
+            for (let col = 0; col < modCount; col++) {
+                if (qr.isDark(row, col)) {
+                    ctx.fillRect((col + quiet) * scale, (row + quiet) * scale, scale, scale);
+                }
+            }
+        }
+    }
+});
+
+window.appConfig.mounted = function () {
+    this.expandedMenus['archive_management'] = true;
+    this.loadList();
+    // 不再全局监听 document 点击（会与弹窗内按钮点击冲突），
+    // 下拉收起改由组件自身的 @click.stop 与弹窗遮罩控制
+};
+
+/**
+ * 盒脊贴名称的竖排分列
+ *
+ * 规则：
+ *   · 逐字符竖排（中文竖排阅读习惯）；
+ *   · 每列最多 charsPerColumn 个字，超出自动换到下一列；
+ *   打印区域高度约 150mm，去掉编号/有效期/二维码后留给名称约 72mm，
+ *   13pt 字号 + 1.15 行高 ≈ 每字 5.3mm，约可容纳 13 字/列，取 12 留余量。
+ */
+window.appConfig.computed = window.appConfig.computed || {};
+window.appConfig.computed.spineNameColumns = function () {
+    const data = this.printBoxData;
+    if (!data || !data.box_name) return [];
+
+    const charsPerColumn = 12;
+    const text = String(data.box_name).replace(/\s+/g, ' ').trim();
+    const chars = Array.from(text);   // Array.from 保证 emoji/代理对不被拆断
+
+    const columns = [];
+    for (let i = 0; i < chars.length; i += charsPerColumn) {
+        columns.push(chars.slice(i, i + charsPerColumn));
+    }
+    return columns;
+};
+</script>
+{/block}

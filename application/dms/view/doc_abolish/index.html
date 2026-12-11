@@ -1,0 +1,1799 @@
+{extend name="common/layout" /}
+
+{block name="title"}文件废止 - 文件全生命周期管理系统{/block}
+
+{block name="current_top_menu"}file_lifecycle{/block}
+
+{block name="current_menu"}doc_abolish{/block}
+
+{block name="css"}
+<style>
+/* =============================================
+   文件废止（废止申请 / 审批 / 回收 / 已废止）
+   视觉与交互规范沿用 gxp_document、doc_recycle
+   ============================================= */
+.abolish-page { display: flex; height: calc(100vh - 60px); gap: 16px; padding: 16px; }
+
+.doc-list-panel { flex: 1; background: #fff; border-radius: 8px; box-shadow: 0 2px 8px rgba(0,0,0,0.06); display: flex; flex-direction: column; overflow: hidden; min-width: 0; }
+.list-header { padding: 16px 20px; border-bottom: 1px solid #f0f0f0; }
+.list-header h3 { margin: 0 0 12px 0; font-size: 16px; font-weight: 600; color: #333; }
+.list-header .header-subtitle { font-size: 13px; color: #999; font-weight: normal; margin-left: 8px; }
+
+/* 搜索区域 */
+.search-area { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.search-input-wrapper { display: flex; flex: 1; min-width: 250px; max-width: 450px; }
+.search-input {
+    flex: 1; padding: 7px 12px; border: 1px solid #d9d9d9; border-radius: 6px 0 0 6px;
+    font-size: 14px; transition: border-color 0.2s; background: #fff;
+}
+.search-input:focus { border-color: #CC0E3A; outline: none; box-shadow: 0 0 0 2px rgba(204,14,58,0.1); }
+.search-input::placeholder { color: #bbb; }
+.search-btn {
+    padding: 7px 20px; background: #CC0E3A; color: #fff; border: 1px solid #CC0E3A;
+    border-radius: 0 6px 6px 0; cursor: pointer; font-size: 14px; white-space: nowrap;
+    transition: background 0.2s;
+}
+.search-btn:hover { background: #a00b2f; }
+.filter-select { padding: 7px 12px; border: 1px solid #d9d9d9; border-radius: 6px; font-size: 13px; background: #fff; color: #333; }
+.filter-select:focus { border-color: #CC0E3A; outline: none; }
+
+/* 操作栏 */
+.action-bar { display: flex; align-items: center; justify-content: space-between; padding: 10px 20px; border-bottom: 1px solid #f0f0f0; }
+.action-bar-left { display: flex; align-items: center; gap: 8px; }
+.action-bar-right { display: flex; align-items: center; gap: 8px; font-size: 13px; color: #999; }
+.action-btn {
+    display: inline-flex; align-items: center; gap: 4px; padding: 6px 14px;
+    border: 1px solid #d9d9d9; border-radius: 6px; background: #fff; cursor: pointer;
+    font-size: 13px; transition: all 0.2s; text-decoration: none;
+}
+.action-btn:hover { border-color: #CC0E3A; color: #CC0E3A; }
+.btn-primary {
+    display: inline-flex; align-items: center; gap: 4px; padding: 7px 18px;
+    background: #CC0E3A; color: #fff; border: 1px solid #CC0E3A; border-radius: 6px;
+    cursor: pointer; font-size: 13px; transition: background 0.2s;
+}
+.btn-primary:hover { background: #a00b2f; }
+.btn-primary:disabled { background: #d9a6b4; border-color: #d9a6b4; cursor: not-allowed; }
+.btn-default { padding: 7px 18px; background: #fff; color: #666; border: 1px solid #d9d9d9; border-radius: 6px; cursor: pointer; font-size: 13px; }
+.btn-default:hover { border-color: #999; }
+
+/* 表格 */
+.list-body { flex: 1; overflow: auto; padding: 0; }
+.doc-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.doc-table th, .doc-table td { padding: 10px 12px; border-bottom: 1px solid #f0f0f0; text-align: left; white-space: nowrap; }
+.doc-table th { background: #fafafa; font-weight: 600; color: #333; position: sticky; top: 0; z-index: 1; }
+.doc-table tbody tr { transition: background 0.15s; }
+.doc-table tbody tr:hover { background: #fafafa; }
+.doc-name-link { color: #CC0E3A; cursor: pointer; text-decoration: none; font-weight: 500; }
+.doc-name-link:hover { text-decoration: underline; }
+.col-wrap { white-space: normal; max-width: 260px; line-height: 1.5; }
+
+/* 状态标签 */
+.status-tag { display: inline-block; padding: 2px 8px; border-radius: 4px; font-size: 12px; line-height: 1.6; white-space: nowrap; }
+.status-pending { background: #fff7e6; color: #fa8c16; border: 1px solid #ffd591; }
+.status-reviewing { background: #e6f7ff; color: #1890ff; border: 1px solid #91d5ff; }
+.status-pending_recycle { background: #fff2f0; color: #cf1322; border: 1px solid #ffa39e; }
+.status-abolished { background: #f5f5f5; color: #8c8c8c; border: 1px solid #d9d9d9; }
+.status-rejected { background: #fff1f0; color: #ff4d4f; border: 1px solid #ffccc7; }
+.status-withdrawn { background: #f5f5f5; color: #999; border: 1px solid #e8e8e8; }
+
+/* 操作列 */
+.op-link { color: #CC0E3A; cursor: pointer; margin-right: 8px; font-size: 13px; background: none; border: none; padding: 0; text-decoration: none; }
+.op-link:hover { text-decoration: underline; }
+.op-link.disabled { color: #bbb; cursor: not-allowed; }
+.op-link.disabled:hover { text-decoration: none; }
+.op-link.danger { color: #cf1322; }
+
+/* 分页 / 空态 / 加载 */
+.pagination-wrap { display: flex; align-items: center; justify-content: flex-end; gap: 8px; padding: 12px 20px; border-top: 1px solid #f0f0f0; font-size: 13px; background: #fff; }
+.pagination-wrap .page-info { color: #999; margin-right: auto; }
+.pagination-wrap select { padding: 4px 8px; border: 1px solid #d9d9d9; border-radius: 4px; }
+.page-btn { padding: 4px 10px; border: 1px solid #d9d9d9; border-radius: 4px; background: #fff; cursor: pointer; font-size: 13px; transition: all 0.2s; }
+.page-btn:hover:not(:disabled) { border-color: #CC0E3A; color: #CC0E3A; }
+.page-btn:disabled { color: #ccc; cursor: not-allowed; border-color: #d9d9d9; }
+.page-btn.active { background: #CC0E3A; color: #fff; border-color: #CC0E3A; }
+.loading-mask { text-align: center; padding: 60px 0; color: #999; font-size: 14px; }
+.empty-data { text-align: center; padding: 60px 20px; color: #999; }
+.empty-data .empty-icon { font-size: 48px; margin-bottom: 12px; }
+
+/* ============ 弹窗 ============ */
+.modal-mask { position: fixed; inset: 0; background: rgba(0,0,0,0.45); z-index: 1000; display: flex; align-items: center; justify-content: center; }
+.modal-box { background: #fff; border-radius: 8px; width: 780px; max-width: 94vw; max-height: 88vh; box-shadow: 0 8px 32px rgba(0,0,0,0.16); display: flex; flex-direction: column; }
+.modal-header { padding: 16px 20px; border-bottom: 1px solid #f0f0f0; font-size: 16px; font-weight: 600; color: #333; display: flex; align-items: center; justify-content: space-between; }
+.modal-close { background: none; border: none; font-size: 20px; color: #999; cursor: pointer; line-height: 1; }
+.modal-close:hover { color: #CC0E3A; }
+.modal-body { padding: 20px; overflow-y: auto; }
+.modal-footer { padding: 12px 20px; border-top: 1px solid #f0f0f0; display: flex; justify-content: flex-end; gap: 8px; }
+
+/* 表单 */
+.form-item { margin-bottom: 16px; }
+.form-item label { display: block; margin-bottom: 6px; font-size: 13px; color: #333; font-weight: 500; }
+.form-item label .req { color: #CC0E3A; margin-left: 2px; }
+.form-input {
+    width: 100%; box-sizing: border-box; padding: 8px 12px; border: 1px solid #d9d9d9;
+    border-radius: 6px; font-size: 13px; background: #fff; color: #333;
+}
+.form-input:focus { border-color: #CC0E3A; outline: none; box-shadow: 0 0 0 2px rgba(204,14,58,0.1); }
+.form-input::placeholder { color: #bbb; }
+.form-input[readonly], .form-input:disabled { background: #fafafa; color: #666; cursor: not-allowed; }
+textarea.form-input { resize: vertical; min-height: 72px; line-height: 1.6; font-family: inherit; }
+select.form-input { cursor: pointer; }
+.form-hint { font-size: 12px; color: #999; margin-top: 4px; line-height: 1.5; }
+.form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 0 16px; }
+
+/* 搜索下拉（单选） */
+.combo { position: relative; }
+.combo-input-wrap { display: flex; }
+.combo-input { border-radius: 6px; }
+.combo-panel {
+    position: absolute; top: calc(100% + 4px); left: 0; right: 0; z-index: 20;
+    background: #fff; border: 1px solid #e8e8e8; border-radius: 6px;
+    box-shadow: 0 6px 20px rgba(0,0,0,0.12); max-height: 260px; overflow-y: auto;
+}
+.combo-option { padding: 9px 12px; font-size: 13px; color: #333; cursor: pointer; border-bottom: 1px solid #f7f7f7; }
+.combo-option:last-child { border-bottom: none; }
+.combo-option:hover { background: #fff5f7; color: #CC0E3A; }
+.combo-option .opt-code { color: #999; margin-right: 8px; font-family: monospace; }
+.combo-option.disabled { color: #bbb; cursor: not-allowed; background: #fafafa; }
+.combo-empty { padding: 12px; font-size: 13px; color: #999; text-align: center; }
+
+/* 提示块 */
+.tip-block { padding: 10px 14px; border-radius: 6px; font-size: 13px; line-height: 1.6; margin-bottom: 16px; }
+.tip-block.warn { background: #fff7e6; color: #d46b08; border: 1px solid #ffd591; }
+.tip-block.info { background: #f0f7ff; color: #0958d9; border: 1px solid #d0e4ff; }
+.tip-block.ok { background: #f6ffed; color: #389e0d; border: 1px solid #b7eb8f; }
+.tip-block.danger { background: #fff2f0; color: #cf1322; border: 1px solid #ffa39e; }
+
+/* 下级文件勾选 */
+.child-list { border: 1px solid #e8e8e8; border-radius: 6px; overflow: hidden; }
+.child-row { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-bottom: 1px solid #f5f5f5; font-size: 13px; }
+.child-row:last-child { border-bottom: none; }
+.child-row input[type="checkbox"] { width: 15px; height: 15px; cursor: pointer; }
+.child-row .ch-code { font-family: monospace; color: #666; min-width: 150px; }
+.child-row .ch-name { flex: 1; color: #333; }
+.child-row .ch-ver { color: #999; min-width: 60px; }
+.child-row .ch-state { font-size: 12px; }
+
+/* 信息网格 */
+.info-grid { display: grid; grid-template-columns: 92px 1fr 92px 1fr; gap: 8px 12px; font-size: 13px; padding: 12px; background: #fafafa; border-radius: 6px; }
+.info-grid .label { color: #999; }
+.info-grid .value { color: #333; font-weight: 500; word-break: break-all; }
+.info-grid .full { grid-column: 2 / 5; }
+
+/* 回收概览 */
+.recycle-overview { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-top: 16px; }
+.recycle-stat { padding: 14px 12px; text-align: center; background: #fafafa; border: 1px solid #f0f0f0; border-radius: 6px; }
+.recycle-stat .rs-num { font-size: 24px; font-weight: 600; color: #333; line-height: 1.2; }
+.recycle-stat .rs-num.rs-pending { color: #d46b08; }
+.recycle-stat .rs-num.rs-done { color: #389e0d; }
+.recycle-stat .rs-label { margin-top: 4px; font-size: 12px; color: #999; }
+
+/* 明细分节表格 */
+.detail-section { margin-bottom: 20px; }
+.detail-section:last-child { margin-bottom: 0; }
+.detail-section h4 { margin: 0 0 10px 0; font-size: 14px; font-weight: 600; color: #333; padding-left: 8px; border-left: 3px solid #CC0E3A; }
+.step-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+.step-table th, .step-table td { padding: 8px 10px; border: 1px solid #f0f0f0; text-align: left; vertical-align: top; }
+.step-table th { background: #fafafa; font-weight: 600; color: #333; }
+
+/* =============================================
+   废止申请阅读 / 审批页（与文档起草页同一形态）
+   ============================================= */
+.abolish-reader { position: fixed; inset: 0; background: #f5f6f8; z-index: 1000; display: flex; flex-direction: column; }
+
+/* 顶部操作栏 */
+.reader-topbar {
+    height: 56px; flex-shrink: 0; background: #fff; border-bottom: 1px solid #e8e8e8;
+    display: flex; align-items: center; justify-content: space-between; padding: 0 20px;
+    box-shadow: 0 1px 4px rgba(0,0,0,0.04);
+}
+.reader-topbar-left { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.reader-topbar-right { display: flex; align-items: center; gap: 8px; }
+.back-btn {
+    width: 30px; height: 30px; border: 1px solid #d9d9d9; background: #fff; border-radius: 6px;
+    cursor: pointer; font-size: 15px; color: #666; line-height: 1; flex-shrink: 0;
+}
+.back-btn:hover { border-color: #CC0E3A; color: #CC0E3A; }
+.reader-title { font-size: 16px; font-weight: 600; color: #333; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.reader-badge { font-size: 12px; color: #999; font-family: monospace; }
+.reader-node { font-size: 12px; color: #d46b08; background: #fff7e6; border: 1px solid #ffd591; padding: 4px 10px; border-radius: 4px; }
+
+.top-btn {
+    padding: 7px 14px; border: 1px solid #d9d9d9; border-radius: 6px; background: #fff;
+    cursor: pointer; font-size: 13px; color: #333; transition: all .2s; white-space: nowrap;
+}
+.top-btn:hover:not(:disabled) { border-color: #CC0E3A; color: #CC0E3A; }
+.top-btn:disabled { opacity: .6; cursor: not-allowed; }
+.top-btn-success { background: #389e0d; border-color: #389e0d; color: #fff; }
+.top-btn-success:hover:not(:disabled) { background: #2d7d0a; border-color: #2d7d0a; color: #fff; }
+.top-btn-danger { background: #fff; border-color: #ffa39e; color: #cf1322; }
+.top-btn-danger:hover:not(:disabled) { background: #fff2f0; border-color: #cf1322; color: #cf1322; }
+
+/* 主体：左 Tab + 右内容 */
+.reader-body { flex: 1; display: flex; min-height: 0; }
+.reader-tabs {
+    width: 160px; flex-shrink: 0; background: #fff; border-right: 1px solid #e8e8e8;
+    padding: 12px 8px; overflow-y: auto;
+}
+.reader-tab {
+    display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-radius: 6px;
+    font-size: 13px; color: #555; cursor: pointer; margin-bottom: 4px; transition: all .2s;
+}
+.reader-tab:hover { background: #f5f5f5; }
+.reader-tab.active { background: #fff1f5; color: #CC0E3A; font-weight: 600; }
+.reader-tab .tab-icon { font-size: 14px; }
+.reader-tab .tab-badge {
+    margin-left: auto; font-size: 11px; background: #f0f0f0; color: #888;
+    padding: 0 6px; border-radius: 9px; min-width: 18px; text-align: center;
+}
+.reader-tab.active .tab-badge { background: #ffe0e8; color: #CC0E3A; }
+
+.reader-content { flex: 1; padding: 16px; overflow: auto; min-width: 0; }
+.reader-panel {
+    background: #fff; border-radius: 8px; box-shadow: 0 2px 8px rgba(0,0,0,0.06);
+    padding: 16px 18px; min-height: calc(100vh - 90px);
+}
+.panel-toolbar {
+    display: flex; align-items: center; justify-content: space-between;
+    padding-bottom: 12px; margin-bottom: 14px; border-bottom: 1px solid #f0f0f0; gap: 12px;
+}
+.panel-toolbar-title { font-size: 15px; font-weight: 600; color: #333; }
+.panel-toolbar-right { display: flex; align-items: center; gap: 10px; }
+.preview-meta { font-size: 12px; color: #999; }
+.preview-note { margin-top: 10px; font-size: 12px; color: #aaa; }
+
+/* 文档预览区 */
+.doc-viewer-area {
+    height: calc(100vh - 190px); min-height: 420px; border: 1px solid #e8e8e8;
+    border-radius: 6px; background: #fafafa; overflow: hidden; position: relative;
+}
+.doc-viewer-area iframe { width: 100%; height: 100%; border: none; display: block; }
+
+/* 废止徽章：圆形红章压在文件右上角，半透明以不遮挡正文 */
+.abolish-stamp {
+    /* 旋转后外接框比盒子大，留足边距避免被预览区圆角裁掉 */
+    position: absolute; top: 22px; right: 30px; width: 132px; height: 132px;
+    pointer-events: none; user-select: none; z-index: 5;
+    opacity: .9; filter: drop-shadow(0 2px 6px rgba(207,19,34,.25));
+    transform: rotate(-14deg);
+}
+.doc-placeholder {
+    height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center;
+    color: #999; font-size: 14px; text-align: center; padding: 20px;
+}
+.doc-placeholder .icon { font-size: 42px; margin-bottom: 10px; }
+.spinner {
+    width: 28px; height: 28px; border: 3px solid #f0f0f0; border-top-color: #CC0E3A;
+    border-radius: 50%; animation: abo-spin .8s linear infinite; margin-bottom: 12px;
+}
+@keyframes abo-spin { to { transform: rotate(360deg); } }
+
+/* 废止文件卡片 */
+.doc-card { border: 1px solid #eee; border-radius: 8px; padding: 14px 16px; margin-bottom: 14px; background: #fff; }
+.doc-card:last-child { margin-bottom: 0; }
+.doc-card-head { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; flex-wrap: wrap; }
+.doc-card-code { font-family: monospace; font-size: 12px; color: #666; background: #fafafa; padding: 2px 8px; border-radius: 4px; }
+.doc-card-name { font-size: 14px; font-weight: 600; color: #333; }
+.doc-card-ver { font-size: 12px; color: #999; }
+.doc-flag { font-size: 11px; color: #CC0E3A; background: #fff1f5; border: 1px solid #ffd6e7; padding: 1px 6px; border-radius: 3px; }
+.doc-flag.sub { color: #0958d9; background: #f0f7ff; border-color: #d0e4ff; }
+.doc-card-meta { display: flex; gap: 18px; font-size: 12px; color: #888; flex-wrap: wrap; margin-bottom: 8px; }
+.doc-card-body { font-size: 12px; color: #666; line-height: 1.8; background: #fafafa; border-radius: 6px; padding: 10px 12px; margin-bottom: 10px; }
+.doc-card-att { font-size: 12px; }
+.doc-card-att.empty { color: #bbb; }
+.att-title { color: #999; margin-bottom: 6px; }
+.att-lock { margin-left: 10px; color: #cf1322; font-size: 11px; }
+.op-link[disabled], .op-link.disabled { color: #bbb; cursor: not-allowed; }
+.op-link[disabled]:hover { text-decoration: none; }
+.att-row { display: flex; align-items: center; gap: 12px; padding: 6px 0; border-bottom: 1px dashed #f0f0f0; }
+.att-row:last-child { border-bottom: none; }
+.att-name { flex: 1; color: #333; }
+.att-meta { color: #aaa; }
+
+/* 审批流程时间线 */
+.flow-list { padding-left: 6px; }
+.flow-node { display: flex; gap: 12px; padding-bottom: 18px; position: relative; }
+.flow-node:not(:last-child)::before {
+    content: ''; position: absolute; left: 13px; top: 28px; bottom: 0; width: 2px; background: #eee;
+}
+.flow-dot {
+    width: 28px; height: 28px; border-radius: 50%; flex-shrink: 0;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 12px; font-weight: 600; background: #f0f0f0; color: #999; z-index: 1;
+}
+.flow-done .flow-dot { background: #f6ffed; color: #389e0d; border: 1px solid #b7eb8f; }
+.flow-current .flow-dot { background: #fff7e6; color: #d46b08; border: 1px solid #ffd591; }
+.flow-rejected .flow-dot { background: #fff2f0; color: #cf1322; border: 1px solid #ffa39e; }
+.flow-main { flex: 1; min-width: 0; }
+.flow-head { display: flex; align-items: center; gap: 10px; margin-bottom: 4px; }
+.flow-name { font-size: 13px; font-weight: 600; color: #333; }
+.flow-status { font-size: 11px; padding: 1px 8px; border-radius: 3px; }
+.flow-status-done { background: #f6ffed; color: #389e0d; }
+.flow-status-current { background: #fff7e6; color: #d46b08; }
+.flow-status-waiting { background: #f5f5f5; color: #999; }
+.flow-status-rejected { background: #fff2f0; color: #cf1322; }
+.flow-handler { font-size: 12px; color: #888; line-height: 1.9; }
+.flow-handler-row { display: flex; gap: 10px; flex-wrap: wrap; }
+.fh-name { color: #333; }
+.fh-status { font-size: 11px; }
+.fh-pending { color: #d46b08; }
+.fh-approved { color: #389e0d; }
+.fh-rejected { color: #cf1322; }
+.fh-cancelled { color: #999; }
+.fh-time { color: #aaa; }
+.fh-opinion { color: #666; }
+
+/* 审批意见弹窗：常用意见 + 电子签名 */
+.opinion-presets { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 14px; }
+.presets-label { font-size: 12px; color: #999; }
+.preset-chip {
+    padding: 3px 10px; font-size: 12px; border: 1px solid #e8e8e8; border-radius: 12px;
+    background: #fafafa; color: #666; cursor: pointer; transition: all .2s;
+}
+.preset-chip:hover { border-color: #CC0E3A; color: #CC0E3A; background: #fff5f7; }
+.esign-block { border: 1px solid #ffe0e8; background: #fffafb; border-radius: 8px; padding: 14px 16px; }
+.esign-title { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; }
+.esign-badge { font-size: 12px; font-weight: 600; color: #CC0E3A; background: #fff1f5; padding: 2px 8px; border-radius: 3px; }
+.esign-title .sub { font-size: 11px; color: #bbb; }
+.esign-identity { background: #fff; border: 1px solid #f5f5f5; border-radius: 6px; padding: 10px 12px; margin-bottom: 12px; }
+.esign-row { display: flex; align-items: center; gap: 10px; font-size: 12px; line-height: 2; }
+.esign-label { width: 64px; color: #999; flex-shrink: 0; }
+.esign-value { color: #333; font-weight: 500; }
+.esign-meta { color: #bbb; font-size: 11px; }
+.pwd-wrap { position: relative; display: flex; }
+.pwd-wrap .form-input { padding-right: 40px; }
+.pwd-toggle {
+    position: absolute; right: 4px; top: 50%; transform: translateY(-50%);
+    background: none; border: none; cursor: pointer; font-size: 14px; color: #999; padding: 4px 8px;
+}
+.pwd-toggle:hover { color: #CC0E3A; }
+.esign-declare {
+    display: flex; align-items: flex-start; gap: 8px; cursor: pointer; font-size: 12px;
+    color: #666; line-height: 1.7; padding-top: 10px; border-top: 1px dashed #f0d0da;
+}
+.esign-declare input[type="checkbox"] { margin-top: 3px; accent-color: #CC0E3A; flex-shrink: 0; cursor: pointer; }
+</style>
+{/block}
+
+{block name="content"}
+<div class="abolish-page">
+    <div class="doc-list-panel">
+        <!-- 头部：标题 + 搜索 -->
+        <div class="list-header">
+            <h3>文件废止 <span class="header-subtitle">已生效文件的废止申请、审批与纸质副本回收</span></h3>
+            <div class="search-area">
+                <div class="search-input-wrapper">
+                    <input type="text" class="search-input" placeholder="请输入文件编号 / 文件名称 / 废止单号" v-model="searchKeyword" @keyup.enter="searchList">
+                    <button class="search-btn" @click="searchList">搜索</button>
+                </div>
+                <select class="filter-select" v-model="filterStatus" @change="searchList">
+                    <option value="">全部状态</option>
+                    <option value="pending">待审核</option>
+                    <option value="reviewing">审核中</option>
+                    <option value="pending_recycle">待回收</option>
+                    <option value="abolished">已废止</option>
+                    <option value="rejected">已退回</option>
+                </select>
+                <select class="filter-select" v-model="filterType" @change="searchList">
+                    <option value="">全部废止类型</option>
+                    <option v-for="t in typeOptions" :key="t.type_code" :value="t.type_code">{{ t.type_name }}</option>
+                </select>
+            </div>
+        </div>
+
+        <!-- 操作栏 -->
+        <div class="action-bar">
+            <div class="action-bar-left">
+                <button class="action-btn" @click="loadList">↻ 刷新</button>
+            </div>
+            <div class="action-bar-right">
+                <span>共 {{ pagination.total }} 条废止记录</span>
+                <button class="btn-primary" @click="openApply">＋ 申请文件废止</button>
+            </div>
+        </div>
+
+        <!-- 列表 -->
+        <div class="list-body">
+            <div v-if="loading" class="loading-mask">⏳ 加载中...</div>
+
+            <table class="doc-table" v-else>
+                <thead>
+                    <tr>
+                        <th width="150">文件编号</th>
+                        <th width="200">文件名称</th>
+                        <th width="100">文件类型</th>
+                        <th width="70">版本</th>
+                        <th width="100">生效时间</th>
+                        <th width="140">废止时间</th>
+                        <th width="90">状态</th>
+                        <th width="150">操作</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr v-for="item in list" :key="item.id">
+                        <td>
+                            <a class="doc-name-link" style="font-weight:normal;" @click="viewDetail(item)">{{ item.doc_code || '—' }}</a>
+                        </td>
+                        <td class="col-wrap">
+                            <a class="doc-name-link" @click="viewDetail(item)">{{ item.doc_name || '—' }}</a>
+                            <span v-if="item.child_count > 0" style="color:#999;font-size:12px;">（含 {{ item.child_count }} 份下级文件）</span>
+                        </td>
+                        <td>{{ item.doc_type_text || item.doc_type || '—' }}</td>
+                        <td>{{ item.doc_version || '—' }}</td>
+                        <td>{{ item.effect_date || '—' }}</td>
+                        <td>{{ item.abolish_time || '—' }}</td>
+                        <td>
+                            <span class="status-tag" :class="'status-' + item.status">{{ item.status_text }}</span>
+                        </td>
+                        <td>
+                            <button
+                                v-if="item.can_approve"
+                                class="op-link"
+                                @click="openApprove(item)"
+                            >审批</button>
+                            <button
+                                v-if="item.can_recycle"
+                                class="op-link danger"
+                                :title="'扫码回收纸质副本（待回收 ' + item.recycle_pending + ' 份）'"
+                                @click="openRecycle(item)"
+                            >回收<span style="color:#999;font-size:12px;">（{{ item.recycle_done }}/{{ item.recycle_total }}）</span></button>
+                            <button class="op-link" @click="viewDetail(item)">详情</button>
+                        </td>
+                    </tr>
+                    <tr v-if="list.length === 0">
+                        <td colspan="8">
+                            <div class="empty-data">
+                                <div class="empty-icon">🗂️</div>
+                                <div>暂无废止记录</div>
+                                <div style="color:#bbb;font-size:13px;margin-top:8px;">点击右上角「申请文件废止」发起第一份废止申请</div>
+                            </div>
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+
+        <!-- 分页 -->
+        <div class="pagination-wrap" v-if="pagination.total > 0">
+            <span class="page-info">共 {{ pagination.total }} 条</span>
+            <span>每页</span>
+            <select v-model.number="pagination.pageSize" @change="searchList">
+                <option value="10">10</option>
+                <option value="15">15</option>
+                <option value="20">20</option>
+                <option value="50">50</option>
+            </select>
+            <span>条</span>
+            <button class="page-btn" @click="goToPage(pagination.current - 1)" :disabled="pagination.current <= 1">上一页</button>
+            <button class="page-btn"
+                v-for="page in visiblePages" :key="page"
+                :class="{active: page === pagination.current}"
+                @click="goToPage(page)">{{ page }}</button>
+            <button class="page-btn" @click="goToPage(pagination.current + 1)" :disabled="pagination.current >= totalPages">下一页</button>
+        </div>
+    </div>
+</div>
+
+<!-- ============================================================ -->
+<!-- 申请文件废止弹窗                                              -->
+<!-- ============================================================ -->
+<div v-if="applyVisible" class="modal-mask" @click.self="closeApply">
+    <div class="modal-box" style="width:820px;">
+        <div class="modal-header">
+            <span>申请文件废止</span>
+            <button class="modal-close" @click="closeApply">×</button>
+        </div>
+        <div class="modal-body">
+            <!-- 3.1 文件名称：搜索下拉单选 -->
+            <div class="form-item">
+                <label>文件名称 <span class="req">*</span></label>
+                <div class="combo">
+                    <input
+                        type="text"
+                        class="form-input combo-input"
+                        v-model="applyForm.doc_name_input"
+                        placeholder="输入文件编号或名称搜索，从下拉中选择（数据来源：GxP 文档）"
+                        @focus="openCombo"
+                        @input="onDocInput"
+                    >
+                    <div class="combo-panel" v-if="comboVisible">
+                        <div v-if="comboLoading" class="combo-empty">搜索中...</div>
+                        <template v-else>
+                            <div
+                                v-for="d in docOptions"
+                                :key="d.id"
+                                class="combo-option"
+                                :class="{disabled: d.applying === 1}"
+                                @click="pickDoc(d)"
+                            >
+                                <span class="opt-code">{{ d.doc_code }}</span>{{ d.doc_name }}
+                                <span style="color:#999;font-size:12px;">　{{ d.doc_version }}</span>
+                                <span v-if="d.applying === 1" style="color:#cf1322;font-size:12px;">（{{ d.apply_tip }}）</span>
+                            </div>
+                            <div v-if="docOptions.length === 0" class="combo-empty">没有匹配的已生效文件</div>
+                        </template>
+                    </div>
+                </div>
+                <div class="form-hint">仅可选择「GxP 文档」中已生效、且未被废止的文件</div>
+            </div>
+
+            <!-- 3.2 ~ 3.5 选中后自动带入 -->
+            <div class="form-row">
+                <div class="form-item">
+                    <label>文件编号</label>
+                    <input type="text" class="form-input" :value="applyForm.doc_code" readonly placeholder="选择文件后自动带入">
+                </div>
+                <div class="form-item">
+                    <label>文件类型</label>
+                    <input type="text" class="form-input" :value="applyForm.doc_type_text" readonly placeholder="选择文件后自动带入">
+                </div>
+                <div class="form-item">
+                    <label>版本</label>
+                    <input type="text" class="form-input" :value="applyForm.doc_version" readonly placeholder="选择文件后自动带入">
+                </div>
+                <div class="form-item">
+                    <label>生效时间</label>
+                    <input type="text" class="form-input" :value="applyForm.effect_date" readonly placeholder="选择文件后自动带入">
+                </div>
+            </div>
+
+            <!-- 3.7 废止类型：字典表下拉 -->
+            <div class="form-item">
+                <label>废止类型 <span class="req">*</span></label>
+                <select class="form-input" v-model="applyForm.abolish_type_code">
+                    <option value="">请选择废止类型</option>
+                    <option v-for="t in typeOptions" :key="t.type_code" :value="t.type_code">{{ t.type_name }}</option>
+                </select>
+            </div>
+
+            <!-- 3.12 下级文件同步废止 -->
+            <div class="form-item" v-if="applyForm.doc_id && children.length > 0">
+                <label>下级文件</label>
+                <div class="tip-block warn" style="margin-bottom:10px;">
+                    该文件存在 {{ children.length }} 份下级文件。下级文件未全部废止时，该文件不允许废止；
+                    选择「同步废止」后将拆分为多份文件同时发起废止申请，共用同一审批流程。
+                </div>
+                <div style="margin-bottom:10px;">
+                    <label style="display:inline-flex;align-items:center;gap:8px;cursor:pointer;font-weight:500;">
+                        <input type="checkbox" v-model="applyForm.sync_child" @change="onToggleSyncChild">
+                        是否需要同步废止下级文件
+                    </label>
+                </div>
+                <div class="child-list" v-if="applyForm.sync_child">
+                    <div class="child-row" v-for="c in children" :key="c.id">
+                        <input type="checkbox" v-model="applyForm.child_ids" :value="c.id">
+                        <span class="ch-code">{{ c.doc_code }}</span>
+                        <span class="ch-name">{{ c.doc_name }}</span>
+                        <span class="ch-ver">{{ c.doc_version }}</span>
+                        <span class="ch-state" :style="{color: c.abolished === 1 ? '#8c8c8c' : '#389e0d'}">
+                            {{ c.abolished === 1 ? '已废止' : '未废止' }}
+                        </span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 3.8 废止依据 -->
+            <div class="form-item">
+                <label>废止依据 <span class="req">*</span></label>
+                <input
+                    type="text"
+                    class="form-input"
+                    v-model="applyForm.abolish_basis"
+                    placeholder="请输入相关文件依据的编号和名称"
+                    maxlength="500"
+                >
+            </div>
+
+            <!-- 3.9 废止原因说明 -->
+            <div class="form-item">
+                <label>废止原因说明 <span class="req">*</span></label>
+                <textarea
+                    class="form-input"
+                    v-model="applyForm.abolish_reason"
+                    placeholder="请详细描述废止原因说明"
+                    rows="4"
+                ></textarea>
+            </div>
+
+            <!-- 3.10 / 3.11 发起人与发起时间 -->
+            <div class="form-row">
+                <div class="form-item">
+                    <label>废止发起人</label>
+                    <input type="text" class="form-input" :value="applyForm.applicant_name" readonly>
+                </div>
+                <div class="form-item">
+                    <label>废止发起时间</label>
+                    <input type="text" class="form-input" :value="applyForm.apply_time" readonly placeholder="提交时自动记录">
+                </div>
+            </div>
+        </div>
+        <div class="modal-footer">
+            <button class="btn-default" @click="closeApply">取消</button>
+            <button class="btn-primary" :disabled="submitting" @click="submitApply">
+                {{ submitting ? '提交中...' : '提交发起审核' }}
+            </button>
+        </div>
+    </div>
+</div>
+
+<!-- ============================================================ -->
+<!-- 废止申请阅读 / 审批页                                          -->
+<!-- 与「文档起草」页保持同一形态：顶部操作栏 + 左侧 Tab + 右侧内容  -->
+<!-- 审批人必须先看到文件内容再签名，不能只凭一张信息卡审批          -->
+<!-- ============================================================ -->
+<div v-if="detailVisible" class="abolish-reader">
+    <!-- 顶部操作栏（与起草页一致：通过 / 退回 放在右上角） -->
+    <div class="reader-topbar">
+        <div class="reader-topbar-left">
+            <button class="back-btn" @click="closeDetail" title="返回列表">←</button>
+            <span class="reader-title">{{ detail.abolish ? detail.abolish.doc_name : '废止申请' }}</span>
+            <span class="reader-badge" v-if="detail.abolish">
+                {{ detail.abolish.doc_code }} · {{ detail.abolish.doc_version }}
+            </span>
+            <span class="status-tag" v-if="detail.abolish" :class="'status-' + detail.abolish.status">
+                {{ detail.abolish.status_text }}
+            </span>
+        </div>
+        <div class="reader-topbar-right">
+            <span class="reader-node" v-if="detail.can_approve && detail.task">
+                当前节点：{{ detail.task.node_name }}
+            </span>
+            <button v-if="detail.can_approve" class="top-btn top-btn-success" :disabled="approving" @click="openOpinion('pass')">
+                {{ approving ? '处理中...' : '✓ 审批通过' }}
+            </button>
+            <button v-if="detail.can_approve" class="top-btn top-btn-danger" :disabled="approving" @click="openOpinion('reject')">
+                ✗ 退回
+            </button>
+            <button class="top-btn" @click="openRecycleFromDetail" v-if="detail.abolish && detail.abolish.can_recycle">♻ 回收</button>
+            <button class="top-btn" @click="closeDetail">关闭</button>
+        </div>
+    </div>
+
+    <div v-if="detailLoading" class="loading-mask">加载中...</div>
+
+    <div class="reader-body" v-else-if="detail.abolish">
+        <!-- 左侧 Tab -->
+        <div class="reader-tabs">
+            <div class="reader-tab" :class="{active: readerTab === 'content'}" @click="readerTab = 'content'">
+                <span class="tab-icon">📝</span> 文件正文
+            </div>
+            <div class="reader-tab" :class="{active: readerTab === 'apply'}" @click="readerTab = 'apply'">
+                <span class="tab-icon">📋</span> 废止信息
+            </div>
+            <div class="reader-tab" :class="{active: readerTab === 'files'}" @click="readerTab = 'files'">
+                <span class="tab-icon">🗂</span> 废止文件
+                <span class="tab-badge">{{ (detail.docs || []).length }}</span>
+            </div>
+            <div class="reader-tab" :class="{active: readerTab === 'flow'}" @click="readerTab = 'flow'">
+                <span class="tab-icon">✅</span> 审批流程
+            </div>
+        </div>
+
+        <!-- 右侧内容 -->
+        <div class="reader-content">
+            <!-- Tab 1：文件正文（Collabora 只读预览） -->
+            <div class="reader-panel" v-show="readerTab === 'content'">
+                <div class="panel-toolbar">
+                    <div class="panel-toolbar-title">📝 文件正文</div>
+                    <div class="panel-toolbar-right">
+                        <select class="filter-select" v-model.number="previewDocId" @change="onPreviewDocChange" v-if="(detail.docs || []).length > 1">
+                            <option v-for="d in detail.docs" :key="d.draft_id" :value="d.draft_id">
+                                {{ d.doc_code }} {{ d.doc_name }}{{ d.is_main === 1 ? '（主文件）' : '' }}
+                            </option>
+                        </select>
+                        <span class="preview-meta" v-if="previewDoc">{{ previewDoc.doc_code }} {{ previewDoc.doc_name }} {{ previewDoc.doc_version }}</span>
+                        <button class="top-btn" style="font-size:12px;" @click="reloadPreview" :disabled="docLoading">↻ 重新加载</button>
+                    </div>
+                </div>
+
+                <div class="doc-viewer-area">
+                    <div v-if="docLoading" class="doc-placeholder">
+                        <div class="spinner"></div>
+                        <div>{{ docLoadingText }}</div>
+                    </div>
+                    <div v-else-if="!docReady" class="doc-placeholder">
+                        <div class="icon">📄</div>
+                        <div style="font-size:15px;margin-bottom:8px;">该文件暂无可预览的正文（未上传正文文件）</div>
+                        <div style="font-size:13px;color:#999;">可在「废止文件」页查看附件资料</div>
+                    </div>
+                    <iframe v-show="docReady" :src="collaboraUrl" :key="iframeKey" ref="docIframe"></iframe>
+
+                    <!-- 废止徽章：盖在文件右上角（圆形红章，透明背景水印样） -->
+                    <img v-if="docReady && previewDoc" class="abolish-stamp" :src="stampDataUrl" alt="已废止">
+                </div>
+
+                <div class="preview-note">
+                    🔒 废止中的文件<b>不允许下载</b>，本页提供只读预览；如需核对原文细节可切换「废止文件」页查看附件清单与文件元信息。
+                </div>
+            </div>
+
+            <!-- Tab 2：废止信息 -->
+            <div class="reader-panel" v-show="readerTab === 'apply'">
+                <div class="panel-toolbar">
+                    <div class="panel-toolbar-title">📋 废止申请信息</div>
+                </div>
+                <div class="info-grid">
+                    <span class="label">废止单号</span><span class="value">{{ detail.abolish.abolish_no }}</span>
+                    <span class="label">状态</span>
+                    <span class="value"><span class="status-tag" :class="'status-' + detail.abolish.status">{{ detail.abolish.status_text }}</span></span>
+                    <span class="label">文件编号</span><span class="value">{{ detail.abolish.doc_code }}</span>
+                    <span class="label">文件类型</span><span class="value">{{ detail.abolish.doc_type_text || '-' }}</span>
+                    <span class="label">文件名称</span><span class="value full">{{ detail.abolish.doc_name }}</span>
+                    <span class="label">版本</span><span class="value">{{ detail.abolish.doc_version }}</span>
+                    <span class="label">生效时间</span><span class="value">{{ detail.abolish.effect_date || '-' }}</span>
+                    <span class="label">废止类型</span><span class="value">{{ detail.abolish.abolish_type_name }}</span>
+                    <span class="label">当前节点</span><span class="value">{{ detail.abolish.current_handler || '-' }}</span>
+                    <span class="label">废止依据</span><span class="value full">{{ detail.abolish.abolish_basis || '-' }}</span>
+                    <span class="label">原因说明</span><span class="value full" style="white-space:pre-wrap;">{{ detail.abolish.abolish_reason || '-' }}</span>
+                    <span class="label">发起人</span><span class="value">{{ detail.abolish.applicant_name }}</span>
+                    <span class="label">发起时间</span><span class="value">{{ detail.abolish.apply_time }}</span>
+                    <span class="label">同步废止</span>
+                    <span class="value">{{ detail.abolish.sync_child ? ('是，共 ' + detail.abolish.child_count + ' 份下级文件') : '否' }}</span>
+                    <span class="label">废止时间</span><span class="value">{{ detail.abolish.abolish_time || '-' }}</span>
+                </div>
+
+                <div class="detail-section" style="margin-top:20px;" v-if="detail.abolish.has_sign || detail.abolish.recycle_total > 0">
+                    <h4>纸质副本回收</h4>
+                    <div class="recycle-overview" style="margin-top:0;">
+                        <div class="recycle-stat">
+                            <div class="rs-num">{{ detail.abolish.recycle_total }}</div>
+                            <div class="rs-label">需回收</div>
+                        </div>
+                        <div class="recycle-stat">
+                            <div class="rs-num rs-done">{{ detail.abolish.recycle_done }}</div>
+                            <div class="rs-label">已回收</div>
+                        </div>
+                        <div class="recycle-stat">
+                            <div class="rs-num rs-pending">{{ detail.abolish.recycle_pending }}</div>
+                            <div class="rs-label">待回收</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Tab 3：废止文件（含正文元数据与附件） -->
+            <div class="reader-panel" v-show="readerTab === 'files'">
+                <div class="panel-toolbar">
+                    <div class="panel-toolbar-title">🗂 废止文件清单</div>
+                </div>
+
+                <div class="doc-card" v-for="d in detail.docs" :key="'doc-' + d.draft_id">
+                    <div class="doc-card-head">
+                        <span class="doc-card-code">{{ d.doc_code }}</span>
+                        <span class="doc-card-name">{{ d.doc_name }}</span>
+                        <span class="doc-card-ver">{{ d.doc_version }}</span>
+                        <span class="doc-flag" v-if="d.is_main === 1">主文件</span>
+                        <span class="doc-flag sub" v-else>同步废止</span>
+                        <span class="status-tag" :class="'status-' + (d.item_status === 'abolished' ? 'abolished' : (d.item_status === 'pending_recycle' ? 'pending_recycle' : 'pending'))">
+                            {{ d.item_status_text }}
+                        </span>
+                        <button class="op-link" style="margin-left:auto;" @click="previewDocFromList(d)">查看正文</button>
+                    </div>
+                    <div class="doc-card-meta">
+                        <span>分类：{{ d.category_name || '-' }}</span>
+                        <span>类型：{{ d.doc_type_text || '-' }}</span>
+                        <span>生效：{{ d.effect_date || '-' }}</span>
+                        <span>起草人：{{ d.drafter_name || '-' }}</span>
+                        <span v-if="d.content_changed === 1" style="color:#cf1322;">⚠ 内容与生效时不一致</span>
+                    </div>
+                    <div class="doc-card-body" v-if="d.doc_purpose || d.apply_scope || d.doc_summary">
+                        <div v-if="d.doc_purpose"><b>文件目的：</b>{{ d.doc_purpose }}</div>
+                        <div v-if="d.apply_scope"><b>适用范围：</b>{{ d.apply_scope }}</div>
+                        <div v-if="d.doc_summary"><b>摘要：</b>{{ d.doc_summary }}</div>
+                    </div>
+                    <div class="doc-card-att" v-if="d.attachments && d.attachments.length">
+                        <div class="att-title">
+                            附件资料（{{ d.attachments.length }}）
+                            <span class="att-lock">🔒 废止中的文件不允许下载，仅可在线查看</span>
+                        </div>
+                        <div class="att-row" v-for="a in d.attachments" :key="a.id">
+                            <span class="att-name">{{ a.name }}</span>
+                            <span class="att-meta">{{ a.file_extension || '-' }} · {{ formatSize(a.file_size) }}</span>
+                            <button class="op-link disabled" disabled
+                                    title="废止中的文件不允许下载，请在「文件正文」页在线预览"
+                            >不可下载</button>
+                        </div>
+                    </div>
+                    <div class="doc-card-att empty" v-else>暂无附件资料</div>
+                </div>
+            </div>
+
+            <!-- Tab 4：审批流程 -->
+            <div class="reader-panel" v-show="readerTab === 'flow'">
+                <div class="panel-toolbar">
+                    <div class="panel-toolbar-title">✅ 审批流程</div>
+                    <div class="panel-toolbar-right">
+                        <span class="preview-meta" v-if="detail.progress && detail.progress.instance">
+                            流程编号：{{ detail.progress.instance.instance_code }}
+                        </span>
+                    </div>
+                </div>
+
+                <div class="flow-list" v-if="detail.progress && detail.progress.nodes.length">
+                    <div class="flow-node" v-for="(n, idx) in detail.progress.nodes" :key="'fl-' + idx" :class="'flow-' + n.status">
+                        <div class="flow-dot">{{ idx + 1 }}</div>
+                        <div class="flow-main">
+                            <div class="flow-head">
+                                <span class="flow-name">{{ n.node_name }}</span>
+                                <span class="flow-status" :class="'flow-status-' + n.status">{{ n.status_text }}</span>
+                            </div>
+                            <div class="flow-handler" v-if="n.handlers && n.handlers.length">
+                                <div class="flow-handler-row" v-for="h in n.handlers" :key="h.task_id">
+                                    <span class="fh-name">{{ h.assignee_name || '—' }}</span>
+                                    <span class="fh-status" :class="'fh-' + h.status">{{ h.status_text }}</span>
+                                    <span class="fh-time" v-if="h.end_time">{{ h.end_time }}</span>
+                                    <span class="fh-opinion" v-if="h.opinion">意见：{{ h.opinion }}</span>
+                                </div>
+                            </div>
+                            <div class="flow-handler" v-else-if="n.node_type === 'approval'">
+                                <span style="color:#bbb;font-size:12px;">未开始</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div v-else class="doc-placeholder">暂无审批流程信息</div>
+
+                <div class="tip-block info" style="margin-top:16px;" v-if="detail.can_approve">
+                    您当前是「{{ detail.task.node_name }}」节点的审批人。审批结论需重新输入登录密码完成电子签名
+                    （21 CFR Part 11 §11.200），签名后不可撤销。
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- ============================================================ -->
+<!-- 审批意见弹窗（与文档起草页同一形态：常用意见 + 电子签名区）     -->
+<!-- ============================================================ -->
+<div v-if="opinionModal.visible" class="modal-mask" @click.self="closeOpinion">
+    <div class="modal-box" style="width:600px;">
+        <div class="modal-header">
+            <span :style="{color: opinionModal.mode === 'reject' ? '#cf1322' : '#333'}">{{ opinionModal.title }}</span>
+            <button class="modal-close" @click="closeOpinion" :disabled="opinionModal.submitting">×</button>
+        </div>
+        <div class="modal-body">
+            <div class="tip-block" :class="opinionModal.mode === 'reject' ? 'danger' : 'info'">
+                {{ opinionModal.mode === 'reject'
+                    ? '退回后该废止申请回到发起人处，后续待审批节点会被终止。'
+                    : '通过后流程将进入下一审批节点；若已是最后一个节点，将按签收情况转为「待回收」或「已废止」。' }}
+            </div>
+
+            <!-- 常用意见 -->
+            <div class="opinion-presets">
+                <span class="presets-label">常用意见：</span>
+                <button type="button" class="preset-chip" v-for="p in opinionPresets"
+                        :key="p" @click="opinionModal.opinion = p" :disabled="opinionModal.submitting">{{ p }}</button>
+            </div>
+
+            <div class="form-item">
+                <label>
+                    {{ opinionModal.mode === 'reject' ? '退回原因' : '审批意见' }}
+                    <span class="req" v-if="opinionModal.mode === 'reject'">*</span>
+                </label>
+                <textarea class="form-input"
+                          v-model="opinionModal.opinion"
+                          :placeholder="opinionModal.mode === 'reject' ? '请说明退回原因（必填），便于发起人修改' : '可填写审批意见（选填），默认记录为「同意」'"
+                          rows="4"></textarea>
+                <div class="form-hint">{{ (opinionModal.opinion || '').length }} / 500</div>
+            </div>
+
+            <!-- 电子签名区 -->
+            <div class="esign-block">
+                <div class="esign-title">
+                    <span class="esign-badge">电子签名</span>
+                    <span class="sub">符合 21 CFR Part 11 / GMP 要求</span>
+                </div>
+                <div class="esign-identity">
+                    <div class="esign-row">
+                        <span class="esign-label">签名人</span>
+                        <span class="esign-value">{{ detail.sign_info.real_name || '—' }}</span>
+                        <span class="esign-meta">{{ detail.sign_info.username }}</span>
+                    </div>
+                    <div class="esign-row" v-if="detail.sign_info.position">
+                        <span class="esign-label">岗位</span>
+                        <span class="esign-value">{{ detail.sign_info.position }}</span>
+                    </div>
+                    <div class="esign-row">
+                        <span class="esign-label">签名含义</span>
+                        <span class="esign-value" style="color:#CC0E3A;">{{ opinionModal.mode === 'pass' ? '废止审批-同意' : '废止审批-退回' }}</span>
+                    </div>
+                    <div class="esign-row">
+                        <span class="esign-label">签名时间</span>
+                        <span class="esign-value" style="color:#999;">提交时自动记录（精确到秒）</span>
+                    </div>
+                </div>
+
+                <div class="form-item" style="margin-bottom:10px;">
+                    <label>登录密码 <span class="req">*</span></label>
+                    <div class="pwd-wrap">
+                        <input :type="pwdVisible ? 'text' : 'password'"
+                               class="form-input"
+                               v-model="opinionModal.sign_password"
+                               placeholder="请输入当前账号登录密码以完成签名"
+                               autocomplete="new-password"
+                               :disabled="opinionModal.submitting"
+                               @keydown.enter.prevent="confirmOpinion">
+                        <button type="button" class="pwd-toggle" @click="pwdVisible = !pwdVisible">{{ pwdVisible ? '🙈' : '👁' }}</button>
+                    </div>
+                    <div class="form-hint">重新输入密码以示确认签名意愿，密码不会保存</div>
+                </div>
+
+                <label class="esign-declare">
+                    <input type="checkbox" v-model="opinionModal.signDeclared" :disabled="opinionModal.submitting">
+                    <span>本人确认以上审批意见真实有效，此电子签名与手写签名具有同等法律效力，并愿承担相应责任。</span>
+                </label>
+            </div>
+        </div>
+        <div class="modal-footer">
+            <button class="btn-default" @click="closeOpinion" :disabled="opinionModal.submitting">取消</button>
+            <button class="btn-primary"
+                    :style="opinionModal.mode === 'reject' ? 'background:#cf1322;border-color:#cf1322;' : ''"
+                    :disabled="opinionModal.submitting || !opinionModal.signDeclared"
+                    @click="confirmOpinion">
+                {{ opinionModal.submitting ? '签名并处理中...' : (opinionModal.mode === 'reject' ? '签名并退回' : '签名并通过') }}
+            </button>
+        </div>
+    </div>
+</div>
+
+<!-- ============================================================ -->
+<!-- 回收弹窗（扫码 / 输入条码，记录同步到「文件回收」模块）        -->
+<!-- ============================================================ -->
+<div v-if="recycleVisible" class="modal-mask" @click.self="closeRecycle">
+    <div class="modal-box">
+        <div class="modal-header">
+            <span>文件废止 - 纸质副本回收</span>
+            <button class="modal-close" @click="closeRecycle">×</button>
+        </div>
+        <div class="modal-body">
+            <div v-if="recycleLoading" class="loading-mask">加载中...</div>
+            <template v-else>
+                <div class="info-grid">
+                    <span class="label">废止单号</span><span class="value">{{ recycleInfo.abolish_no || '—' }}</span>
+                    <span class="label">状态</span><span class="value">{{ recycleInfo.status_text || '—' }}</span>
+                    <span class="label">文件编号</span><span class="value">{{ recycleInfo.record && recycleInfo.record.doc_code }}</span>
+                    <span class="label">版本</span><span class="value">{{ recycleInfo.record && recycleInfo.record.doc_version }}</span>
+                    <span class="label">文件名称</span><span class="value full">{{ recycleInfo.record && recycleInfo.record.doc_name }}</span>
+                </div>
+
+                <div v-if="recycleInfo.all_done" class="tip-block ok" style="margin-top:16px;">
+                    ✅ 该文件完成全部回收，文件已废止并从 GxP 文档列表中移除
+                </div>
+                <div v-else-if="!recycleInfo.has_sign" class="tip-block warn" style="margin-top:16px;">
+                    📄 该文件无签收记录，无需回收
+                </div>
+
+                <template v-if="recycleInfo.has_sign && !recycleInfo.all_done">
+                    <div class="recycle-overview">
+                        <div class="recycle-stat">
+                            <div class="rs-num">{{ recycleInfo.total_count }}</div>
+                            <div class="rs-label">需回收</div>
+                        </div>
+                        <div class="recycle-stat">
+                            <div class="rs-num rs-pending">{{ recycleInfo.pending_count }}</div>
+                            <div class="rs-label">待回收</div>
+                        </div>
+                        <div class="recycle-stat">
+                            <div class="rs-num rs-done">{{ recycleInfo.recycled_count }}</div>
+                            <div class="rs-label">已回收</div>
+                        </div>
+                    </div>
+
+                    <div class="form-item" style="margin-top:16px;">
+                        <label>扫码或手动输入条码 / 页码 <span class="req">*</span></label>
+                        <div style="display:flex;gap:8px;">
+                            <input
+                                type="text"
+                                class="form-input"
+                                v-model="recycleBarcode"
+                                style="flex:1;font-family:monospace;"
+                                placeholder="扫码枪扫描页脚条码，或手动输入（如 3 / P003 / ELS-4-P001-C1）"
+                                @keyup.enter="submitRecycle"
+                            >
+                            <button class="btn-primary" :disabled="recycleSubmitting" @click="submitRecycle">
+                                {{ recycleSubmitting ? '回收中...' : '回收' }}
+                            </button>
+                        </div>
+                        <div class="form-hint">
+                            逐份回收：每份副本扫描或输入一次；输入纯页码时自动回收该页第一个待回收份次；
+                            回收记录会同步写入「文件回收」模块。
+                        </div>
+                    </div>
+                </template>
+
+                <div v-if="recycleInfo.items && recycleInfo.items.length > 1" class="detail-section" style="margin-top:18px;">
+                    <h4>本批废止文件回收进度</h4>
+                    <table class="step-table">
+                        <thead>
+                            <tr>
+                                <th width="150">文件编号</th>
+                                <th>文件名称</th>
+                                <th width="90">需回收</th>
+                                <th width="90">已回收</th>
+                                <th width="100">状态</th>
+                                <th width="90">操作</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr v-for="it in recycleInfo.items" :key="it.id">
+                                <td style="font-family:monospace;">{{ it.doc_code }}</td>
+                                <td>{{ it.doc_name }}</td>
+                                <td>{{ it.sign_total }}</td>
+                                <td>{{ it.recycle_done }}</td>
+                                <td>{{ it.item_status_text }}</td>
+                                <td>
+                                    <button
+                                        v-if="it.pending_count > 0 && it.draft_id !== (recycleInfo.record && recycleInfo.record.id)"
+                                        class="op-link"
+                                        @click="switchRecycleDoc(it)"
+                                    >切换回收</button>
+                                    <span v-else style="color:#bbb;">—</span>
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                <div v-if="recycleInfo.recycle_logs && recycleInfo.recycle_logs.length" class="detail-section" style="margin-top:18px;">
+                    <h4>已回收明细</h4>
+                    <table class="step-table">
+                        <thead>
+                            <tr>
+                                <th width="40">序号</th>
+                                <th width="70">页码</th>
+                                <th width="80">份次</th>
+                                <th width="100">回收人</th>
+                                <th width="150">回收时间</th>
+                                <th>扫码内容</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr v-for="log in recycleInfo.recycle_logs" :key="log.id">
+                                <td>{{ log.seq }}</td>
+                                <td>P{{ log.page_no }}</td>
+                                <td>{{ log.copy_no > 0 ? ('第 ' + log.copy_no + ' 份') : '—' }}</td>
+                                <td>{{ log.recycle_user_name || '—' }}</td>
+                                <td>{{ log.recycle_time || '—' }}</td>
+                                <td style="font-family:monospace;font-size:12px;">{{ log.barcode }}</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </template>
+        </div>
+        <div class="modal-footer">
+            <button class="btn-default" @click="closeRecycle">关闭</button>
+        </div>
+    </div>
+</div>
+{/block}
+
+{block name="script"}
+<script>
+(function () {
+    'use strict';
+
+    Object.assign(window.appConfig.data, {
+        /* 列表 */
+        list: [],
+        loading: false,
+        searchKeyword: '',
+        filterStatus: '',
+        filterType: '',
+        typeOptions: [],
+        pagination: { current: 1, pageSize: 15, total: 0 },
+
+        /* 申请弹窗 */
+        applyVisible: false,
+        submitting: false,
+        comboVisible: false,
+        comboLoading: false,
+        docOptions: [],
+        children: [],
+        applyForm: {
+            doc_id: 0,
+            doc_name_input: '',
+            doc_code: '',
+            doc_type: '',
+            doc_type_text: '',
+            doc_version: '',
+            effect_date: '',
+            abolish_type_code: '',
+            abolish_basis: '',
+            abolish_reason: '',
+            applicant_name: '',
+            apply_time: '',
+            sync_child: false,
+            child_ids: [],
+            applying: 0,
+            apply_tip: ''
+        },
+
+        /* 阅读 / 审批页 */
+        detailVisible: false,
+        detailLoading: false,
+        approving: false,
+        readerTab: 'content',
+        detail: { abolish: null, items: [], task: null, can_approve: false, sign_info: {}, docs: [], progress: null },
+
+        /* 文件正文预览（Collabora 只读） */
+        previewDocId: 0,
+        docReady: false,
+        docLoading: false,
+        docLoadingText: '正在准备文档预览...',
+        collaboraUrl: '',
+        iframeKey: 0,
+        stampDataUrl: '',
+
+        /* 审批意见弹窗（与起草页同一形态） */
+        pwdVisible: false,
+        opinionPresets: ['同意，同意废止', '废止依据充分，同意', '请补充废止依据后再提交', '原因说明不充分，退回补充'],
+        opinionModal: {
+            visible: false,
+            mode: 'pass',
+            title: '',
+            opinion: '',
+            sign_password: '',
+            signDeclared: false,
+            submitting: false
+        },
+
+        /* 回收弹窗 */
+        recycleVisible: false,
+        recycleLoading: false,
+        recycleSubmitting: false,
+        recycleBarcode: '',
+        recycleInfo: {
+            has_sign: false,
+            total_count: 0,
+            recycled_count: 0,
+            pending_count: 0,
+            all_done: false,
+            record: {},
+            items: [],
+            recycle_logs: []
+        },
+        _comboTimer: null
+    });
+
+    Object.assign(window.appConfig.methods, {
+        /* ==================== 列表 ==================== */
+        loadList() {
+            this.loading = true;
+            axios.get('/dms/doc_abolish/getList', {
+                params: {
+                    page: parseInt(this.pagination.current),
+                    limit: parseInt(this.pagination.pageSize),
+                    keyword: this.searchKeyword || '',
+                    status: this.filterStatus || '',
+                    abolish_type_code: this.filterType || ''
+                }
+            }).then(res => {
+                const d = res.data || {};
+                if (d.code === 200) {
+                    this.list = d.data.list || [];
+                    this.pagination.total = d.data.total || 0;
+                } else if (d.code === 401) {
+                    window.location.href = '/qrs/login/index';
+                } else {
+                    window.antd.message.error(d.msg || '加载失败');
+                }
+            }).catch(() => {
+                window.antd.message.error('加载失败，请检查网络');
+            }).finally(() => {
+                this.loading = false;
+            });
+        },
+
+        searchList() {
+            this.pagination.current = 1;
+            this.loadList();
+        },
+
+        goToPage(page) {
+            if (page < 1 || page > this.totalPages) return;
+            this.pagination.current = page;
+            this.loadList();
+        },
+
+        loadTypes() {
+            axios.get('/dms/doc_abolish/getTypes').then(res => {
+                if (res.data && res.data.code === 200) {
+                    this.typeOptions = res.data.data || [];
+                }
+            });
+        },
+
+        viewDetail(item) {
+            this.openDetail(item.id);
+        },
+
+        /* ==================== 申请弹窗 ==================== */
+        openApply() {
+            this.applyVisible = true;
+            this.comboVisible = false;
+            this.children = [];
+            this.docOptions = [];
+            this.applyForm = {
+                doc_id: 0,
+                doc_name_input: '',
+                doc_code: '',
+                doc_type: '',
+                doc_type_text: '',
+                doc_version: '',
+                effect_date: '',
+                abolish_type_code: '',
+                abolish_basis: '',
+                abolish_reason: '',
+                applicant_name: '',
+                apply_time: '',
+                sync_child: false,
+                child_ids: [],
+                applying: 0,
+                apply_tip: ''
+            };
+            // 发起人 = 当前登录账户（后端以 Session 为准，这里仅做回显）
+            axios.get('/dms/doc_abolish/getDocInfo', { params: { draft_id: 0 } }).catch(() => {});
+            this.searchDocs('');
+        },
+
+        closeApply() {
+            this.applyVisible = false;
+            this.comboVisible = false;
+        },
+
+        openCombo() {
+            this.comboVisible = true;
+            if (this.docOptions.length === 0) {
+                this.searchDocs(this.applyForm.doc_name_input || '');
+            }
+        },
+
+        onDocInput() {
+            // 已选文件后再次修改变成「重新搜索」
+            if (this.applyForm.doc_id > 0) {
+                this.resetDocSelection();
+            }
+            this.comboVisible = true;
+            clearTimeout(this._comboTimer);
+            this._comboTimer = setTimeout(() => {
+                this.searchDocs(this.applyForm.doc_name_input || '');
+            }, 250);
+        },
+
+        resetDocSelection() {
+            this.applyForm.doc_id = 0;
+            this.applyForm.doc_code = '';
+            this.applyForm.doc_type = '';
+            this.applyForm.doc_type_text = '';
+            this.applyForm.doc_version = '';
+            this.applyForm.effect_date = '';
+            this.applyForm.sync_child = false;
+            this.applyForm.child_ids = [];
+            this.children = [];
+        },
+
+        searchDocs(keyword) {
+            this.comboLoading = true;
+            axios.get('/dms/doc_abolish/searchDocs', {
+                params: { keyword: keyword || '', limit: 30 }
+            }).then(res => {
+                const d = res.data || {};
+                if (d.code === 200) {
+                    this.docOptions = d.data || [];
+                }
+            }).catch(() => {
+                this.docOptions = [];
+            }).finally(() => {
+                this.comboLoading = false;
+            });
+        },
+
+        pickDoc(d) {
+            if (d.applying === 1) {
+                window.antd.message.warning(d.apply_tip || '该文件已有进行中的废止申请');
+                return;
+            }
+            this.comboVisible = false;
+            this.applyForm.doc_id = d.id;
+            this.applyForm.doc_name_input = d.doc_name;
+            this.applyForm.doc_code = d.doc_code;
+            this.applyForm.doc_type = d.doc_type;
+            this.applyForm.doc_type_text = d.doc_type_text || d.doc_type;
+            this.applyForm.doc_version = d.doc_version;
+            this.applyForm.effect_date = d.effect_date;
+            this.applyForm.apply_time = '';
+
+            // 拉取下联信息：下级文件 + 发起人等
+            axios.get('/dms/doc_abolish/getDocInfo', { params: { draft_id: d.id } }).then(res => {
+                const r = res.data || {};
+                if (r.code !== 200) {
+                    window.antd.message.error(r.msg || '获取文件信息失败');
+                    return;
+                }
+                const info = r.data || {};
+                this.applyForm.applicant_name = info.applicant_name || '';
+                this.applyForm.applying = info.applying || 0;
+                this.children = info.children || [];
+
+                if (info.applying === 1) {
+                    window.antd.message.warning(info.apply_tip || '该文件已有进行中的废止申请');
+                }
+
+                // 需求 3.12：存在下级文件时需要询问「是否需要同步废止」
+                if (this.children.length > 0) {
+                    const unabolished = this.children.filter(c => c.abolished !== 1);
+                    if (unabolished.length > 0) {
+                        this.applyForm.sync_child = true;
+                        this.applyForm.child_ids = unabolished.map(c => c.id);
+                        window.antd.message.info(
+                            '该文件存在 ' + this.children.length + ' 份下级文件，已默认勾选「同步废止下级文件」'
+                        );
+                    } else {
+                        this.applyForm.sync_child = false;
+                        this.applyForm.child_ids = [];
+                    }
+                }
+            }).catch(() => {
+                window.antd.message.error('获取文件信息失败，请检查网络');
+            });
+        },
+
+        onToggleSyncChild() {
+            if (this.applyForm.sync_child) {
+                this.applyForm.child_ids = this.children
+                    .filter(c => c.abolished !== 1)
+                    .map(c => c.id);
+            } else {
+                this.applyForm.child_ids = [];
+            }
+        },
+
+        submitApply() {
+            if (this.submitting) return;
+            const f = this.applyForm;
+
+            if (!f.doc_id) {
+                window.antd.message.warning('请从下拉中选择需要废止的文件');
+                return;
+            }
+            if (f.applying === 1) {
+                window.antd.message.warning(f.apply_tip || '该文件已有进行中的废止申请');
+                return;
+            }
+            if (!f.abolish_type_code) {
+                window.antd.message.warning('请选择废止类型');
+                return;
+            }
+            if (!(f.abolish_basis || '').trim()) {
+                window.antd.message.warning('请填写废止依据');
+                return;
+            }
+            if (!(f.abolish_reason || '').trim()) {
+                window.antd.message.warning('请填写废止原因说明');
+                return;
+            }
+            // 需求 3.12：存在下级文件且未选择同步废止时，由后端统一裁决是否允许废止
+            if (this.children.length > 0 && !f.sync_child) {
+                if (!confirm('该文件存在下级文件，且未勾选「同步废止下级文件」。\n下级文件未全部废止时该文件不允许废止，确定继续提交吗？')) {
+                    return;
+                }
+            }
+
+            this.submitting = true;
+            axios.post('/dms/doc_abolish/submit', {
+                draft_id: f.doc_id,
+                abolish_type_code: f.abolish_type_code,
+                abolish_basis: f.abolish_basis,
+                abolish_reason: f.abolish_reason,
+                sync_child: f.sync_child ? 1 : 0,
+                child_ids: f.child_ids
+            }).then(res => {
+                const d = res.data || {};
+                if (d.code === 200) {
+                    window.antd.message.success(d.msg || '提交成功');
+                    this.applyVisible = false;
+                    this.searchList();
+                } else {
+                    window.antd.message.error(d.msg || '提交失败');
+                }
+            }).catch(() => {
+                window.antd.message.error('提交失败，请检查网络');
+            }).finally(() => {
+                this.submitting = false;
+            });
+        },
+
+        /* ==================== 阅读 / 审批页 ==================== */
+        /**
+         * 打开废止申请阅读页
+         *
+         * 与「文档起草」审批同一形态：先看到文件正文，再在右上角签名审批，
+         * 不允许在看不到内容的情况下直接点通过。
+         */
+        openDetail(abolishId) {
+            this.detailVisible = true;
+            this.detailLoading = true;
+            this.readerTab = 'content';
+            this.detail = { abolish: null, items: [], task: null, can_approve: false, sign_info: {}, docs: [], progress: null };
+            this.resetPreview();
+
+            axios.get('/dms/doc_abolish/getTask', { params: { abolish_id: abolishId } }).then(res => {
+                const d = res.data || {};
+                if (d.code === 200) {
+                    this.detail = d.data;
+                    // 默认预览主文件
+                    const docs = d.data.docs || [];
+                    const main = docs.find(x => x.is_main === 1) || docs[0];
+                    if (main) {
+                        this.previewDocId = main.draft_id;
+                        this.initPreview(main);
+                    }
+                } else {
+                    window.antd.message.error(d.msg || '加载详情失败');
+                }
+            }).catch(() => {
+                window.antd.message.error('加载详情失败，请检查网络');
+            }).finally(() => {
+                this.detailLoading = false;
+            });
+        },
+
+        closeDetail() {
+            this.detailVisible = false;
+            this.resetPreview();
+        },
+
+        openApprove(item) {
+            this.openDetail(item.id);
+        },
+
+        /** 当前正在预览的文件（计算属性 previewDoc 见 window.appConfig.computed） */
+
+        /**
+         * 生成「已废止」圆形红章（Canvas → DataURL）
+         *
+         * 用 Canvas 而不是纯 CSS 绘制：
+         *   传统废止章是「外圈圆环 + 内圈细线 + 中文字」的印章样式，
+         *   纯 CSS 很难还原内圈与文字的排版；Canvas 一次绘制即可得到透明背景图，
+         *   叠加在 iframe 上等同于盖章水印，且不遮挡正文阅读。
+         */
+        buildAbolishStamp() {
+            try {
+                var size = 256;
+                var canvas = document.createElement('canvas');
+                canvas.width = size;
+                canvas.height = size;
+                var ctx = canvas.getContext('2d');
+                var c = size / 2;
+                var RED = '#cf1322';
+
+                ctx.clearRect(0, 0, size, size);
+                ctx.strokeStyle = RED;
+                ctx.fillStyle = RED;
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+
+                // 外圈粗圆环
+                ctx.lineWidth = 10;
+                ctx.beginPath();
+                ctx.arc(c, c, c - 14, 0, Math.PI * 2);
+                ctx.stroke();
+
+                // 内圈细圆环
+                ctx.lineWidth = 2.5;
+                ctx.beginPath();
+                ctx.arc(c, c, c - 34, 0, Math.PI * 2);
+                ctx.stroke();
+
+                // 上方小字：文件全生命周期管理系统
+                ctx.font = '600 15px "Microsoft YaHei", sans-serif';
+                ctx.fillText('文件全生命周期', c, 62);
+                ctx.fillText('管 理 系 统', c, 84);
+
+                // 中部主字：已废止（三字横排更紧凑醒目）
+                ctx.font = 'bold 54px "Microsoft YaHei", sans-serif';
+                ctx.fillText('已废止', c, c + 16);
+
+                // 下方英文：ABOLISHED
+                ctx.font = 'bold 15px Arial, sans-serif';
+                ctx.fillText('A B O L I S H E D', c, c + 66);
+
+                this.stampDataUrl = canvas.toDataURL('image/png');
+            } catch (e) {
+                // Canvas 不可用时退回纯文字徽章，保证不因徽章失败影响预览
+                this.stampDataUrl = '';
+            }
+        },
+
+        resetPreview() {
+            this.previewDocId = 0;
+            this.docReady = false;
+            this.docLoading = false;
+            this.collaboraUrl = '';
+            this.iframeKey++;
+        },
+
+        /**
+         * 初始化正文预览
+         *
+         * 复用 GxP 详情页同一条链路：先 POST createWorkCopy 生成工作副本，
+         * 再用 Collabora 以只读模式（readonly=1）渲染 iframe。
+         */
+        initPreview(doc) {
+            if (!doc || !doc.has_file) {
+                this.docLoading = false;
+                this.docReady = false;
+                return;
+            }
+            this.docLoading = true;
+            this.docLoadingText = '正在准备文档预览...';
+            this.docReady = false;
+
+            axios.post('/dms/doc_draft/createWorkCopy', { draft_id: doc.draft_id }, { timeout: 60000 })
+                .then(res => {
+                    const d = res.data || {};
+                    if (d.code === 200 && d.data) {
+                        this.buildCollaboraUrl(doc.draft_id);
+                        this.docReady = true;
+                    } else {
+                        this.docLoading = false;
+                        this.docReady = false;
+                        window.antd.message.warning('无法准备文档预览：' + (d.msg || '未知错误'));
+                    }
+                })
+                .catch(() => {
+                    this.docLoading = false;
+                    this.docReady = false;
+                    window.antd.message.error('文档预览准备失败');
+                });
+        },
+
+        /** 构建 Collabora 只读预览地址 */
+        buildCollaboraUrl(draftId) {
+            // ★ WOPI 主机必须容器内可达，与 GxP 详情页保持同一口径
+            var collaboraHost = 'http://localhost:9980';
+            var wopiHost = window.WOPI_HOST || 'host.docker.internal';
+            var wopiPort = window.location.port || '8085';
+            var wopiSrcUrl = 'http://' + wopiHost + ':' + wopiPort + '/wopi/handleDocDraft/' + draftId + '?readonly=1';
+            this.collaboraUrl = collaboraHost + '/browser/dist/cool.html?WOPISrc=' + encodeURIComponent(wopiSrcUrl) + '&lang=zh-CN';
+            this.iframeKey++;
+            this.docLoading = false;
+        },
+
+        onPreviewDocChange() {
+            const doc = this.previewDoc;
+            this.docReady = false;
+            this.collaboraUrl = '';
+            this.iframeKey++;
+            if (doc) {
+                this.initPreview(doc);
+            }
+        },
+
+        reloadPreview() {
+            const doc = this.previewDoc;
+            if (doc) {
+                this.initPreview(doc);
+            }
+        },
+
+        /** 从「废止文件」页跳转到该文件的正文预览 */
+        previewDocFromList(d) {
+            this.previewDocId = d.draft_id;
+            this.readerTab = 'content';
+            this.initPreview(d);
+        },
+
+        /** 下载已被禁用：废止中的文件只允许在线预览 */
+        downloadAttachment() {
+            if (window.antd && window.antd.message) {
+                window.antd.message.warning('废止中的文件不允许下载，请在「文件正文」页在线预览');
+            }
+        },
+
+        formatSize(bytes) {
+            if (!bytes || bytes <= 0) return '-';
+            var units = ['B', 'KB', 'MB', 'GB'];
+            var idx = 0;
+            var size = bytes;
+            while (size >= 1024 && idx < units.length - 1) { size /= 1024; idx++; }
+            return size.toFixed(idx === 0 ? 0 : 1) + ' ' + units[idx];
+        },
+
+        /* ==================== 审批意见弹窗 ==================== */
+        openOpinion(mode) {
+            if (!this.detail.task) {
+                window.antd.message.warning('当前没有您可处理的审批任务');
+                return;
+            }
+            this.opinionModal = {
+                visible: true,
+                mode: mode,
+                title: mode === 'reject' ? '退回废止申请' : '审批通过',
+                opinion: '',
+                sign_password: '',
+                signDeclared: false,
+                submitting: false
+            };
+            this.pwdVisible = false;
+        },
+
+        closeOpinion() {
+            if (this.opinionModal.submitting) return;
+            this.opinionModal.visible = false;
+            this.opinionModal.sign_password = '';
+            this.opinionModal.signDeclared = false;
+        },
+
+        /** 签名并通过 / 退回 */
+        confirmOpinion() {
+            const m = this.opinionModal;
+            if (m.submitting || this.approving) return;
+            if (!this.detail.task) {
+                window.antd.message.warning('当前没有您可处理的审批任务');
+                return;
+            }
+            if (m.mode === 'reject' && !(m.opinion || '').trim()) {
+                window.antd.message.warning('退回必须填写原因');
+                return;
+            }
+            if (!(m.sign_password || '').trim()) {
+                window.antd.message.warning('请输入登录密码以完成电子签名');
+                return;
+            }
+            if (!m.signDeclared) {
+                window.antd.message.warning('请先勾选电子签名声明');
+                return;
+            }
+
+            m.submitting = true;
+            this.approving = true;
+
+            axios.post('/dms/doc_abolish/approve', {
+                task_id: this.detail.task.id,
+                action: m.mode,
+                opinion: m.opinion,
+                sign_password: m.sign_password
+            }).then(res => {
+                const d = res.data || {};
+                if (d.code === 200) {
+                    window.antd.message.success(d.msg || '处理成功');
+                    m.visible = false;
+                    // 还有下一节点时保留下钻，刷新阅读页看到最新进度
+                    this.openDetail(this.detail.abolish.id);
+                    this.loadList();
+                } else {
+                    window.antd.message.error(d.msg || '处理失败');
+                }
+            }).catch(() => {
+                window.antd.message.error('处理失败，请检查网络');
+            }).finally(() => {
+                m.submitting = false;
+                this.approving = false;
+            });
+        },
+
+        /** 从阅读页直接打开回收 */
+        openRecycleFromDetail() {
+            const a = this.detail && this.detail.abolish;
+            if (!a) return;
+            this.openRecycle(a);
+        },
+
+        /* ==================== 回收 ==================== */
+        openRecycle(item) {
+            if (!item || !item.id) return;
+            this.recycleVisible = true;
+            this.recycleBarcode = '';
+            this.recycleInfo = {
+                has_sign: false, total_count: 0, recycled_count: 0, pending_count: 0,
+                all_done: false, record: {}, items: [], recycle_logs: []
+            };
+            this.loadRecycleInfo(item.id, item.draft_id);
+        },
+
+        loadRecycleInfo(abolishId, draftId) {
+            this.recycleLoading = true;
+            axios.get('/dms/doc_abolish/recycleInfo', {
+                params: { abolish_id: abolishId, draft_id: draftId || 0 }
+            }).then(res => {
+                const d = res.data || {};
+                if (d.code === 200) {
+                    this.recycleInfo = d.data;
+                } else {
+                    window.antd.message.error(d.msg || '回收信息加载失败');
+                }
+            }).catch(() => {
+                window.antd.message.error('回收信息加载失败，请检查网络');
+            }).finally(() => {
+                this.recycleLoading = false;
+            });
+        },
+
+        switchRecycleDoc(it) {
+            this.recycleBarcode = '';
+            this.loadRecycleInfo(this.recycleInfo.abolish_id, it.draft_id);
+        },
+
+        closeRecycle() {
+            this.recycleVisible = false;
+            this.recycleBarcode = '';
+        },
+
+        submitRecycle() {
+            if (this.recycleSubmitting) return;
+            const info = this.recycleInfo || {};
+            if (!info.record || !info.record.id) return;
+
+            const barcode = (this.recycleBarcode || '').trim();
+            if (!barcode) {
+                window.antd.message.warning('请扫码或输入条码 / 页码');
+                return;
+            }
+
+            this.recycleSubmitting = true;
+            axios.post('/dms/doc_abolish/recycle', {
+                abolish_id: info.abolish_id,
+                draft_id: info.record.id,
+                barcode: barcode
+            }).then(res => {
+                const d = res.data || {};
+                if (d.code === 200) {
+                    window.antd.message.success(d.msg || '回收成功');
+                    this.recycleBarcode = '';
+                    this.loadRecycleInfo(info.abolish_id, info.record.id);
+                    this.loadList();
+                } else {
+                    window.antd.message.error(d.msg || '回收失败');
+                }
+            }).catch(() => {
+                window.antd.message.error('回收失败，请检查网络');
+            }).finally(() => {
+                this.recycleSubmitting = false;
+            });
+        }
+    });
+
+    /* 计算属性 */
+    window.appConfig.computed = Object.assign(window.appConfig.computed || {}, {
+        totalPages() {
+            return Math.ceil(this.pagination.total / this.pagination.pageSize);
+        },
+        visiblePages() {
+            const current = this.pagination.current;
+            const total = this.totalPages;
+            const pages = [];
+            let start = Math.max(1, current - 2);
+            let end = Math.min(total, start + 4);
+            if (end - start < 4) {
+                start = Math.max(1, end - 4);
+            }
+            for (let i = start; i <= end; i++) {
+                pages.push(i);
+            }
+            return pages;
+        },
+        /**
+         * 当前正在预览的文件
+         *
+         * 放在 computed 而不是 methods：模板里要直接拿对象本身判断
+         * （v-if="previewDoc"），写进 methods 会被当成永真的函数引用，
+         * 导致徽章在「没有预览文件」时也被渲染出来。
+         */
+        previewDoc() {
+            const docs = (this.detail && this.detail.docs) || [];
+            return docs.find(x => x.draft_id === this.previewDocId) || null;
+        }
+    });
+
+    // 页面加载
+    window.appConfig.mounted = function () {
+        // 废止徽章只需绘制一次（透明背景 PNG），后续预览直接复用
+        this.buildAbolishStamp();
+        this.loadTypes();
+        this.loadList();
+    };
+})();
+</script>
+{/block}

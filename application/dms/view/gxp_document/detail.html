@@ -1,0 +1,1794 @@
+{extend name="common/layout" /}
+
+{block name="title"}文档详情 - 文件全生命周期管理系统{/block}
+
+{block name="current_top_menu"}file_lifecycle{/block}
+
+{block name="current_menu"}gxp_document{/block}
+
+{block name="css"}
+<style>
+/* =============================================
+   GxP文档详情页样式
+   ============================================= */
+
+.detail-page { padding: 20px; width: 100%; }
+
+/* 页面头部 */
+.detail-page-header {
+    display: flex; align-items: center; gap: 16px;
+    padding: 16px 24px; background: #fff; border-radius: 8px;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.06); margin-bottom: 16px;
+}
+.back-btn {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 7px 16px; background: #fff; color: #666;
+    border: 1px solid #d9d9d9; border-radius: 6px;
+    cursor: pointer; font-size: 14px; transition: all 0.2s;
+    text-decoration: none;
+}
+.back-btn:hover { border-color: #CC0E3A; color: #CC0E3A; }
+.detail-page-title { flex: 1; }
+.detail-page-title h2 { margin: 0; font-size: 18px; font-weight: 600; color: #333; }
+.detail-page-title .doc-code { font-size: 13px; color: #999; margin-top: 4px; }
+.detail-page-actions { display: flex; gap: 8px; }
+.action-btn {
+    display: inline-flex; align-items: center; gap: 4px; padding: 7px 16px;
+    border: 1px solid #d9d9d9; border-radius: 6px; background: #fff; cursor: pointer;
+    font-size: 13px; transition: all 0.2s; text-decoration: none;
+}
+.action-btn:hover { border-color: #CC0E3A; color: #CC0E3A; }
+.action-btn-primary { background: #CC0E3A; color: #fff; border-color: #CC0E3A; }
+.action-btn-primary:hover { background: #a00b2f; border-color: #a00b2f; color: #fff; }
+
+/* 状态标签 */
+.status-tag { display: inline-block; padding: 2px 8px; border-radius: 4px; font-size: 12px; line-height: 1.6; }
+.status-effective { background: #f6ffed; color: #389e0d; font-weight: 600; border: 1px solid #b7eb8f; }
+.status-draft { background: #f5f5f5; color: #999; border: 1px solid #d9d9d9; }
+.status-saved { background: #e6f7ff; color: #1890ff; border: 1px solid #91d5ff; }
+.status-pending_submit, .status-pending_review { background: #fff7e6; color: #fa8c16; border: 1px solid #ffd591; }
+.status-reviewing { background: #e6f7ff; color: #1890ff; border: 1px solid #91d5ff; }
+.status-approved { background: #f6ffed; color: #52c41a; border: 1px solid #b7eb8f; }
+.status-withdrawn { background: #f9f0ff; color: #722ed1; border: 1px solid #d3adf7; }
+.status-rejected { background: #fff2f0; color: #ff4d4f; border: 1px solid #ffa39e; }
+
+/* 密级标签 */
+.security-tag { display: inline-block; padding: 1px 6px; border-radius: 3px; font-size: 11px; }
+.security-public { background: #f6ffed; color: #52c41a; }
+.security-internal { background: #e6f7ff; color: #1890ff; }
+.security-controlled { background: #fff7e6; color: #fa8c16; }
+.security-confidential { background: #fff2f0; color: #ff4d4f; }
+.security-top_secret { background: #fff2f0; color: #cf1322; font-weight: 600; }
+
+/* 详情内容卡片 */
+.detail-card {
+    background: #fff; border-radius: 8px;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.06); overflow: hidden;
+}
+
+/* Tab切换 */
+.detail-tabs {
+    display: flex; border-bottom: 2px solid #f0f0f0;
+    padding: 0 24px; background: #fafafa;
+}
+.detail-tab {
+    padding: 12px 20px; font-size: 14px; cursor: pointer;
+    border-bottom: 2px solid transparent; margin-bottom: -2px;
+    transition: all 0.2s; white-space: nowrap; color: #666;
+}
+.detail-tab:hover { color: #CC0E3A; }
+.detail-tab.active { color: #CC0E3A; border-bottom-color: #CC0E3A; font-weight: 500; }
+
+/* Tab内容 */
+.detail-tab-body { padding: 24px; }
+
+/* 基本信息（两列布局） */
+.detail-info-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px 32px; }
+.detail-info-item { display: flex; flex-direction: column; }
+.detail-info-item .info-label { font-size: 12px; color: #999; margin-bottom: 4px; font-weight: 500; }
+.detail-info-item .info-value { font-size: 14px; color: #333; font-weight: 500; padding: 6px 0; }
+.detail-info-item.full-width { grid-column: 1 / -1; }
+.detail-info-item .info-value .highlight { color: #CC0E3A; font-weight: 600; }
+
+/* 附件表格 */
+.attachment-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.attachment-table th, .attachment-table td {
+    padding: 10px 14px; border: 1px solid #f0f0f0; text-align: left;
+}
+.attachment-table th { background: #fafafa; font-weight: 600; color: #333; }
+.attachment-table tr:hover { background: #fafafa; }
+.file-icon {
+    display: inline-block; width: 28px; height: 28px; line-height: 28px;
+    text-align: center; border-radius: 4px; font-size: 11px; font-weight: 600;
+    color: #fff; margin-right: 8px; vertical-align: middle;
+}
+.file-icon.word { background: #2b579a; }
+.file-icon.excel { background: #217346; }
+.file-icon.ppt { background: #d24726; }
+.file-icon.pdf { background: #e5322d; }
+.file-icon.text { background: #666; }
+.file-icon.file { background: #999; }
+.op-link {
+    color: #CC0E3A; cursor: pointer; margin-right: 8px;
+    font-size: 13px; background: none; border: none; padding: 0; text-decoration: none;
+}
+.op-link:hover { text-decoration: underline; }
+
+/* 审批流程步骤 */
+.approval-steps { max-width: 700px; }
+.approval-step { display: flex; gap: 12px; margin-bottom: 0; }
+.approval-step-indicator { display: flex; flex-direction: column; align-items: center; flex-shrink: 0; }
+.approval-step-dot {
+    width: 32px; height: 32px; border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 13px; font-weight: 600; color: #fff;
+}
+.approval-step-dot.passed { background: #52c41a; }
+.approval-step-dot.pending { background: #fa8c16; }
+.approval-step-dot.rejected { background: #ff4d4f; }
+.approval-step-line { width: 2px; flex: 1; min-height: 24px; background: #f0f0f0; margin: 4px 0; }
+.approval-step-line.passed { background: #52c41a; }
+.approval-step-body { padding: 4px 0 24px; flex: 1; }
+.approval-step-title { font-size: 14px; font-weight: 500; color: #333; margin-bottom: 4px; }
+.approval-step-meta { font-size: 12px; color: #999; }
+.approval-step-opinion {
+    font-size: 13px; color: #666; margin-top: 6px;
+    padding: 8px 12px; background: #f9f9f9; border-radius: 4px;
+    border-left: 3px solid #CC0E3A;
+}
+
+/* 正文内容区 - Collabora 预览 */
+.detail-tab-body .doc-viewer-area {
+    position: relative;
+    background: #e8e8e8;
+    min-height: 600px;
+    height: calc(100vh - 300px);
+    border-radius: 4px;
+    overflow: hidden;
+    margin: -24px;
+}
+.detail-tab-body .doc-viewer-area iframe {
+    width: 100%;
+    height: 100%;
+    border: none;
+    min-height: 600px;
+}
+.doc-loading {
+    display: flex; flex-direction: column; align-items: center;
+    justify-content: center; height: 100%; min-height: 400px;
+    color: #666; gap: 12px;
+}
+.doc-loading .spinner {
+    width: 40px; height: 40px;
+    border: 3px solid #f3f3f3;
+    border-top: 3px solid #CC0E3A;
+    border-radius: 50%;
+    animation: docspin 1s linear infinite;
+}
+@keyframes docspin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+.doc-no-template {
+    display: flex; flex-direction: column; align-items: center;
+    justify-content: center; height: 100%; min-height: 400px;
+    color: #999; gap: 8px;
+}
+.doc-no-template .icon { font-size: 64px; margin-bottom: 16px; }
+
+/* 加载与空状态 */
+.loading-state { text-align: center; padding: 80px 0; color: #999; font-size: 14px; }
+.empty-data { text-align: center; padding: 60px 20px; color: #999; }
+.empty-data .empty-icon { font-size: 48px; margin-bottom: 12px; }
+.empty-data .empty-text { font-size: 14px; }
+
+/* 关联文件图谱 */
+.related-graph-wrapper {
+    position: relative;
+    width: 100%;
+    height: 600px;
+    background: #fafafa;
+    border-radius: 6px;
+    border: 1px solid #f0f0f0;
+    overflow: hidden;
+}
+.related-graph-toolbar {
+    position: absolute;
+    top: 12px;
+    right: 12px;
+    z-index: 10;
+    display: flex;
+    gap: 6px;
+}
+.related-graph-toolbar button {
+    padding: 4px 10px;
+    background: #fff;
+    border: 1px solid #d9d9d9;
+    border-radius: 4px;
+    cursor: pointer;
+    font-size: 12px;
+    color: #666;
+    transition: all 0.2s;
+}
+.related-graph-toolbar button:hover { border-color: #CC0E3A; color: #CC0E3A; }
+.graph-legend {
+    position: absolute;
+    bottom: 12px;
+    left: 12px;
+    z-index: 10;
+    background: rgba(255,255,255,0.92);
+    border-radius: 6px;
+    padding: 10px 14px;
+    border: 1px solid #f0f0f0;
+    font-size: 12px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    max-width: 500px;
+}
+.graph-legend-item { display: flex; align-items: center; gap: 5px; white-space: nowrap; }
+.graph-legend-dot {
+    display: inline-block;
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+}
+.graph-tooltip {
+    position: absolute;
+    background: rgba(0,0,0,0.8);
+    color: #fff;
+    padding: 8px 12px;
+    border-radius: 6px;
+    font-size: 12px;
+    pointer-events: none;
+    z-index: 100;
+    max-width: 260px;
+    line-height: 1.6;
+    display: none;
+}
+.graph-tooltip .tt-title { font-weight: 600; margin-bottom: 4px; font-size: 13px; }
+.graph-tooltip .tt-row { color: #ccc; }
+.graph-tooltip .tt-row span { color: #fff; }
+
+/* 关联文件 - 视图切换与分组列表 */
+.related-view-switch {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 14px;
+    align-items: center;
+}
+.related-view-switch button {
+    padding: 5px 14px;
+    background: #fff;
+    border: 1px solid #d9d9d9;
+    border-radius: 4px;
+    cursor: pointer;
+    font-size: 13px;
+    color: #666;
+    transition: all 0.2s;
+}
+.related-view-switch button.active {
+    background: #CC0E3A;
+    border-color: #CC0E3A;
+    color: #fff;
+}
+.related-group { margin-bottom: 20px; }
+.related-group-title {
+    font-size: 14px;
+    font-weight: 600;
+    color: #333;
+    margin-bottom: 8px;
+    padding-left: 8px;
+    border-left: 3px solid #CC0E3A;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+.related-group-title .rel-count {
+    font-size: 12px;
+    font-weight: normal;
+    color: #999;
+}
+.related-level-badge {
+    display: inline-block;
+    padding: 1px 8px;
+    border-radius: 10px;
+    font-size: 12px;
+    line-height: 18px;
+    white-space: nowrap;
+}
+.related-level-badge.parent { background: #e6f7ff; color: #1890ff; border: 1px solid #91d5ff; }
+.related-level-badge.child { background: #fff7e6; color: #fa8c16; border: 1px solid #ffd591; }
+.related-level-badge.reference { background: #f5f5f5; color: #999; border: 1px solid #d9d9d9; }
+.related-table {
+    width: 100%;
+    border-collapse: collapse;
+    background: #fff;
+    font-size: 13px;
+}
+.related-table th, .related-table td {
+    padding: 10px 12px;
+    text-align: left;
+    border-bottom: 1px solid #f0f0f0;
+}
+.related-table th {
+    background: #fafafa;
+    color: #666;
+    font-weight: 500;
+    font-size: 12px;
+}
+.related-table tbody tr:hover { background: #fffbfc; }
+.related-table .rel-link {
+    color: #CC0E3A;
+    cursor: pointer;
+    text-decoration: none;
+}
+.related-table .rel-link:hover { text-decoration: underline; }
+.related-table .rel-muted { color: #999; }
+
+
+/* 当前版本横幅 */
+.current-version-banner {
+    display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
+    padding: 12px 16px; margin-bottom: 16px;
+    background: #f0f5ff; border: 1px solid #adc6ff; border-radius: 6px;
+}
+.current-version-banner .cv-label {
+    background: #CC0E3A; color: #fff; padding: 2px 10px; border-radius: 4px;
+    font-size: 12px; font-weight: 600;
+}
+.current-version-banner .cv-version { font-size: 16px; font-weight: 700; color: #333; }
+.current-version-banner .cv-status { font-size: 12px; color: #389e0d; font-weight: 600; }
+.current-version-banner .cv-meta { font-size: 12px; color: #666; }
+
+/* 版本预览弹窗 */
+.version-preview-mask {
+    position: fixed; inset: 0; background: rgba(0,0,0,0.55);
+    z-index: 3000; display: flex; align-items: center; justify-content: center;
+    padding: 24px;
+}
+.version-preview-modal {
+    background: #fff; border-radius: 8px; width: 92%; height: 90%;
+    display: flex; flex-direction: column; overflow: hidden;
+    box-shadow: 0 8px 40px rgba(0,0,0,0.3);
+}
+.version-preview-header {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 12px 20px; background: #fafafa; border-bottom: 1px solid #e8e8e8;
+    font-size: 15px; font-weight: 600; color: #333; flex-shrink: 0;
+}
+.version-preview-header .vp-meta { font-size: 12px; color: #999; font-weight: 400; }
+.version-preview-close {
+    background: none; border: none; font-size: 26px; color: #999; cursor: pointer; line-height: 1;
+    padding: 0 4px;
+}
+.version-preview-close:hover { color: #CC0E3A; }
+.version-preview-body {
+    flex: 1; position: relative; background: #e8e8e8; overflow: hidden;
+}
+.version-preview-body iframe { width: 100%; height: 100%; border: none; display: block; }
+.version-preview-loading {
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    height: 100%; color: #666; gap: 12px;
+}
+.version-preview-loading .spinner {
+    width: 40px; height: 40px; border: 3px solid #f3f3f3; border-top: 3px solid #CC0E3A;
+    border-radius: 50%; animation: docspin 1s linear infinite;
+}
+
+/* =============================================
+   文件外部分享（分享 / 复制链接）
+   ============================================= */
+.action-btn-share { border-color: #CC0E3A; color: #CC0E3A; }
+.action-btn-share:hover { background: #CC0E3A; color: #fff; }
+.action-btn[disabled] { opacity: .6; cursor: not-allowed; }
+.share-state-tag {
+    display: inline-flex; align-items: center; padding: 3px 10px; border-radius: 12px;
+    font-size: 12px; white-space: nowrap;
+}
+.share-state-applying { background: #fffbe6; color: #d48806; border: 1px solid #ffe58f; }
+.share-state-rejected { background: #fff1f0; color: #cf1322; border: 1px solid #ffa39e; }
+.share-state-expired  { background: #fafafa; color: #999; border: 1px solid #e8e8e8; }
+.share-state-used     { background: #f0f5ff; color: #2f54eb; border: 1px solid #adc6ff; }
+
+.share-modal-mask {
+    position: fixed; inset: 0; background: rgba(0,0,0,0.45); z-index: 1200;
+    display: flex; align-items: center; justify-content: center; padding: 20px;
+}
+.share-modal {
+    background: #fff; border-radius: 10px; width: 100%; max-width: 560px;
+    box-shadow: 0 12px 48px rgba(0,0,0,0.25); overflow: hidden;
+}
+.share-modal-header {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 16px 22px; border-bottom: 1px solid #f0f0f0;
+    font-size: 16px; font-weight: 600; color: #333;
+}
+.share-modal-close { background: none; border: none; font-size: 24px; color: #999; cursor: pointer; line-height: 1; }
+.share-modal-close:hover { color: #CC0E3A; }
+.share-modal-body { padding: 20px 22px; max-height: 62vh; overflow-y: auto; }
+.share-modal-footer { padding: 14px 22px; border-top: 1px solid #f0f0f0; display: flex; gap: 10px; justify-content: flex-end; }
+
+.share-doc { font-size: 13px; color: #666; background: #fafafa; border-radius: 8px; padding: 12px 14px; line-height: 1.9; }
+.share-doc b { color: #333; }
+.share-tip { margin-top: 14px; font-size: 13px; color: #666; line-height: 1.9; }
+.share-tip ol { margin: 8px 0 0; padding-left: 20px; }
+.share-tip li { margin-bottom: 4px; }
+.share-warn { margin-top: 14px; font-size: 12px; color: #fa8c16; background: #fffbe6; border: 1px solid #ffe58f; border-radius: 8px; padding: 10px 14px; line-height: 1.8; }
+.share-textarea {
+    width: 100%; margin-top: 12px; min-height: 120px; padding: 12px 14px; font-size: 13px;
+    border: 1px solid #d9d9d9; border-radius: 8px; line-height: 1.9; resize: vertical;
+    font-family: inherit; color: #333; background: #fcfcfc;
+}
+.share-textarea:focus { outline: none; border-color: #CC0E3A; box-shadow: 0 0 0 2px rgba(204,14,58,.08); }
+.share-link-line { margin-top: 12px; font-size: 12px; color: #999; word-break: break-all; line-height: 1.8; }
+.share-link-line a { color: #CC0E3A; text-decoration: none; }
+.btn-plain {
+    padding: 7px 16px; border: 1px solid #d9d9d9; border-radius: 6px; background: #fff;
+    cursor: pointer; font-size: 13px; transition: all .2s;
+}
+.btn-plain:hover { border-color: #CC0E3A; color: #CC0E3A; }
+.btn-solid {
+    padding: 7px 16px; border: 1px solid #CC0E3A; border-radius: 6px; background: #CC0E3A;
+    color: #fff; cursor: pointer; font-size: 13px; transition: all .2s;
+}
+.btn-solid:hover { background: #a00b2f; border-color: #a00b2f; }
+.btn-solid[disabled], .btn-plain[disabled] { opacity: .6; cursor: not-allowed; }
+/* 分享审批表单 */
+.share-approve-box { margin-top: 16px; padding: 14px; border: 1px dashed #ffa39e; border-radius: 8px; background: #fff8f8; }
+.share-approve-box .sa-title { font-size: 13px; font-weight: 600; color: #cf1322; margin-bottom: 10px; }
+.share-approve-box textarea {
+    width: 100%; padding: 8px 10px; border: 1px solid #d9d9d9; border-radius: 6px;
+    font-size: 13px; font-family: inherit; resize: vertical; min-height: 60px;
+}
+.share-approve-btns { display: flex; gap: 10px; margin-top: 10px; justify-content: flex-end; }
+</style>
+{/block}
+
+{block name="content"}
+<div class="detail-page">
+    <!-- 页面头部 -->
+    <div class="detail-page-header">
+        <a class="back-btn" href="/dms/gxp_document/index">← 返回列表</a>
+        <div class="detail-page-title">
+            <h2>📄 {{ docInfo.doc_name || '文档详情' }}</h2>
+            <div class="doc-code">{{ docInfo.doc_code || '' }} · 版本 {{ docInfo.doc_version || '' }}</div>
+        </div>
+        <div class="detail-page-actions">
+            <span class="status-tag status-effective">已生效</span>
+            <button class="action-btn" @click="printDetail" title="打印">
+                <span>🖨️</span> 打印
+            </button>
+            <!-- 分享：审批通过后上传七牛云，按钮变为「复制链接」 -->
+            <!-- 审批中也可点击（打开进度弹窗，审批人可直接在这里处理） -->
+            <button class="action-btn" v-if="!share.can_copy"
+                    :class="{'action-btn-share': share.status !== 'applying'}"
+                    @click="onShareClick"
+                    :title="shareButtonTitle">
+                <span>{{ share.status === 'applying' ? '⏳' : '🔗' }}</span>
+                {{ share.status === 'applying' ? '分享审批中' : '分享' }}
+            </button>
+            <button class="action-btn action-btn-share" v-else
+                    @click="copyShareLink" title="复制分享链接与提取密码">
+                <span>📋</span> 复制链接
+            </button>
+            <span class="share-state-tag" v-if="share.status && share.status !== 'idle' && share.status !== 'ready'"
+                  :class="'share-state-' + share.status">{{ share.status_text }}</span>
+        </div>
+    </div>
+
+    <!-- 加载中 -->
+    <div v-if="loading" class="loading-state">⏳ 正在加载文档详情...</div>
+
+    <!-- 详情内容 -->
+    <div class="detail-card" v-if="!loading">
+        <!-- Tab切换 -->
+        <div class="detail-tabs">
+            <div class="detail-tab" :class="{active: activeTab === 'basic'}" @click="activeTab = 'basic'">基本信息</div>
+            <div class="detail-tab" :class="{active: activeTab === 'content'}" @click="activeTab = 'content'; $nextTick(() => { if(activeTab === 'content' && !docViewerInitialized) initDocViewer(); })">正文内容</div>
+            <div class="detail-tab" :class="{active: activeTab === 'related'}" @click="activeTab = 'related'; $nextTick(() => initRelatedGraph())">关联文件</div>
+            <div class="detail-tab" :class="{active: activeTab === 'attachments'}" @click="activeTab = 'attachments'">附件列表</div>
+            <div class="detail-tab" :class="{active: activeTab === 'approval'}" @click="activeTab = 'approval'">审批记录</div>
+            <div class="detail-tab" :class="{active: activeTab === 'versions'}" @click="activeTab = 'versions'">版本历史</div>
+        </div>
+
+        <!-- ======== 基本信息 Tab ======== -->
+        <div class="detail-tab-body" v-if="activeTab === 'basic'">
+            <div class="detail-info-grid">
+                <div class="detail-info-item">
+                    <span class="info-label">文档编号</span>
+                    <span class="info-value">{{ docInfo.doc_code || '-' }}</span>
+                </div>
+                <div class="detail-info-item">
+                    <span class="info-label">文档名称</span>
+                    <span class="info-value">{{ docInfo.doc_name || '-' }}</span>
+                </div>
+                <div class="detail-info-item">
+                    <span class="info-label">文档版本</span>
+                    <span class="info-value">{{ docInfo.doc_version || '-' }}</span>
+                </div>
+                <div class="detail-info-item">
+                    <span class="info-label">文档分类</span>
+                    <span class="info-value">{{ docInfo.category_name || '-' }}</span>
+                </div>
+                <div class="detail-info-item">
+                    <span class="info-label">文档类型</span>
+                    <span class="info-value">{{ docInfo.doc_type || '-' }}</span>
+                </div>
+                <div class="detail-info-item">
+                    <span class="info-label">文件密级</span>
+                    <span class="info-value">
+                        <span class="security-tag" :class="'security-' + docInfo.security_level">{{ docInfo.security_level_text }}</span>
+                    </span>
+                </div>
+                <div class="detail-info-item">
+                    <span class="info-label">生效日期</span>
+                    <span class="info-value">{{ docInfo.expected_effect_date || '-' }}</span>
+                </div>
+                <div class="detail-info-item">
+                    <span class="info-label">文档状态</span>
+                    <span class="info-value"><span class="status-tag status-effective">已生效</span></span>
+                </div>
+                <div class="detail-info-item">
+                    <span class="info-label">起草人</span>
+                    <span class="info-value">{{ docInfo.drafter_name || '-' }}</span>
+                </div>
+                <div class="detail-info-item">
+                    <span class="info-label">起草部门</span>
+                    <span class="info-value">{{ docInfo.drafter_dept_name || '-' }}</span>
+                </div>
+                <div class="detail-info-item">
+                    <span class="info-label">所属部门</span>
+                    <span class="info-value">{{ docInfo.owner_dept_name || '-' }}</span>
+                </div>
+                <div class="detail-info-item">
+                    <span class="info-label">文件负责人</span>
+                    <span class="info-value">{{ docInfo.doc_owner || '-' }}</span>
+                </div>
+                <div class="detail-info-item">
+                    <span class="info-label">创建方式</span>
+                    <span class="info-value">{{ docInfo.create_method || '-' }}</span>
+                </div>
+                <div class="detail-info-item">
+                    <span class="info-label">创建时间</span>
+                    <span class="info-value">{{ docInfo.create_time || '-' }}</span>
+                </div>
+                <div class="detail-info-item" v-if="docInfo.apply_dept">
+                    <span class="info-label">适用部门</span>
+                    <span class="info-value">{{ docInfo.apply_dept }}</span>
+                </div>
+                <div class="detail-info-item" v-if="docInfo.apply_position">
+                    <span class="info-label">适用岗位</span>
+                    <span class="info-value">{{ docInfo.apply_position }}</span>
+                </div>
+                <div class="detail-info-item full-width" v-if="docInfo.doc_purpose">
+                    <span class="info-label">文件目的</span>
+                    <span class="info-value">{{ docInfo.doc_purpose }}</span>
+                </div>
+                <div class="detail-info-item full-width" v-if="docInfo.apply_scope">
+                    <span class="info-label">适用范围</span>
+                    <span class="info-value">{{ docInfo.apply_scope }}</span>
+                </div>
+                <div class="detail-info-item full-width" v-if="docInfo.keywords">
+                    <span class="info-label">关键词</span>
+                    <span class="info-value">{{ docInfo.keywords }}</span>
+                </div>
+                <div class="detail-info-item full-width" v-if="docInfo.remark">
+                    <span class="info-label">备注</span>
+                    <span class="info-value">{{ docInfo.remark }}</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- ======== 正文内容 Tab ======== -->
+        <div class="detail-tab-body" v-if="activeTab === 'content'">
+            <div class="doc-viewer-area">
+                <!-- 加载中 -->
+                <div v-if="docLoading" class="doc-loading">
+                    <div class="spinner"></div>
+                    <div>{{ docLoadingText }}</div>
+                </div>
+                <!-- 无文档文件 -->
+                <div v-else-if="!docReady" class="doc-no-template">
+                    <div class="icon">📄</div>
+                    <div style="font-size:16px;margin-bottom:8px;">暂无可预览的文档</div>
+                    <div v-if="docInfo.attachments && docInfo.attachments.length > 0">
+                        <a class="op-link" @click="activeTab = 'attachments'" style="font-size: 14px;">👉 跳转到附件列表</a>
+                    </div>
+                </div>
+                <!-- Collabora 预览 iframe -->
+                <iframe v-show="docReady" :src="collaboraUrl" :key="iframeKey"
+                        ref="docIframe" @load="onDocLoad"></iframe>
+            </div>
+        </div>
+
+        <!-- ======== 关联文件 Tab（列表 + 图谱） ======== -->
+        <div class="detail-tab-body" v-if="activeTab === 'related'">
+            <div v-if="relatedGraphLoading" class="loading-state">⏳ 正在加载关联文件...</div>
+            <div v-else-if="relatedGraphEmpty" class="empty-data">
+                <div class="empty-icon">🔗</div>
+                <div class="empty-text">暂无关联文件</div>
+            </div>
+            <div v-else>
+                <!-- 视图切换 -->
+                <div class="related-view-switch">
+                    <button :class="{active: relatedView === 'list'}" @click="switchRelatedView('list')">📋 列表</button>
+                    <button :class="{active: relatedView === 'graph'}" @click="switchRelatedView('graph')">🕸 图谱</button>
+                </div>
+
+                <!-- 视图一：按上下级分组的列表 -->
+                <div v-if="relatedView === 'list'">
+                    <div class="related-group" v-for="group in relatedGroups" :key="group.level" v-show="group.items.length > 0">
+                        <div class="related-group-title">
+                            <span>{{ group.icon }} {{ group.title }}</span>
+                            <span class="rel-count">共 {{ group.items.length }} 个</span>
+                        </div>
+                        <table class="related-table">
+                            <thead>
+                                <tr>
+                                    <th style="width: 18%;">文件编号</th>
+                                    <th style="width: 30%;">文件名称</th>
+                                    <th style="width: 10%;">版本</th>
+                                    <th style="width: 14%;">生效时间</th>
+                                    <th style="width: 12%;">关系</th>
+                                    <th style="width: 16%;">状态</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr v-for="doc in group.items" :key="doc.id">
+                                    <td>
+                                        <a class="rel-link" v-if="doc.docId" @click="openRelatedDoc(doc)">{{ doc.docCode || '-' }}</a>
+                                        <span class="rel-muted" v-else>{{ doc.docCode || '-' }}</span>
+                                    </td>
+                                    <td>
+                                        <a class="rel-link" v-if="doc.docId" @click="openRelatedDoc(doc)">{{ doc.fullLabel || doc.label || '-' }}</a>
+                                        <span class="rel-muted" v-else>{{ doc.fullLabel || doc.label || '-' }}</span>
+                                    </td>
+                                    <td>{{ doc.version || '-' }}</td>
+                                    <td>{{ doc.effectDate || '-' }}</td>
+                                    <td>
+                                        <span class="related-level-badge" :class="doc.relateLevel || 'reference'">
+                                            {{ doc.relateLevelText || '参考' }}
+                                        </span>
+                                    </td>
+                                    <td class="rel-muted">{{ doc.statusText || '-' }}</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <!-- 视图二：图谱 -->
+                <div v-else class="related-graph-wrapper">
+                    <div class="related-graph-toolbar">
+                        <button @click="zoomGraphIn" title="放大">🔍+</button>
+                        <button @click="zoomGraphOut" title="缩小">🔍−</button>
+                        <button @click="fitGraphView" title="适应画布">⊞ 适应</button>
+                        <button @click="reloadRelatedGraph" title="刷新">🔄 刷新</button>
+                    </div>
+                    <div id="relatedGraphContainer" style="width:100%;height:100%;"></div>
+                    <div class="graph-legend" v-if="relatedGraphData.nodes && relatedGraphData.nodes.length > 0">
+                        <div class="graph-legend-item">
+                            <span class="graph-legend-dot" style="background:#CC0E3A;"></span> 当前文件
+                        </div>
+                        <div class="graph-legend-item">
+                            <span class="graph-legend-dot" style="background:#1890ff;"></span> 上级文件
+                        </div>
+                        <div class="graph-legend-item">
+                            <span class="graph-legend-dot" style="background:#fa8c16;"></span> 下级文件
+                        </div>
+                        <div class="graph-legend-item">
+                            <span class="graph-legend-dot" style="background:#999;"></span> 参考文件
+                        </div>
+                    </div>
+                    <div class="graph-tooltip" ref="graphTooltip"></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ======== 附件列表 Tab ======== -->
+        <div class="detail-tab-body" v-if="activeTab === 'attachments'">
+            <table class="attachment-table" v-if="docInfo.attachments && docInfo.attachments.length > 0">
+                <thead>
+                    <tr>
+                        <th style="width:30%">附件名称</th>
+                        <th style="width:12%">附件分类</th>
+                        <th style="width:10%">文件格式</th>
+                        <th style="width:10%">文件大小</th>
+                        <th style="width:10%">版本</th>
+                        <th style="width:14%">上传时间</th>
+                        <th style="width:14%">操作</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr v-for="att in docInfo.attachments" :key="att.id">
+                        <td>
+                            <span class="file-icon" :class="getFileIconClass(att.file_extension)">{{ (att.file_extension || '?').toUpperCase().substring(0,4) }}</span>
+                            {{ att.attachment_name || att.original_filename }}
+                        </td>
+                        <td>{{ att.attachment_type || '-' }}</td>
+                        <td>{{ att.file_extension || '-' }}</td>
+                        <td>{{ formatFileSize(att.file_size) }}</td>
+                        <td>{{ att.version || '-' }}</td>
+                        <td>{{ att.create_time || '-' }}</td>
+                        <td>
+                            <a class="op-link" @click="downloadAttachment(att.id)">下载</a>
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+            <div v-else class="empty-data">
+                <div class="empty-icon">📎</div>
+                <div class="empty-text">暂无附件</div>
+            </div>
+        </div>
+
+        <!-- ======== 审批记录 Tab ======== -->
+        <div class="detail-tab-body" v-if="activeTab === 'approval'">
+            <div class="approval-steps" v-if="docInfo.approval_tasks && docInfo.approval_tasks.length > 0">
+                <div class="approval-step" v-for="(task, idx) in docInfo.approval_tasks" :key="task.id">
+                    <div class="approval-step-indicator">
+                        <div class="approval-step-dot" :class="task.status">
+                            <template v-if="task.status === 'passed'">✓</template>
+                            <template v-else-if="task.status === 'rejected'">✕</template>
+                            <template v-else>{{ idx + 1 }}</template>
+                        </div>
+                        <div class="approval-step-line" :class="{passed: task.status === 'passed'}" v-if="idx < docInfo.approval_tasks.length - 1"></div>
+                    </div>
+                    <div class="approval-step-body">
+                        <div class="approval-step-title">{{ task.node_name || ('步骤 ' + (idx + 1)) }}</div>
+                        <div class="approval-step-meta">
+                            处理人：{{ task.handler_name || '-' }}
+                            <template v-if="task.handle_time"> | 处理时间：{{ task.handle_time }}</template>
+                            <template v-if="task.status === 'passed'"> | 状态：<span style="color:#52c41a">已通过</span></template>
+                            <template v-else-if="task.status === 'rejected'"> | 状态：<span style="color:#ff4d4f">已驳回</span></template>
+                            <template v-else> | 状态：<span style="color:#fa8c16">待处理</span></template>
+                        </div>
+                        <div class="approval-step-opinion" v-if="task.opinion">
+                            意见：{{ task.opinion }}
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div v-else class="empty-data">
+                <div class="empty-icon">✅</div>
+                <div class="empty-text">暂无审批记录</div>
+            </div>
+        </div>
+
+        <!-- ======== 版本历史 Tab ======== -->
+        <div class="detail-tab-body" v-if="activeTab === 'versions'">
+            <!-- 当前版本 -->
+            <div class="current-version-banner">
+                <span class="cv-label">当前版本</span>
+                <span class="cv-version">{{ docInfo.doc_version || '-' }}</span>
+                <span class="cv-status">已生效</span>
+                <span class="cv-meta">起草人：{{ docInfo.drafter_name || '-' }} · 生效日期：{{ docInfo.expected_effect_date || '-' }}</span>
+            </div>
+
+            <!-- 历史版本列表 -->
+            <table class="attachment-table" v-if="versionHistory.length > 0">
+                <thead>
+                    <tr>
+                        <th style="width:12%">版本号</th>
+                        <th style="width:12%">状态</th>
+                        <th style="width:14%">起草人</th>
+                        <th style="width:16%">生效日期</th>
+                        <th style="width:20%">创建时间</th>
+                        <th style="width:12%">创建方式</th>
+                        <th style="width:14%">操作</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr v-for="ver in versionHistory" :key="ver.id">
+                        <td><strong>{{ ver.doc_version }}</strong></td>
+                        <td><span class="status-tag" :class="'status-' + ver.status">{{ ver.status_text }}</span></td>
+                        <td>{{ ver.drafter_name || '-' }}</td>
+                        <td>{{ ver.expected_effect_date || '-' }}</td>
+                        <td>{{ ver.create_time || '-' }}</td>
+                        <td>{{ ver.create_method_text || '-' }}</td>
+                        <td>
+                            <button class="op-link" @click="previewHistoryVersion(ver)">👁 预览</button>
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+            <div v-else class="empty-data">
+                <div class="empty-icon">📋</div>
+                <div class="empty-text">暂无历史版本</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 版本预览弹窗 -->
+    <div class="version-preview-mask" v-if="showVersionPreview" @click.self="closeVersionPreview">
+        <div class="version-preview-modal">
+            <div class="version-preview-header">
+                <span>📄 版本预览<span v-if="previewVersion" class="vp-meta"> · {{ previewVersion.doc_version }}（{{ previewVersion.drafter_name || '-' }}）</span></span>
+                <button class="version-preview-close" @click="closeVersionPreview">×</button>
+            </div>
+            <div class="version-preview-body">
+                <div v-if="previewLoading" class="version-preview-loading">
+                    <div class="spinner"></div>
+                    <div>正在准备文档预览...</div>
+                </div>
+                <iframe v-show="!previewLoading && previewCollaboraUrl" :src="previewCollaboraUrl" :key="previewIframeKey"></iframe>
+            </div>
+        </div>
+    </div>
+
+    <!-- ============ 文件外部分享弹窗 ============ -->
+    <div class="share-modal-mask" v-if="shareModal.visible" @click.self="closeShareModal">
+        <div class="share-modal">
+            <div class="share-modal-header">
+                <span>{{ shareModal.title }}</span>
+                <button class="share-modal-close" @click="closeShareModal">×</button>
+            </div>
+            <div class="share-modal-body">
+                <div class="share-doc">
+                    文件：<b>{{ share.doc_code }} {{ share.doc_name }}</b><br>
+                    版本：{{ share.doc_version || '-' }}
+                    <span v-if="share.file_name"> · 分享文件：{{ share.file_name }}</span>
+                    <span v-if="share.status === 'ready' && share.expire_time"> · 有效期至：{{ share.expire_time }}</span>
+                </div>
+
+                <!-- 首次分享：说明审批规则 -->
+                <div class="share-tip" v-if="shareModal.mode === 'apply'">
+                    点击「发起分享申请」后将执行文件外部分享审批流（<b>{{ share.workflow_code || 'WF202612020001' }}</b>）。
+                    <ol>
+                        <li>审批全部通过后，系统自动把该文件上传一份到云存储；</li>
+                        <li>本页的「分享」按钮随即变为「复制链接」；</li>
+                        <li>点击「复制链接」即可把分享链接与 6 位提取密码一并复制到剪贴板。</li>
+                    </ol>
+                </div>
+
+                <!-- 审批中 -->
+                <div class="share-tip" v-if="shareModal.mode === 'applying'">
+                    该文件的分享申请正在审批中（实例：{{ share.instance_id ? '#' + share.instance_id : '-' }}）。
+                    审批通过后本页会自动出现「复制链接」按钮。
+                </div>
+
+                <!-- 审批人可在此直接处理 -->
+                <div class="share-approve-box" v-if="shareModal.mode === 'applying' && share.my_task">
+                    <div class="sa-title">您有该分享申请的待办：{{ share.my_task.node_name }}</div>
+                    <textarea v-model="shareModal.opinion" placeholder="审批意见（退回时必须填写原因）"></textarea>
+                    <div class="share-approve-btns">
+                        <button class="btn-plain" :disabled="shareModal.submitting" @click="handleShareApproval('reject')">退回</button>
+                        <button class="btn-solid" :disabled="shareModal.submitting" @click="handleShareApproval('pass')">审批通过</button>
+                    </div>
+                </div>
+
+                <!-- 已有链接：展示文案 -->
+                <div v-if="shareModal.mode === 'copy'">
+                    <textarea class="share-textarea" ref="shareText" readonly v-model="shareModal.text"></textarea>
+                    <div class="share-link-line">
+                        分享页：<a :href="shareModal.link" target="_blank" rel="noopener">{{ shareModal.link }}</a>
+                    </div>
+                    <div class="share-warn">
+                        该链接只允许外部人员打开一次。提取成功后密码立即失效，云存储上的文件同时被删除；
+                        如需再次分享，需重新发起分享审批。
+                    </div>
+                </div>
+            </div>
+            <div class="share-modal-footer">
+                <button class="btn-plain" @click="closeShareModal">关闭</button>
+                <button class="btn-solid" v-if="shareModal.mode === 'apply'"
+                        :disabled="shareModal.submitting" @click="doApplyShare">发起分享申请</button>
+                <button class="btn-solid" v-if="shareModal.mode === 'copy'" @click="doCopyText">复制到剪贴板</button>
+            </div>
+        </div>
+    </div>
+</div>
+{/block}
+
+{block name="script"}
+<script src="/static3/js/g6.min.js"></script>
+<script>
+// 文档ID（由PHP传入）
+var DOC_ID = {$doc_id};
+
+// =============================================
+// 页面数据
+// =============================================
+var detailPageData = {
+    docId: DOC_ID,
+    loading: true,
+    activeTab: 'basic',
+    docInfo: {},
+    // Collabora 预览相关
+    docLoading: false,
+    docLoadingText: '正在准备文档预览...',
+    docReady: false,
+    collaboraUrl: '',
+    iframeKey: 0,
+    docViewerInitialized: false,
+    // 关联文件（列表 / 图谱）
+    relatedGraphLoading: false,
+    relatedGraphEmpty: false,
+    relatedGraphInitialized: false,
+    relatedGraphData: { nodes: [], edges: [] },
+    graphInstance: null,
+    relatedView: 'list',       // 默认展示列表，上下级关系更直观
+    // 版本历史
+    versionHistory: [],
+    // 版本预览弹窗
+    showVersionPreview: false,
+    previewVersion: null,
+    previewLoading: false,
+    previewCollaboraUrl: '',
+    previewIframeKey: 0,
+    // 文件外部分享
+    share: {},
+    shareModal: {
+        visible: false,
+        mode: 'apply',   // apply=发起申请 / applying=审批中 / copy=已可通过复制链接
+        title: '文件外部分享',
+        text: '',
+        link: '',
+        opinion: '',
+        submitting: false,
+    },
+};
+
+// =============================================
+// 页面方法
+// =============================================
+var detailPageMethods = {
+    /** 加载文档详情 */
+    loadDetail() {
+        this.loading = true;
+        axios.get('/dms/gxp_document/getDetail', {
+            params: { id: this.docId }
+        }).then(res => {
+            if (res.data.code === 200) {
+                this.docInfo = res.data.data;
+                // 加载历史版本列表
+                this.loadVersionHistory();
+                // 如果当前在正文内容 tab，初始化 Collabora 预览
+                if (this.activeTab === 'content') {
+                    this.$nextTick(() => { this.initDocViewer(); });
+                }
+            } else {
+                antd.message.error(res.data.msg || '加载详情失败');
+            }
+        }).catch(err => {
+            console.error('加载文档详情失败:', err);
+            antd.message.error('加载失败，请检查网络');
+        }).finally(() => {
+            this.loading = false;
+        });
+    },
+
+    /**
+     * 下载附件
+     *
+     * 说明：页面顶部的「下载」按钮已移除（受控文件应以系统内受控副本为准），
+     * 但附件列表仍需保留单个附件的下载能力，供确需取用原始附件时使用。
+     */
+    downloadAttachment(attachmentId) {
+        window.open('/dms/gxp_document/download?attachment_id=' + attachmentId);
+    },
+
+    /** 打印详情 - 仅打印正文内容 */
+    printDetail() {
+        const docName = this.docInfo.doc_name || '文档详情';
+        const docCode = this.docInfo.doc_code || '';
+        const docVersion = this.docInfo.doc_version || '';
+        const contentBody = (this.docInfo.content && this.docInfo.content.content_body)
+            ? this.docInfo.content.content_body
+            : '<p style="color:#999;text-align:center;">暂无正文内容</p>';
+
+        const printWindow = window.open('', '_blank', 'width=800,height=600');
+        printWindow.document.write(`
+            <!DOCTYPE html>
+            <html>
+            <head>
+                <meta charset="utf-8">
+                <title>${docName} - 打印</title>
+                <style>
+                    body { font-family: Arial, sans-serif; padding: 40px; color: #333; line-height: 1.8; }
+                    .print-header { border-bottom: 2px solid #333; padding-bottom: 16px; margin-bottom: 24px; }
+                    .print-header h1 { margin: 0; font-size: 22px; }
+                    .print-header .meta { font-size: 13px; color: #666; margin-top: 8px; }
+                    .print-body { font-size: 14px; }
+                    @media print { body { padding: 20px; } }
+                </style>
+            </head>
+            <body>
+                <div class="print-header">
+                    <h1>📄 ${docName}</h1>
+                    <div class="meta">${docCode} · 版本 ${docVersion}</div>
+                </div>
+                <div class="print-body">${contentBody}</div>
+            </body>
+            </html>
+        `);
+        printWindow.document.close();
+        setTimeout(() => {
+            printWindow.print();
+            printWindow.close();
+        }, 300);
+    },
+
+    // ==================== 文件外部分享 ====================
+
+    /** 加载分享状态：决定显示「分享」还是「复制链接」 */
+    loadShareState() {
+        axios.get('/dms/gxp_document/get_share_state', {
+            params: { id: this.docId }
+        }).then(res => {
+            if (res.data.code === 200) {
+                this.share = res.data.data || {};
+                // 审批中->通过 的切换（可能是审批人在别处处理的），顺手给个提示
+                if (this._lastShareStatus === 'applying'
+                    && this.share.status === 'ready'
+                    && this.share.can_copy) {
+                    antd.message.success('分享审批已通过，文件已上传云存储，可复制分享链接');
+                }
+                this._lastShareStatus = this.share.status;
+            }
+        }).catch(err => {
+            console.warn('加载分享状态失败', err);
+        });
+    },
+
+    /** 分享按钮的悬浮提示 */
+    get shareButtonTitle() {
+        if (!this.share || !this.share.status) return '分享该文件';
+        if (this.share.status === 'applying') return '分享申请审批中，通过后自动生成分享链接';
+        if (this.share.status === 'rejected') return '上次分享申请被退回，点击可重新发起';
+        if (this.share.status === 'expired') return '上次分享链接已过期，点击可重新发起';
+        return '发起外部分享（审批通过后生成一次性下载链接）';
+    },
+
+    /** 点击「分享」 */
+    onShareClick() {
+        if (!this.share || this.share.status === 'applying') {
+            this.openShareModal('applying');
+            return;
+        }
+        if (this.share && this.share.can_copy) {
+            this.copyShareLink();
+            return;
+        }
+        this.openShareModal('apply');
+    },
+
+    /** 打开分享弹窗 */
+    openShareModal(mode) {
+        this.shareModal.mode = mode;
+        this.shareModal.opinion = '';
+        this.shareModal.text = '';
+        this.shareModal.link = '';
+        this.shareModal.title = mode === 'copy' ? '分享链接'
+            : (mode === 'applying' ? '分享申请审批中' : '发起文件外部分享');
+        this.shareModal.visible = true;
+
+        if (mode === 'copy') {
+            this.fetchShareText();
+        }
+    },
+
+    /** 关闭分享弹窗 */
+    closeShareModal() {
+        this.shareModal.visible = false;
+        this.shareModal.submitting = false;
+    },
+
+    /** 发起分享申请（执行 WF202612020001 审批流） */
+    doApplyShare() {
+        if (this.shareModal.submitting) return;
+        this.shareModal.submitting = true;
+
+        axios.post('/dms/gxp_document/apply_share', { id: this.docId }, { timeout: 30000 })
+            .then(res => {
+                const r = res.data;
+                if (r.code === 200) {
+                    // 已有可用链接时后端直接返回状态，此时切换成复制模式
+                    if (r.data && r.data.state && r.data.state.can_copy) {
+                        this.share = r.data.state;
+                        this.shareModal.mode = 'copy';
+                        this.shareModal.title = '分享链接';
+                        this.fetchShareText();
+                        this.closeShareModal();
+                        antd.message.success('该文件已有可用的分享链接');
+                        return;
+                    }
+                    if (r.data && r.data.state) {
+                        this.share = r.data.state;
+                    }
+                    this.loadShareState();
+                    this.shareModal.mode = 'applying';
+                    this.shareModal.title = '分享申请审批中';
+                    antd.message.success(r.msg || '已提交分享申请，等待审批');
+                } else {
+                    antd.message.error(r.msg || '发起分享申请失败');
+                }
+            })
+            .catch(err => {
+                console.error('发起分享申请失败', err);
+                antd.message.error('发起分享申请失败，请稍后重试');
+            })
+            .finally(() => {
+                this.shareModal.submitting = false;
+            });
+    },
+
+    /** 审批分享申请（通过 / 退回） */
+    handleShareApproval(action) {
+        const task = this.share && this.share.my_task;
+        if (!task || !task.task_id) {
+            antd.message.warning('未找到您的待办任务');
+            return;
+        }
+        const opinion = (this.shareModal.opinion || '').trim();
+        if (action === 'reject' && opinion.length < 2) {
+            antd.message.warning('退回必须填写原因');
+            return;
+        }
+        if (this.shareModal.submitting) return;
+        this.shareModal.submitting = true;
+
+        axios.post('/dms/gxp_document/approval', {
+            task_id: task.task_id,
+            action: action,
+            opinion: opinion
+        }, { timeout: 60000 })
+            .then(res => {
+                const r = res.data;
+                if (r.code === 200) {
+                    antd.message.success(r.msg || '操作成功');
+                    this.shareModal.opinion = '';
+                    this.loadShareState();
+                    // 全部通过后可能是 copy 态，关掉弹窗让按钮态直观呈现
+                    if (action === 'pass') {
+                        setTimeout(() => {
+                            this.closeShareModal();
+                            this.loadShareState();
+                        }, 600);
+                    } else {
+                        setTimeout(() => { this.closeShareModal(); }, 600);
+                    }
+                } else {
+                    antd.message.error(r.msg || '审批失败');
+                }
+            })
+            .catch(err => {
+                console.error('分享审批失败', err);
+                antd.message.error('审批失败，请稍后重试');
+            })
+            .finally(() => {
+                this.shareModal.submitting = false;
+            });
+    },
+
+    /** 拉取分享文案（链接 + 提取密码） */
+    fetchShareText() {
+        axios.get('/dms/gxp_document/get_share_text', {
+            params: { id: this.docId }
+        }).then(res => {
+            const r = res.data;
+            if (r.code === 200 && r.data) {
+                this.shareModal.text = r.data.text || '';
+                this.shareModal.link = r.data.link || '';
+            } else {
+                antd.message.error(r.msg || '获取分享链接失败');
+                this.shareModal.visible = false;
+                this.loadShareState();
+            }
+        }).catch(err => {
+            console.error('获取分享文案失败', err);
+            antd.message.error('获取分享链接失败');
+        });
+    },
+
+    /** 点击「复制链接」：复制分享文案到剪贴板 */
+    copyShareLink() {
+        axios.get('/dms/gxp_document/get_share_text', {
+            params: { id: this.docId }
+        }).then(res => {
+            const r = res.data;
+            if (r.code !== 200 || !r.data) {
+                antd.message.error(r.msg || '当前没有可用的分享链接');
+                this.loadShareState();
+                return;
+            }
+            const text = r.data.text || '';
+            this.shareModal.text = text;
+            this.shareModal.link = r.data.link || '';
+            this.writeClipboard(text);
+        }).catch(err => {
+            console.error('复制分享链接失败', err);
+            antd.message.error('复制失败，请稍后重试');
+        });
+    },
+
+    /** 弹窗内「复制到剪贴板」 */
+    doCopyText() {
+        if (!this.shareModal.text) {
+            antd.message.warning('暂无可复制的内容');
+            return;
+        }
+        this.writeClipboard(this.shareModal.text);
+    },
+
+    /** 写剪贴板：优先 Clipboard API，降级 execCommand（http 环境可用） */
+    writeClipboard(text) {
+        const done = () => {
+            antd.message.success('已复制分享链接与提取密码，可直接粘贴发送');
+        };
+        const fallback = () => {
+            const ta = document.createElement('textarea');
+            ta.value = text;
+            ta.setAttribute('readonly', '');
+            ta.style.position = 'fixed';
+            ta.style.top = '-1000px';
+            ta.style.opacity = '0';
+            document.body.appendChild(ta);
+            ta.select();
+            ta.setSelectionRange(0, ta.value.length);
+            let ok = false;
+            try {
+                ok = document.execCommand('copy');
+            } catch (e) {
+                ok = false;
+            }
+            document.body.removeChild(ta);
+            if (ok) {
+                done();
+            } else {
+                // 两种通道都失败时，把文案展示出来让用户手动复制
+                this.shareModal.mode = 'copy';
+                this.shareModal.title = '分享链接';
+                this.shareModal.visible = true;
+                this.$nextTick(() => {
+                    const el = this.$refs.shareText;
+                    if (el) { el.focus(); el.select(); }
+                });
+                antd.message.warning('自动复制被浏览器拦截，请手动复制下方内容');
+            }
+        };
+
+        if (navigator.clipboard && window.isSecureContext) {
+            navigator.clipboard.writeText(text).then(done).catch(fallback);
+        } else {
+            fallback();
+        }
+    },
+
+    /** 获取文件图标样式 */
+    getFileIconClass(ext) {
+        if (!ext) return 'file';
+        ext = ext.toLowerCase().replace('.', '');
+        if (['doc', 'docx', 'dotx'].includes(ext)) return 'word';
+        if (['xls', 'xlsx', 'xltx', 'csv'].includes(ext)) return 'excel';
+        if (['ppt', 'pptx', 'potx'].includes(ext)) return 'ppt';
+        if (['pdf'].includes(ext)) return 'pdf';
+        if (['txt', 'md', 'log'].includes(ext)) return 'text';
+        return 'file';
+    },
+
+    /** 格式化文件大小 */
+    formatFileSize(bytes) {
+        if (!bytes || bytes <= 0) return '-';
+        const units = ['B', 'KB', 'MB', 'GB'];
+        let idx = 0;
+        let size = bytes;
+        while (size >= 1024 && idx < units.length - 1) {
+            size /= 1024;
+            idx++;
+        }
+        return size.toFixed(idx === 0 ? 0 : 1) + ' ' + units[idx];
+    },
+
+    // ======== Collabora Online 预览 ========
+
+    /** 初始化文档查看器 */
+    initDocViewer() {
+        if (this.docViewerInitialized) return;
+        this.docViewerInitialized = true;
+        if (!this.docInfo.work_file_path) {
+            this.docLoading = false;
+            this.docReady = false;
+            return;
+        }
+        this.docLoading = true;
+        this.docLoadingText = '正在准备文档预览...';
+        this.createDocWorkCopy();
+    },
+
+    /** 为只读预览创建工作副本（如已有则直接返回） */
+    createDocWorkCopy() {
+        axios.post('/dms/doc_draft/createWorkCopy', {
+            draft_id: this.docId
+        }, { timeout: 60000 }).then(res => {
+            if (res.data.code === 200 && res.data.data) {
+                this.buildDocCollaboraUrl();
+                this.docReady = true;
+            } else {
+                this.docLoading = false;
+                antd.message.warning('无法准备文档预览：' + (res.data.msg || '未知错误'));
+            }
+        }).catch(err => {
+            console.error('创建工作副本失败:', err);
+            this.docLoading = false;
+            antd.message.error('文档预览准备失败');
+        });
+    },
+
+    /** 构建 Collabora 预览 URL（只读模式） */
+    buildDocCollaboraUrl() {
+        // ★ WOPI 主机必须容器内可达：Collabora 在 Docker 里回头请求该地址拉文档。
+        //   不要硬编码网卡 IP（如 172.19.128.1），网卡重建后容器就连不上，
+        //   表现为 CheckTimeout + 编辑器卡在 "Connecting..."。
+        var collaboraHost = 'http://localhost:9980';
+        var wopiHost = window.WOPI_HOST || 'host.docker.internal';
+        var wopiPort = window.location.port || '8085';
+        var wopiSrcUrl = 'http://' + wopiHost + ':' + wopiPort + '/wopi/handleDocDraft/' + this.docId + '?readonly=1';
+        var wopiSrc = encodeURIComponent(wopiSrcUrl);
+        this.collaboraUrl = collaboraHost + '/browser/dist/cool.html?WOPISrc=' + wopiSrc + '&lang=zh-CN';
+        this.docLoading = false;
+    },
+
+    /** iframe 加载完成回调 */
+    onDocLoad() {
+        console.log('[Detail] Collabora iframe loaded');
+    },
+
+    // ======== 版本历史 ========
+
+    /** 加载历史版本列表（同文档编号下的历史版本） */
+    loadVersionHistory() {
+        if (!this.docInfo.doc_code) return;
+        axios.get('/dms/gxp_document/getVersionHistory', {
+            params: { doc_code: this.docInfo.doc_code, current_id: this.docId }
+        }).then(res => {
+            if (res.data.code === 200) {
+                this.versionHistory = res.data.data || [];
+            }
+        }).catch(() => {});
+    },
+
+    /** 预览历史版本（弹窗内 Collabora 只读预览） */
+    previewHistoryVersion(ver) {
+        this.previewVersion = ver;
+        this.showVersionPreview = true;
+        this.previewLoading = true;
+        this.previewCollaboraUrl = '';
+        this.previewIframeKey++;
+
+        axios.post('/dms/doc_draft/createWorkCopy', {
+            draft_id: ver.id
+        }, { timeout: 60000 }).then(res => {
+            if (res.data.code === 200 && res.data.data) {
+                // ★ WOPI 主机必须容器内可达，见 buildDocCollaboraUrl 注释
+                var collaboraHost = 'http://localhost:9980';
+                var wopiHost = window.WOPI_HOST || 'host.docker.internal';
+                var wopiPort = window.location.port || '8085';
+                var wopiSrcUrl = 'http://' + wopiHost + ':' + wopiPort + '/wopi/handleDocDraft/' + ver.id + '?readonly=1';
+                var wopiSrc = encodeURIComponent(wopiSrcUrl);
+                this.previewCollaboraUrl = collaboraHost + '/browser/dist/cool.html?WOPISrc=' + wopiSrc + '&lang=zh-CN';
+                this.previewLoading = false;
+            } else {
+                this.closeVersionPreview();
+                antd.message.warning('无法预览该版本：' + (res.data.msg || '未知错误'));
+            }
+        }).catch(() => {
+            this.closeVersionPreview();
+            antd.message.error('版本预览准备失败');
+        });
+    },
+
+    /** 关闭版本预览弹窗 */
+    closeVersionPreview() {
+        this.showVersionPreview = false;
+        this.previewVersion = null;
+        this.previewCollaboraUrl = '';
+        this.previewLoading = false;
+    },
+
+    // ======== 关联文件图谱（AntV G6） ========
+
+    /** 初始化/显示关联文件图谱 */
+    initRelatedGraph() {
+        // 数据已加载过：只需确保图谱按当前容器尺寸重新渲染
+        // ★ 不能用 relatedGraphInitialized 做短路：图谱容器在「列表」视图下是 v-else、
+        //   不在 DOM 中，首次渲染时拿不到尺寸或初始化失败后会被永久跳过，
+        //   导致切到图谱视图时一片空白。这里改为始终按当前容器重新渲染。
+        if (this.relatedGraphData && this.relatedGraphData.nodes && this.relatedGraphData.nodes.length > 1) {
+            this.$nextTick(() => this.renderRelatedGraph(this.relatedGraphData));
+            return;
+        }
+        this.loadRelatedGraphData();
+    },
+
+    /** 重新加载图谱数据 */
+    reloadRelatedGraph() {
+        this.relatedGraphInitialized = false;
+        if (this.graphInstance) {
+            this.graphInstance.destroy();
+            this.graphInstance = null;
+        }
+        this.loadRelatedGraphData();
+    },
+
+    /** 从后端加载图谱数据 */
+    loadRelatedGraphData() {
+        this.relatedGraphLoading = true;
+        this.relatedGraphEmpty = false;
+
+        axios.get('/dms/gxp_document/getRelatedGraph', {
+            params: { id: this.docId }
+        }).then(res => {
+            if (res.data.code === 200) {
+                var data = res.data.data;
+                this.relatedGraphData = data;
+                if (!data.nodes || data.nodes.length <= 1) {
+                    // 只有中心节点，无关联文件
+                    this.relatedGraphEmpty = true;
+                } else {
+                    this.relatedGraphEmpty = false;
+                    this.tryRenderRelatedGraph();
+                }
+            } else {
+                antd.message.error(res.data.msg || '获取关联文件失败');
+                this.relatedGraphEmpty = true;
+            }
+        }).catch(err => {
+            console.error('加载关联文件图谱失败:', err);
+            antd.message.error('加载关联文件失败');
+            this.relatedGraphEmpty = true;
+        }).finally(() => {
+            this.relatedGraphLoading = false;
+        });
+    },
+
+    /**
+     * 在容器可用时渲染图谱
+     * 图谱容器只在「图谱」视图下存在于 DOM（列表视图是 v-else），
+     * 因此要等到 relatedView === 'graph' 且容器有实际尺寸后再渲染。
+     */
+    tryRenderRelatedGraph(retry) {
+        var tries = retry || 0;
+        this.$nextTick(() => {
+            // 还没切到图谱视图：等用户切换时由 switchRelatedView 触发
+            if (this.relatedView !== 'graph') {
+                return;
+            }
+            var container = document.getElementById('relatedGraphContainer');
+            if (!container) {
+                // 视图刚切换、DOM 未就绪，短暂重试几次
+                if (tries < 5) {
+                    setTimeout(() => this.tryRenderRelatedGraph(tries + 1), 60);
+                }
+                return;
+            }
+            if (!container.offsetWidth || !container.offsetHeight) {
+                if (tries < 5) {
+                    setTimeout(() => this.tryRenderRelatedGraph(tries + 1), 60);
+                }
+                return;
+            }
+            this.renderRelatedGraph(this.relatedGraphData);
+        });
+    },
+
+    /** 渲染 G6 图谱 */
+    renderRelatedGraph(data) {
+        var container = document.getElementById('relatedGraphContainer');
+        if (!container) return;
+
+        // 销毁旧实例
+        if (this.graphInstance) {
+            this.graphInstance.destroy();
+            this.graphInstance = null;
+        }
+
+        var width = container.offsetWidth || 800;
+        var height = container.offsetHeight || 600;
+        var self = this;
+
+        // 关联类型 → 颜色映射
+        var typeColorMap = {
+            'sop': '#52c41a',
+            'record_form': '#722ed1',
+            'inspection': '#13c2c2',
+            'process': '#fa8c16',
+            'validation_plan': '#eb2f96',
+            'validation_report': '#eb2f96',
+            'external_regulation': '#faad14',
+            'deviation': '#ff4d4f',
+            'change': '#1890ff',
+            'capa': '#f5222d',
+            'equipment': '#2f54eb',
+            'product': '#52c41a',
+            'material': '#a0d911',
+        };
+
+        // 关联层级 → 颜色映射：上级蓝、下级橙、参考灰
+        // 用颜色区分上下级，比单纯依赖箭头方向更直观
+        var levelColorMap = {
+            'parent': '#1890ff',
+            'child': '#fa8c16',
+            'reference': '#999999',
+        };
+
+        // 为节点设置样式
+        var g6Nodes = data.nodes.map(function(node) {
+            var color, size, lineWidth;
+            if (node.isCurrent) {
+                color = '#CC0E3A';
+                size = 56;
+                lineWidth = 3;
+            } else if (node.relateLevel && levelColorMap[node.relateLevel]) {
+                // 一级关联：按上下级着色
+                color = levelColorMap[node.relateLevel];
+                size = node.level === 2 ? 36 : 46;
+                lineWidth = node.level === 2 ? 1 : 2;
+            } else if (node.level === 2) {
+                color = '#999';
+                size = 36;
+                lineWidth = 1;
+            } else {
+                color = typeColorMap[node.docType] || '#1890ff';
+                size = 44;
+                lineWidth = 2;
+            }
+
+            return {
+                id: node.id,
+                label: node.label,
+                fullLabel: node.fullLabel,
+                docCode: node.docCode,
+                docType: node.docType,
+                isCurrent: node.isCurrent,
+                status: node.status,
+                statusText: node.statusText,
+                version: node.version,
+                level: node.level || 0,
+                relateLevel: node.relateLevel || '',
+                relateLevelText: node.relateLevelText || '',
+                effectDate: node.effectDate || '-',
+                size: size,
+                style: {
+                    fill: color,
+                    stroke: node.isCurrent ? '#8c0629' : '#fff',
+                    lineWidth: lineWidth,
+                    cursor: 'pointer',
+                    opacity: 0.9,
+                },
+                labelCfg: {
+                    style: {
+                        fill: '#fff',
+                        fontSize: node.isCurrent ? 12 : 10,
+                        fontWeight: node.isCurrent ? 'bold' : 'normal',
+                    },
+                    position: 'center',
+                },
+            };
+        });
+
+        // 为边设置样式
+        // 箭头方向体现上下级：上级→当前、当前→下级；参考关系不加箭头
+        var g6Edges = data.edges.map(function(edge, idx) {
+            var color = edge.relateLevel
+                ? (levelColorMap[edge.relateLevel] || '#ccc')
+                : (typeColorMap[edge.relatedType] || '#ccc');
+            var hasArrow = edge.relateLevel !== 'reference';
+            return {
+                id: 'e_' + idx,
+                source: edge.source,
+                target: edge.target,
+                label: edge.label || edge.relateLevelText || edge.relatedTypeText || '',
+                relatedType: edge.relatedType,
+                relateLevel: edge.relateLevel || '',
+                style: {
+                    stroke: color,
+                    lineWidth: edge.relateLevel === 'reference' ? 1 : 2,
+                    endArrow: hasArrow ? {
+                        path: 'M 0,0 L 8,4 L 8,-4 Z',
+                        fill: color,
+                    } : false,
+                    opacity: edge.relateLevel === 'reference' ? 0.5 : 0.75,
+                },
+                labelCfg: {
+                    style: {
+                        fill: '#666',
+                        fontSize: 9,
+                        background: { fill: '#fff', padding: [2, 4, 2, 4], radius: 2 },
+                    },
+                    position: 'middle',
+                    autoRotate: true,
+                },
+            };
+        });
+
+        var graph = new G6.Graph({
+            container: 'relatedGraphContainer',
+            width: width,
+            height: height,
+            fitView: true,
+            fitViewPadding: 40,
+            animate: true,
+            modes: {
+                default: ['drag-canvas', 'zoom-canvas', 'drag-node'],
+            },
+            layout: {
+                type: 'force',
+                preventOverlap: true,
+                nodeSpacing: 30,
+                linkDistance: function(d) {
+                    var sourceId = typeof d.source === 'string' ? d.source : (d.source && d.source.id ? d.source.id : '');
+                    var targetId = typeof d.target === 'string' ? d.target : (d.target && d.target.id ? d.target.id : '');
+                    return sourceId.indexOf('doc_' + self.docId) === 0 || targetId.indexOf('doc_' + self.docId) === 0 ? 160 : 120;
+                },
+                nodeStrength: -300,
+                edgeStrength: 0.3,
+                alphaDecay: 0.05,
+                forceSimulation: null,
+            },
+            defaultNode: {
+                type: 'circle',
+            },
+            defaultEdge: {
+                type: 'line',
+            },
+        });
+
+        // 节点 hover 显示 tooltip
+        graph.on('node:mouseenter', function(evt) {
+            var item = evt.item;
+            var model = item.getModel();
+            var tooltip = self.$refs.graphTooltip;
+            if (!tooltip) return;
+
+            var html = '<div class="tt-title">' + (model.fullLabel || model.label) + '</div>';
+            if (model.docCode) html += '<div class="tt-row">编码: <span>' + model.docCode + '</span></div>';
+            if (model.relateLevelText) html += '<div class="tt-row">关系: <span>' + model.relateLevelText + '</span></div>';
+            if (model.statusText) html += '<div class="tt-row">状态: <span>' + model.statusText + '</span></div>';
+            if (model.version) html += '<div class="tt-row">版本: <span>' + model.version + '</span></div>';
+            if (model.effectDate && model.effectDate !== '-') html += '<div class="tt-row">生效时间: <span>' + model.effectDate + '</span></div>';
+            if (model.isCurrent) html += '<div class="tt-row" style="color:#ff9aa2;">★ 当前文件</div>';
+
+            tooltip.innerHTML = html;
+            tooltip.style.display = 'block';
+
+            var rect = container.getBoundingClientRect();
+            tooltip.style.left = (evt.canvasX + 16) + 'px';
+            tooltip.style.top = (evt.canvasY - 10) + 'px';
+        });
+
+        graph.on('node:mouseleave', function() {
+            var tooltip = self.$refs.graphTooltip;
+            if (tooltip) tooltip.style.display = 'none';
+        });
+
+        // 节点点击 - 高亮关联边
+        graph.on('node:click', function(evt) {
+            var item = evt.item;
+            var model = item.getModel();
+
+            // 清除之前的高亮
+            graph.getNodes().forEach(function(n) {
+                graph.setItemState(n, 'highlight', false);
+            });
+            graph.getEdges().forEach(function(e) {
+                graph.setItemState(e, 'highlight', false);
+            });
+
+            // 高亮当前节点和关联边
+            graph.setItemState(item, 'highlight', true);
+            var edges = item.getEdges();
+            edges.forEach(function(edge) {
+                graph.setItemState(edge, 'highlight', true);
+            });
+        });
+
+        // 双击节点 - 跳转到该文档详情
+        graph.on('node:dblclick', function(evt) {
+            var model = evt.item.getModel();
+            if (model.isCurrent) return;
+            var docIdStr = model.id.replace('doc_', '');
+            window.open('/dms/gxp_document/detail?id=' + docIdStr, '_blank');
+        });
+
+        // 状态样式
+        graph.node(function(node) {
+            return {
+                stateStyles: {
+                    highlight: {
+                        opacity: 1,
+                        shadowBlur: 12,
+                        shadowColor: node.isCurrent ? '#CC0E3A' : '#1890ff',
+                    },
+                },
+            };
+        });
+
+        graph.edge(function() {
+            return {
+                stateStyles: {
+                    highlight: {
+                        opacity: 1,
+                        lineWidth: 3,
+                    },
+                },
+            };
+        });
+
+        graph.data({ nodes: g6Nodes, edges: g6Edges });
+        graph.render();
+
+        this.graphInstance = graph;
+        this.relatedGraphInitialized = true;
+    },
+
+    /** 图谱放大 */
+    zoomGraphIn() {
+        if (this.graphInstance) {
+            var zoom = this.graphInstance.getZoom();
+            this.graphInstance.zoomTo(zoom * 1.2);
+        }
+    },
+
+    /** 图谱缩小 */
+    zoomGraphOut() {
+        if (this.graphInstance) {
+            var zoom = this.graphInstance.getZoom();
+            this.graphInstance.zoomTo(zoom / 1.2);
+        }
+    },
+
+    /** 图谱适应画布 */
+    fitGraphView() {
+        if (this.graphInstance) {
+            this.graphInstance.fitView(40);
+        }
+    },
+
+    /** 切换关联文件视图（列表 / 图谱） */
+    switchRelatedView(view) {
+        this.relatedView = view;
+        if (view === 'graph') {
+            // 图谱容器此刻才进入 DOM，必须等 DOM 就绪并拿到尺寸后再渲染
+            this.tryRenderRelatedGraph();
+        }
+    },
+
+    /** 点击关联文件跳转到该文件详情（保留上下级关系上下文） */
+    openRelatedDoc(node) {
+        if (!node || !node.docId) return;
+        if (String(node.docId) === String(this.docId)) return;
+        window.open('/dms/gxp_document/detail?id=' + node.docId, '_blank');
+    },
+};
+
+// 关联文件按上下级分组（上级 / 下级 / 参考），用于详情页「关联文件」列表
+window.appConfig.computed = Object.assign(window.appConfig.computed || {}, {
+    relatedGroups: function () {
+        var nodes = (this.relatedGraphData && this.relatedGraphData.nodes) ? this.relatedGraphData.nodes : [];
+        var groups = {
+            parent:    { level: 'parent',    title: '上级文件', icon: '⬆️', items: [] },
+            child:     { level: 'child',     title: '下级文件', icon: '⬇️', items: [] },
+            reference: { level: 'reference', title: '参考文件', icon: '🔗', items: [] },
+        };
+        nodes.forEach(function (n) {
+            if (n.isCurrent) return;              // 当前文件不进分组
+            var lv = n.relateLevel || 'reference';
+            if (!groups[lv]) lv = 'reference';
+            groups[lv].items.push(n);
+        });
+        // 固定顺序：上级 → 下级 → 参考
+        return [groups.parent, groups.child, groups.reference];
+    },
+});
+
+// 合并到全局配置
+Object.assign(window.appConfig.data, detailPageData);
+Object.assign(window.appConfig.methods, detailPageMethods);
+
+// 页面加载时初始化
+window.appConfig.mounted = function() {
+    this.loadDetail();
+    // 分享状态与文档详情并行加载，按钮态不依赖详情接口
+    this.loadShareState();
+};
+</script>
+{/block}

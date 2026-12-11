@@ -1,0 +1,385 @@
+{extend name="common/layout" /}
+
+{block name="title"}Wiki - WeKnora知识库{/block}
+
+{block name="current_top_menu"}knowledge{/block}
+
+{block name="current_menu"}weknora_wiki{/block}
+
+{block name="css"}
+<style>
+.wk-wiki-page { display: flex; height: calc(100vh - 60px); margin: -20px; background: #f7f8fa; font-size: 14px; }
+
+/* 左侧页面列表 */
+.wk-wiki-side { width: 300px; min-width: 300px; background: #fff; border-right: 1px solid #e8e8e8; display: flex; flex-direction: column; }
+.wk-wiki-searchbar { padding: 14px; border-bottom: 1px solid #f0f0f0; }
+.wk-search-row { display: flex; gap: 8px; }
+.wk-search-row input { flex: 1; padding: 6px 12px; border: 1px solid #d9d9d9; border-radius: 4px; font-size: 13px; outline: none; }
+.wk-search-row input:focus { border-color: #CC0E3A; }
+.wk-search-btn { padding: 6px 14px; background: #CC0E3A; color: #fff; border: none; border-radius: 4px; cursor: pointer; font-size: 13px; }
+.wk-search-btn:hover { background: #a00b2f; }
+.wk-bar { margin-top: 9px; display: flex; gap: 10px; align-items: center; }
+.wk-kind { font-size: 12px; color: #555; cursor: pointer; padding: 3px 9px; border-radius: 4px; background: #fafafa; border: 1px solid #f0f0f0; }
+.wk-kind:hover { color: #CC0E3A; border-color: #ffadd2; }
+.wk-total { font-size: 12px; color: #999; margin-left: auto; }
+
+.wk-wiki-list { flex: 1; overflow-y: auto; padding: 8px; }
+.wk-wiki-item { padding: 10px 12px; border-radius: 6px; cursor: pointer; margin-bottom: 4px; border: 1px solid transparent; }
+.wk-wiki-item:hover { background: #fafafa; border-color: #f0f0f0; }
+.wk-wiki-item.active { background: #fef0f3; border-color: #ffadd2; }
+.wk-wiki-item .wt { font-size: 13px; color: #333; font-weight: 500; margin-bottom: 3px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wk-wiki-item.active .wt { color: #CC0E3A; }
+.wk-wiki-item .ws { font-size: 12px; color: #999; line-height: 1.6; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.wk-wtype { display: inline-block; font-size: 11px; padding: 0 6px; border-radius: 3px; background: #f0f5ff; color: #2f54eb; margin-right: 6px; }
+.wk-empty { text-align: center; color: #bbb; font-size: 12px; padding: 30px 12px; line-height: 1.8; }
+
+/* 右侧内容 */
+.wk-wiki-main { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+.wk-wiki-head { display: flex; align-items: center; justify-content: space-between; padding: 12px 20px; background: #fff; border-bottom: 1px solid #f0f0f0; }
+.wk-wiki-head .title { font-size: 15px; font-weight: 600; color: #333; }
+.wk-wiki-head .meta { font-size: 12px; color: #999; }
+.wk-wiki-body { flex: 1; overflow-y: auto; padding: 24px 32px; }
+.wk-article { max-width: 900px; margin: 0 auto; background: #fff; border-radius: 10px; padding: 28px 34px; box-shadow: 0 1px 4px rgba(0,0,0,.04); }
+.wk-article h1.art-title { font-size: 22px; color: #222; margin: 0 0 8px; }
+.wk-article .art-meta { font-size: 12px; color: #999; padding-bottom: 16px; border-bottom: 1px solid #f0f0f0; margin-bottom: 20px; display: flex; flex-wrap: wrap; gap: 14px; }
+.wk-article .art-summary { background: #fafafa; border-left: 3px solid #CC0E3A; padding: 10px 14px; border-radius: 4px; color: #555; font-size: 13px; line-height: 1.8; margin-bottom: 20px; }
+.wk-article .art-content { line-height: 1.9; color: #333; font-size: 14px; word-break: break-word; }
+.wk-article .art-content h1,.wk-article .art-content h2,.wk-article .art-content h3,.wk-article .art-content h4 { margin: 22px 0 10px; color: #222; line-height: 1.4; }
+.wk-article .art-content h1 { font-size: 20px; border-bottom: 1px solid #f0f0f0; padding-bottom: 8px; }
+.wk-article .art-content h2 { font-size: 17px; }
+.wk-article .art-content h3 { font-size: 15px; }
+.wk-article .art-content p { margin: 10px 0; }
+.wk-article .art-content ul,.wk-article .art-content ol { margin: 10px 0; padding-left: 24px; }
+.wk-article .art-content li { margin: 5px 0; }
+.wk-article .art-content code { background: #f5f5f5; padding: 1px 5px; border-radius: 3px; font-size: 12px; color: #c7254e; }
+.wk-article .art-content pre { background: #f7f7f9; border: 1px solid #eee; border-radius: 6px; padding: 12px; overflow-x: auto; }
+.wk-article .art-content pre code { background: none; color: #333; padding: 0; }
+.wk-article .art-content table { border-collapse: collapse; width: 100%; margin: 12px 0; font-size: 13px; }
+.wk-article .art-content th,.wk-article .art-content td { border: 1px solid #eee; padding: 8px 12px; text-align: left; }
+.wk-article .art-content th { background: #fafafa; }
+.wk-article .art-content blockquote { margin: 12px 0; padding: 8px 14px; border-left: 3px solid #ddd; color: #666; background: #fafafa; }
+.wk-article .art-content a.wikilink { color: #CC0E3A; text-decoration: none; border-bottom: 1px dashed #ffadd2; cursor: pointer; }
+.wk-article .art-content a.wikilink:hover { background: #fef0f3; }
+.wk-article .art-content a[href^="http"] { color: #1890ff; }
+.wk-article .art-links { margin-top: 26px; padding-top: 16px; border-top: 1px solid #f0f0f0; }
+.wk-article .art-links .lt { font-size: 13px; color: #666; font-weight: 600; margin-bottom: 8px; }
+.wk-article .art-links .lk { display: inline-block; padding: 3px 10px; background: #f0f5ff; color: #2f54eb; border-radius: 4px; font-size: 12px; margin: 0 6px 6px 0; cursor: pointer; }
+.wk-article .art-links .lk:hover { background: #d6e4ff; }
+.wk-placeholder { display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100%; color: #bbb; }
+.wk-placeholder .ico { font-size: 56px; margin-bottom: 16px; }
+.wk-placeholder p { font-size: 13px; line-height: 1.9; margin: 0; text-align: center; }
+</style>
+{/block}
+
+{block name="page_data"}
+            // ---- WeKnora Wiki 页响应式字段 ----
+            kbId: '{$kbId|htmlspecialchars}',
+            kbName: '{$kbName|htmlspecialchars}',
+            wkWikiSearch: '',
+            wkPages: [],
+            wkTotal: 0,
+            wkLoading: false,
+            wkCurrent: null,
+            wkStats: null,
+{/block}
+
+{block name="content"}
+<div class="wk-wiki-page">
+    <!-- 左侧：页面检索与列表 -->
+    <div class="wk-wiki-side">
+        <div class="wk-wiki-searchbar">
+            <div class="wk-search-row">
+                <input type="text" v-model="wkWikiSearch" placeholder="搜索 Wiki 页面（支持正则）" @keyup.enter="wkSearch">
+                <button class="wk-search-btn" @click="wkSearch">搜索</button>
+            </div>
+            <div class="wk-bar">
+                <span class="wk-kind" @click="wkLoadList">全部页面</span>
+                <span class="wk-total">共 {{ wkTotal }} 页</span>
+            </div>
+        </div>
+
+        <div class="wk-wiki-list">
+            <div v-for="p in wkPages" :key="p.slug" class="wk-wiki-item"
+                 :class="{active: wkCurrent && wkCurrent.slug === p.slug}" @click="wkOpenPage(p.slug)">
+                <div class="wt">
+                    <span class="wk-wtype" v-if="p.page_type">{{ p.page_type }}</span>{{ p.title || p.slug }}
+                </div>
+                <div class="ws">{{ p.match_snippet || p.summary || p.category_path || '（无摘要）' }}</div>
+            </div>
+
+            <div v-if="wkLoading" class="wk-empty">加载中…</div>
+            <div v-else-if="!wkPages.length" class="wk-empty">
+                暂无 Wiki 页面<br>
+                <span style="font-size:11px;">知识库需开启 Wiki 能力，并在文档入库后生成页面</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- 右侧：页面内容 -->
+    <div class="wk-wiki-main">
+        <div class="wk-wiki-head">
+            <div class="title">{{ wkCurrent ? (wkCurrent.title || wkCurrent.slug) : 'Wiki 知识浏览' }}</div>
+            <div class="meta">
+                <span v-if="wkStats && wkStats.total_pages">页面 {{ wkStats.total_pages }} 个 · 互链 {{ wkStats.total_links || 0 }} 条</span>
+                <span v-else-if="kbName">知识库：{{ kbName }}</span>
+            </div>
+        </div>
+
+        <div class="wk-wiki-body">
+            <div class="wk-article" v-if="wkCurrent">
+                <h1 class="art-title">{{ wkCurrent.title || wkCurrent.slug }}</h1>
+                <div class="art-meta">
+                    <span v-if="wkCurrent.page_type">类型：{{ wkCurrent.page_type }}</span>
+                    <span v-if="wkCurrent.category_path">目录：{{ wkCurrent.category_path }}</span>
+                    <span>slug：{{ wkCurrent.slug }}</span>
+                    <span v-if="wkCurrent.version">版本：v{{ wkCurrent.version }}</span>
+                    <span v-if="wkCurrent.updated_at">更新：{{ wkFmtDate(wkCurrent.updated_at) }}</span>
+                </div>
+
+                <div class="art-summary" v-if="wkCurrent.summary">{{ wkCurrent.summary }}</div>
+
+                <div class="art-content" v-html="wkRenderContent(wkCurrent.content)"></div>
+
+                <div class="art-links" v-if="wkInLinkList.length">
+                    <div class="lt">被以下页面引用</div>
+                    <span class="lk" v-for="slug in wkInLinkList" :key="slug" @click="wkOpenPage(slug)">
+                        {{ wkCurrent.in_link_titles[slug] || slug }}
+                    </span>
+                </div>
+
+                <div class="art-links" v-if="wkOutLinkList.length">
+                    <div class="lt">关联页面</div>
+                    <span class="lk" v-for="s in wkOutLinkList" :key="s" @click="wkOpenPage(s)">{{ s }}</span>
+                </div>
+            </div>
+
+            <div class="wk-placeholder" v-else>
+                <div class="ico">📖</div>
+                <p>从左侧选择要查看的 Wiki 页面<br>
+                   或输入关键词检索 Wiki 知识</p>
+            </div>
+        </div>
+    </div>
+</div>
+{/block}
+
+{block name="page_script"}
+// ===== WeKnora Wiki 页（方法挂载到布局根实例） =====
+Object.assign(window.appConfig.methods, {
+
+    // HTML 转义
+    wkEsc: function (s) {
+        return String(s == null ? '' : s)
+            .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+    },
+
+    wkFmtDate: function (s) {
+        return s ? String(s).replace('T', ' ').slice(0, 16) : '';
+    },
+
+    // 反向链接 slug 列表（用方法代替计算属性，避免模板块注入顺序问题）
+    wkInLinkList: function () {
+        if (!this.wkCurrent || !this.wkCurrent.in_link_titles) return [];
+        return Object.keys(this.wkCurrent.in_link_titles);
+    },
+
+    // 关联页面 slug 列表
+    wkOutLinkList: function () {
+        if (!this.wkCurrent || !this.wkCurrent.out_links) return [];
+        return this.wkCurrent.out_links;
+    },
+
+    // 行内元素
+    wkInlineMd: function (s) {
+        let t = this.wkEsc(s);
+        t = t.replace(/`([^`]+)`/g, '<code>$1</code>');
+        t = t.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
+        t = t.replace(/(^|[^*])\*([^*\n]+)\*/g, '$1<em>$2</em>');
+        t = t.replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>');
+        return t;
+    },
+
+    // 简化 Markdown → HTML
+    wkMd: function (text) {
+        const self = this;
+        const blocks = [];
+        let src = String(text || '').replace(/```(\w*)\n?([\s\S]*?)```/g, function (m, lang, code) {
+            blocks.push('<pre><code>' + self.wkEsc(code.replace(/\n$/, '')) + '</code></pre>');
+            return '\u0001B' + (blocks.length - 1) + '\u0001';
+        });
+
+        const lines = src.split('\n');
+        let html = '';
+        let listType = null;
+        let tableRows = [];
+
+        const closeList = function () {
+            if (listType) { html += '</' + listType + '>'; listType = null; }
+        };
+        const flushTable = function () {
+            if (!tableRows.length) return;
+            let t = '<table>';
+            tableRows.forEach(function (row, i) {
+                const cells = row.split('|').slice(1, -1).map(function (c) { return c.trim(); });
+                if (i === 1 && cells.every(function (c) { return /^:?-{2,}:?$/.test(c); })) return;
+                t += '<tr>' + cells.map(function (c) {
+                    return (i === 0 ? '<th>' : '<td>') + self.wkInlineMd(c) + (i === 0 ? '</th>' : '</td>');
+                }).join('') + '</tr>';
+            });
+            t += '</table>';
+            html += t;
+            tableRows = [];
+        };
+
+        for (let i = 0; i < lines.length; i++) {
+            const trimmed = lines[i].trim();
+
+            if (/^\|.*\|$/.test(trimmed)) { closeList(); tableRows.push(trimmed); continue; }
+            else if (tableRows.length) { flushTable(); }
+
+            if (!trimmed) { closeList(); continue; }
+            if (/^\u0001B\d+\u0001$/.test(trimmed)) { closeList(); html += trimmed; continue; }
+
+            let m;
+            if ((m = trimmed.match(/^(#{1,6})\s+(.*)$/))) {
+                closeList();
+                const lv = Math.min(m[1].length, 6);
+                html += '<h' + lv + '>' + this.wkInlineMd(m[2]) + '</h' + lv + '>';
+                continue;
+            }
+            if ((m = trimmed.match(/^>\s?(.*)$/))) {
+                closeList(); html += '<blockquote>' + this.wkInlineMd(m[1]) + '</blockquote>'; continue;
+            }
+            if ((m = trimmed.match(/^[-*+]\s+(.*)$/))) {
+                if (listType !== 'ul') { closeList(); html += '<ul>'; listType = 'ul'; }
+                html += '<li>' + this.wkInlineMd(m[1]) + '</li>';
+                continue;
+            }
+            if ((m = trimmed.match(/^(\d+)[.)]\s+(.*)$/))) {
+                if (listType !== 'ol') { closeList(); html += '<ol>'; listType = 'ol'; }
+                html += '<li>' + this.wkInlineMd(m[2]) + '</li>';
+                continue;
+            }
+            if (/^(---|\*\*\*|___)$/.test(trimmed)) { closeList(); html += '<hr>'; continue; }
+
+            closeList();
+            html += '<p>' + this.wkInlineMd(trimmed) + '</p>';
+        }
+        closeList();
+        flushTable();
+
+        return html.replace(/\u0001B(\d+)\u0001/g, function (m, idx) { return blocks[+idx]; });
+    },
+
+    // 渲染 Wiki 正文：[[slug|标题]] → 可点击内链
+    wkRenderContent: function (text) {
+        if (!text) return '<p style="color:#bbb;">（该页面暂无正文）</p>';
+
+        const self = this;
+        let src = String(text).replace(/\r\n/g, '\n');
+
+        // 1) 先把 wiki 内链替换成占位符，避免被转义
+        const links = [];
+        src = src.replace(/\[\[([^\]]+)\]\]/g, function (m, inner) {
+            let slug = inner, title = inner;
+            const bar = inner.indexOf('|');
+            if (bar >= 0) { slug = inner.slice(0, bar); title = inner.slice(bar + 1); }
+            links.push({ slug: slug.trim(), title: title.trim() });
+            return '\u0000WIKI' + (links.length - 1) + '\u0000';
+        });
+
+        let html = this.wkMd(src);
+
+        // 2) 还原内链为 <a class="wikilink" data-slug="...">
+        html = html.replace(/\u0000WIKI(\d+)\u0000/g, function (m, i) {
+            const l = links[+i];
+            return '<a class="wikilink" data-slug="' + self.wkEsc(l.slug) + '">' + self.wkEsc(l.title) + '</a>';
+        });
+
+        return html;
+    },
+
+    wkLoadStats: function () {
+        const self = this;
+        axios.get('/dms/weknora/wikiStats', { params: { kb_id: this.kbId } }).then(function (res) {
+            const d = res.data || {};
+            if (d.code === 200 && d.data) self.wkStats = d.data;
+        }).catch(function () {});
+    },
+
+    wkLoadList: function () {
+        this.wkWikiSearch = '';
+        this.wkFetchPages('list', '');
+    },
+
+    wkSearch: function () {
+        const q = (this.wkWikiSearch || '').trim();
+        this.wkFetchPages(q ? 'search' : 'list', q);
+    },
+
+    wkFetchPages: function (mode, q) {
+        const self = this;
+        this.wkLoading = true;
+        axios.get('/dms/weknora/wikiSearch', {
+            params: { kb_id: this.kbId, q: q, mode: mode, page: 1, page_size: 50 }
+        }).then(function (res) {
+            const d = res.data || {};
+            self.wkLoading = false;
+            if (d.code === 200 && d.data) {
+                self.wkPages = d.data.list || [];
+                self.wkTotal = d.data.total || self.wkPages.length;
+            } else {
+                self.wkPages = [];
+                self.wkTotal = 0;
+            }
+        }).catch(function () {
+            self.wkLoading = false;
+            self.wkPages = [];
+            self.wkTotal = 0;
+        });
+    },
+
+    wkOpenPage: function (slug) {
+        if (!slug) return;
+        const self = this;
+        axios.get('/dms/weknora/wikiPage', { params: { kb_id: this.kbId, slug: slug } }).then(function (res) {
+            const d = res.data || {};
+            if (d.code === 200 && d.data && d.data.slug) {
+                self.wkCurrent = d.data;
+                const el = document.querySelector('.wk-wiki-body');
+                if (el) el.scrollTop = 0;
+            } else {
+                alert('打开失败：' + (d.msg || '页面不存在'));
+            }
+        }).catch(function (e) {
+            alert('打开失败：' + (e.message || '网络错误'));
+        });
+    }
+});
+
+// 页面初始化
+window.appConfig.mounted = function () {
+    // 默认展开当前顶级菜单分组
+    const lists = (this.menuConfig && this.menuConfig[this.currentTopMenu]) || [];
+    if (lists.length && lists[0].children && !Object.keys(this.expandedMenus || {}).length) {
+        this.expandedMenus[lists[0].key] = true;
+    }
+    if (typeof this.loadActiveLogo === 'function') this.loadActiveLogo();
+    if (typeof this.loadMessages === 'function') this.loadMessages();
+    if (typeof this.startMsgPolling === 'function') this.startMsgPolling();
+
+    this.wkLoadStats();
+    this.wkLoadList();
+
+    // wiki 内链点击（事件委托，v-html 内容无法直接绑定）
+    const self = this;
+    document.addEventListener('click', function (e) {
+        const a = e.target.closest ? e.target.closest('a.wikilink') : null;
+        if (a) {
+            e.preventDefault();
+            self.wkOpenPage(a.getAttribute('data-slug'));
+        }
+    });
+};
+{/block}

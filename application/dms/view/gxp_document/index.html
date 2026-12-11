@@ -1,0 +1,736 @@
+{extend name="common/layout" /}
+
+{block name="title"}GxP文档管理 - 文件全生命周期管理系统{/block}
+
+{block name="current_top_menu"}file_lifecycle{/block}
+
+{block name="current_menu"}gxp_document{/block}
+
+{block name="css"}
+<style>
+/* =============================================
+   GxP文档管理页面样式
+   ============================================= */
+
+/* 页面总体布局：左右分栏 */
+.gxp-page { display: flex; height: calc(100vh - 60px); gap: 16px; padding: 16px; }
+
+/* 左侧文档列表区域 */
+.doc-list-panel { flex: 1; background: #fff; border-radius: 8px; box-shadow: 0 2px 8px rgba(0,0,0,0.06); display: flex; flex-direction: column; overflow: hidden; min-width: 0; }
+.list-header { padding: 16px 20px; border-bottom: 1px solid #f0f0f0; }
+.list-header h3 { margin: 0 0 12px 0; font-size: 16px; font-weight: 600; color: #333; }
+.list-header .header-subtitle { font-size: 13px; color: #999; font-weight: normal; margin-left: 8px; }
+
+/* 搜索区域 */
+.search-area { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.search-input-wrapper { display: flex; flex: 1; min-width: 250px; max-width: 450px; }
+.search-input {
+    flex: 1; padding: 7px 12px; border: 1px solid #d9d9d9; border-radius: 6px 0 0 6px;
+    font-size: 14px; transition: border-color 0.2s; background: #fff;
+}
+.search-input:focus { border-color: #CC0E3A; outline: none; box-shadow: 0 0 0 2px rgba(204,14,58,0.1); }
+.search-input::placeholder { color: #bbb; }
+.search-btn {
+    padding: 7px 20px; background: #CC0E3A; color: #fff; border: 1px solid #CC0E3A;
+    border-radius: 0 6px 6px 0; cursor: pointer; font-size: 14px; white-space: nowrap;
+    transition: background 0.2s;
+}
+.search-btn:hover { background: #a00b2f; }
+.advanced-search-toggle { color: #CC0E3A; cursor: pointer; font-size: 13px; white-space: nowrap; user-select: none; }
+.advanced-search-toggle:hover { text-decoration: underline; }
+
+/* 高级搜索面板（两列布局） */
+.advanced-search-panel { margin-top: 12px; padding-top: 12px; border-top: 1px solid #f0f0f0; display: none; }
+.advanced-search-panel.show { display: block; }
+.filter-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 24px; }
+.filter-item { display: flex; flex-direction: column; }
+.filter-item label { font-size: 12px; color: #999; margin-bottom: 4px; font-weight: 500; }
+.filter-item input, .filter-item select {
+    padding: 6px 12px; border: 1px solid #d9d9d9; border-radius: 6px; font-size: 13px;
+    transition: border-color 0.2s; background: #fff;
+}
+.filter-item input:focus, .filter-item select:focus { border-color: #CC0E3A; outline: none; box-shadow: 0 0 0 2px rgba(204,14,58,0.1); }
+.filter-item input::placeholder { color: #bbb; }
+.filter-item select { color: #333; }
+.filter-item select option[value=""] { color: #bbb; }
+/* 日期范围选择器（两列并排） */
+.date-range-wrapper { display: flex; align-items: center; gap: 8px; }
+.date-range-wrapper input[type="date"] { flex: 1; padding: 6px 10px; border: 1px solid #d9d9d9; border-radius: 6px; font-size: 13px; transition: border-color 0.2s; }
+.date-range-wrapper input[type="date"]:focus { border-color: #CC0E3A; outline: none; box-shadow: 0 0 0 2px rgba(204,14,58,0.1); }
+.date-range-separator { color: #999; font-size: 13px; flex-shrink: 0; }
+.filter-actions { display: flex; gap: 8px; margin-top: 12px; justify-content: flex-end; }
+.filter-actions button { padding: 5px 16px; border-radius: 6px; cursor: pointer; font-size: 13px; transition: all 0.2s; }
+.btn-filter-search { background: #CC0E3A; color: #fff; border: 1px solid #CC0E3A; }
+.btn-filter-search:hover { background: #a00b2f; }
+.btn-filter-reset { background: #fff; color: #666; border: 1px solid #d9d9d9; }
+.btn-filter-reset:hover { border-color: #999; }
+
+/* 操作按钮栏 */
+.action-bar { display: flex; align-items: center; justify-content: space-between; padding: 10px 20px; border-bottom: 1px solid #f0f0f0; }
+.action-bar-left { display: flex; align-items: center; gap: 8px; }
+.action-bar-right { display: flex; align-items: center; gap: 8px; font-size: 13px; color: #999; }
+.action-btn {
+    display: inline-flex; align-items: center; gap: 4px; padding: 6px 14px;
+    border: 1px solid #d9d9d9; border-radius: 6px; background: #fff; cursor: pointer;
+    font-size: 13px; transition: all 0.2s; text-decoration: none;
+}
+.action-btn:hover { border-color: #CC0E3A; color: #CC0E3A; }
+.action-btn-primary { background: #CC0E3A; color: #fff; border-color: #CC0E3A; }
+.action-btn-primary:hover { background: #a00b2f; border-color: #a00b2f; color: #fff; }
+
+/* 文档表格 */
+.list-body { flex: 1; overflow: auto; padding: 0; }
+.doc-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.doc-table th, .doc-table td { padding: 10px 12px; border-bottom: 1px solid #f0f0f0; text-align: left; white-space: nowrap; }
+.doc-table th { background: #fafafa; font-weight: 600; color: #333; position: sticky; top: 0; z-index: 1; }
+.doc-table tbody tr { transition: background 0.15s; }
+.doc-table tbody tr:hover { background: #fafafa; }
+.doc-name-link { color: #CC0E3A; cursor: pointer; text-decoration: none; font-weight: 500; }
+.doc-name-link:hover { text-decoration: underline; }
+
+/* 状态标签 */
+.status-tag { display: inline-block; padding: 2px 8px; border-radius: 4px; font-size: 12px; line-height: 1.6; }
+.status-effective { background: #f6ffed; color: #389e0d; font-weight: 600; border: 1px solid #b7eb8f; }
+
+/* 密级标签 */
+.security-tag { display: inline-block; padding: 1px 6px; border-radius: 3px; font-size: 11px; }
+.security-public { background: #f6ffed; color: #52c41a; }
+.security-internal { background: #e6f7ff; color: #1890ff; }
+.security-controlled { background: #fff7e6; color: #fa8c16; }
+.security-confidential { background: #fff2f0; color: #ff4d4f; }
+.security-top_secret { background: #fff2f0; color: #cf1322; font-weight: 600; }
+
+/* 操作列 */
+.op-link { color: #CC0E3A; cursor: pointer; margin-right: 8px; font-size: 13px; background: none; border: none; padding: 0; text-decoration: none; }
+.op-link:hover { text-decoration: underline; }
+.op-link-disabled { color: #ccc; cursor: not-allowed; }
+
+/* 分页 */
+.pagination-wrap { display: flex; align-items: center; justify-content: flex-end; gap: 8px; padding: 12px 20px; border-top: 1px solid #f0f0f0; font-size: 13px; background: #fff; }
+.pagination-wrap .page-info { color: #999; margin-right: auto; }
+.pagination-wrap select { padding: 4px 8px; border: 1px solid #d9d9d9; border-radius: 4px; }
+.page-btn { padding: 4px 10px; border: 1px solid #d9d9d9; border-radius: 4px; background: #fff; cursor: pointer; font-size: 13px; transition: all 0.2s; }
+.page-btn:hover:not(:disabled) { border-color: #CC0E3A; color: #CC0E3A; }
+.page-btn:disabled { color: #ccc; cursor: not-allowed; border-color: #d9d9d9; }
+.page-btn.active { background: #CC0E3A; color: #fff; border-color: #CC0E3A; }
+
+/* 加载与空状态 */
+.loading-mask { text-align: center; padding: 60px 0; color: #999; font-size: 14px; }
+.empty-data { text-align: center; padding: 60px 20px; color: #999; }
+.empty-data .empty-icon { font-size: 48px; margin-bottom: 12px; }
+.empty-data .empty-text { font-size: 14px; }
+
+/* =============================================
+   右侧分类树面板
+   ============================================= */
+.tree-panel { width: 300px; min-width: 260px; max-width: 340px; background: #fff; border-radius: 8px; box-shadow: 0 2px 8px rgba(0,0,0,0.06); display: flex; flex-direction: column; overflow: hidden; }
+.tree-header { padding: 16px; border-bottom: 1px solid #f0f0f0; }
+.tree-header h3 { margin: 0 0 12px 0; font-size: 16px; font-weight: 600; color: #333; }
+.tree-search { display: flex; gap: 8px; margin-bottom: 8px; }
+.tree-search input {
+    flex: 1; padding: 6px 12px; border: 1px solid #d9d9d9; border-radius: 6px;
+    font-size: 14px; transition: border-color 0.2s;
+}
+.tree-search input:focus { border-color: #CC0E3A; outline: none; }
+.tree-search input::placeholder { color: #bbb; }
+.tree-search button {
+    padding: 6px 12px; background: #CC0E3A; color: #fff; border: none;
+    border-radius: 6px; cursor: pointer; font-size: 13px; transition: background 0.2s;
+}
+.tree-search button:hover { background: #a00b2f; }
+.tree-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.tree-actions button {
+    padding: 4px 10px; font-size: 12px; border: 1px solid #d9d9d9; border-radius: 6px;
+    background: #fff; cursor: pointer; transition: all 0.2s;
+}
+.tree-actions button:hover { border-color: #CC0E3A; color: #CC0E3A; }
+.tree-body { flex: 1; overflow-y: auto; padding: 8px; }
+
+/* 树节点样式（参考doc_category页面） */
+.tree-node { user-select: none; }
+.tree-node-content {
+    display: flex; align-items: center; padding: 7px 8px; border-radius: 6px;
+    cursor: pointer; gap: 4px; transition: background 0.2s;
+}
+.tree-node-content:hover { background: #f5f5f5; }
+.tree-node-content.active { background: #fff1f5; color: #CC0E3A; }
+.tree-node-toggle { width: 16px; text-align: center; font-size: 10px; color: #999; cursor: pointer; flex-shrink: 0; }
+.tree-node-icon { font-size: 14px; flex-shrink: 0; }
+.tree-node-label { flex: 1; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tree-node-count { font-size: 12px; color: #999; background: #f5f5f5; padding: 0 6px; border-radius: 10px; flex-shrink: 0; min-width: 20px; text-align: center; }
+.tree-node-status { font-size: 10px; padding: 1px 4px; border-radius: 2px; flex-shrink: 0; }
+.tree-node-status.enabled { color: #52c41a; background: #f6ffed; }
+.tree-node-status.disabled { color: #ff4d4f; background: #fff2f0; }
+.tree-node-children { margin-left: 20px; }
+
+/* 分类树选中高亮 */
+.selected-category-info { padding: 12px 16px; background: #fff5f7; border-bottom: 1px solid #ffe0e8; font-size: 13px; color: #CC0E3A; }
+.selected-category-info .clear-btn { float: right; cursor: pointer; color: #999; font-size: 12px; }
+.selected-category-info .clear-btn:hover { color: #CC0E3A; }
+
+</style>
+{/block}
+
+{block name="content"}
+<div class="gxp-page">
+    <!-- 左侧：文档列表区域 -->
+    <div class="doc-list-panel">
+        <!-- 头部 -->
+        <div class="list-header">
+            <h3>GxP文档管理 <span class="header-subtitle">已生效文档列表</span></h3>
+            <!-- 搜索区域 -->
+            <div class="search-area">
+                <div class="search-input-wrapper">
+                    <input type="text" class="search-input" placeholder="请输入文档名称或编号" v-model="searchKeyword" @keyup.enter="searchDocuments">
+                    <button class="search-btn" @click="searchDocuments">搜索</button>
+                </div>
+                <span class="advanced-search-toggle" @click="showAdvancedSearch = !showAdvancedSearch">
+                    {{ showAdvancedSearch ? '收起筛选 ▲' : '高级搜索 ▼' }}
+                </span>
+            </div>
+            <!-- 高级搜索面板（两列布局） -->
+            <div class="advanced-search-panel" :class="{show: showAdvancedSearch}">
+                <div class="filter-grid">
+                    <div class="filter-item">
+                        <label>文档类型</label>
+                        <select v-model="filters.doc_type">
+                            <option value="">请选择文档类型数据</option>
+                            <option v-for="t in docTypeOptions" :key="t" :value="t">{{ t }}</option>
+                        </select>
+                    </div>
+                    <div class="filter-item">
+                        <label>文件密级</label>
+                        <select v-model="filters.security_level">
+                            <option value="">请选择文件密级数据</option>
+                            <option value="public">公开</option>
+                            <option value="internal">内部</option>
+                            <option value="controlled">受控</option>
+                            <option value="confidential">机密</option>
+                            <option value="top_secret">绝密</option>
+                        </select>
+                    </div>
+                    <div class="filter-item">
+                        <label>起草人</label>
+                        <input type="text" v-model="filters.drafter_name" placeholder="请输入起草人">
+                    </div>
+                    <div class="filter-item">
+                        <label>起草部门</label>
+                        <input type="text" v-model="filters.drafter_dept_name" placeholder="请输入起草部门">
+                    </div>
+                    <div class="filter-item" style="grid-column: 1 / -1;">
+                        <label>生效日期范围</label>
+                        <div class="date-range-wrapper">
+                            <input type="date" v-model="filters.effective_date_start" placeholder="开始日期">
+                            <span class="date-range-separator">至</span>
+                            <input type="date" v-model="filters.effective_date_end" placeholder="结束日期">
+                        </div>
+                    </div>
+                </div>
+                <div class="filter-actions">
+                    <button class="btn-filter-reset" @click="resetFilters">重置</button>
+                    <button class="btn-filter-search" @click="searchDocuments">查询</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- 操作栏 -->
+        <div class="action-bar">
+            <div class="action-bar-left">
+                <button class="action-btn" @click="exportExcel" title="导出当前筛选结果">
+                    <span>📥</span> 导出
+                </button>
+                <button class="action-btn" @click="refreshList" title="刷新列表">
+                    <span>🔄</span> 刷新
+                </button>
+            </div>
+            <div class="action-bar-right">
+                <span v-if="selectedCategoryId">当前筛选：{{ selectedCategoryName }}</span>
+                <span>共 {{ pagination.total }} 条生效文档</span>
+            </div>
+        </div>
+
+        <!-- 文档列表表格 -->
+        <div class="list-body">
+            <div v-if="loading" class="loading-mask">⏳ 加载中...</div>
+            <table class="doc-table" v-if="!loading && docList.length > 0">
+                <thead>
+                    <tr>
+                        <th width="120">文档编号</th>
+                        <th width="200">文档名称</th>
+                        <th width="120">文档分类</th>
+                        <th width="60">版本</th>
+                        <th width="100">文档类型</th>
+                        <th width="80">密级</th>
+                        <th width="100">生效日期</th>
+                        <th width="80">起草人</th>
+                        <th width="100">起草部门</th>
+                        <th width="70">状态</th>
+                        <th width="150">操作</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr v-for="item in docList" :key="item.id">
+                        <td>
+                            <a class="doc-name-link" @click="viewDetail(item.id)" style="font-weight: normal;">{{ item.doc_code }}</a>
+                        </td>
+                        <td>
+                            <a class="doc-name-link" @click="viewDetail(item.id)">{{ item.doc_name }}</a>
+                        </td>
+                        <td>{{ item.category_name || '-' }}</td>
+                        <td>{{ item.doc_version }}</td>
+                        <td>{{ item.doc_type || '-' }}</td>
+                        <td>
+                            <span class="security-tag" :class="'security-' + item.security_level">{{ item.security_level_text }}</span>
+                        </td>
+                        <td>{{ item.expected_effect_date || '-' }}</td>
+                        <td>{{ item.drafter_name || '-' }}</td>
+                        <td>{{ item.drafter_dept_name || '-' }}</td>
+                        <td>
+                            <span class="status-tag status-effective">已生效</span>
+                        </td>
+                        <td>
+                            <a class="op-link" @click="viewDetail(item.id)">查看</a>
+                            <a class="op-link" @click="createRevision(item.id)" style="color: #fa8c16;">修订</a>
+                            <a class="op-link" @click="downloadDoc(item.id)">下载</a>
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+            <div v-if="!loading && docList.length === 0" class="empty-data">
+                <div class="empty-icon">📄</div>
+                <div class="empty-text">暂无已生效的文档数据</div>
+                <div style="color: #bbb; font-size: 13px; margin-top: 8px;">请先在"文档起草"中创建并审批文档至生效状态</div>
+            </div>
+        </div>
+
+        <!-- 分页 -->
+        <div class="pagination-wrap" v-if="pagination.total > 0">
+            <span class="page-info">共 {{ pagination.total }} 条</span>
+            <span>每页</span>
+            <select v-model.number="pagination.pageSize" @change="searchDocuments">
+                <option value="10">10</option>
+                <option value="15">15</option>
+                <option value="20">20</option>
+                <option value="50">50</option>
+                <option value="100">100</option>
+            </select>
+            <span>条</span>
+            <button class="page-btn" @click="goToPage(pagination.current - 1)" :disabled="pagination.current <= 1">上一页</button>
+            <button class="page-btn"
+                v-for="page in visiblePages" :key="page"
+                :class="{active: page === pagination.current}"
+                @click="goToPage(page)">{{ page }}</button>
+            <button class="page-btn" @click="goToPage(pagination.current + 1)" :disabled="pagination.current >= totalPages">下一页</button>
+        </div>
+    </div>
+
+    <!-- 右侧：文档分类树 -->
+    <div class="tree-panel">
+        <div class="tree-header">
+            <h3>文档分类</h3>
+            <div class="tree-search">
+                <input type="text" v-model="treeKeyword" placeholder="搜索分类名称/编码" @keyup.enter="loadTree">
+                <button @click="loadTree">搜索</button>
+            </div>
+            <div class="tree-actions">
+                <button @click="toggleExpandAll">{{ allExpanded ? '全部收起' : '全部展开' }}</button>
+                <button v-if="selectedCategoryId" @click="clearCategoryFilter" style="color: #CC0E3A; border-color: #CC0E3A;">清除筛选</button>
+            </div>
+        </div>
+        <!-- 当前选中分类提示 -->
+        <div class="selected-category-info" v-if="selectedCategoryId">
+            当前筛选：<strong>{{ selectedCategoryName }}</strong>
+            <span class="clear-btn" @click="clearCategoryFilter">✕ 清除</span>
+        </div>
+        <div class="tree-body">
+            <div v-if="treeLoading" style="text-align:center;padding:20px;color:#999;">加载中...</div>
+            <div v-else-if="treeData.length === 0" style="text-align:center;padding:20px;color:#999;">暂无分类数据</div>
+            <tree-node
+                v-for="node in treeData"
+                :key="node.id"
+                :node="node"
+                :selected-id="selectedCategoryId"
+                :expanded-ids="expandedIds"
+                @select="selectCategory"
+                @toggle="toggleNode"
+            ></tree-node>
+        </div>
+    </div>
+</div>
+
+{/block}
+
+{block name="script"}
+<script>
+// =============================================
+// 树节点递归组件（只读模式，参考doc_category）
+// =============================================
+const TreeNode = {
+    name: 'tree-node',
+    props: ['node', 'selectedId', 'expandedIds'],
+    template: `
+        <div class="tree-node">
+            <div class="tree-node-content" :class="{active: node.id === selectedId}" @click="$emit('select', node.id)">
+                <span class="tree-node-toggle" @click.stop="$emit('toggle', node.id)">
+                    <template v-if="node.children && node.children.length > 0">
+                        {{ expandedIds.includes(node.id) ? '▼' : '▶' }}
+                    </template>
+                </span>
+                <span class="tree-node-icon">{{ node.children && node.children.length > 0 ? '📁' : '📄' }}</span>
+                <span class="tree-node-label">{{ node.category_name }}</span>
+                <span class="tree-node-count" v-if="node.file_count > 0">{{ node.file_count }}</span>
+                <span class="tree-node-status" :class="node.status === 1 ? 'enabled' : 'disabled'">{{ node.status === 1 ? '启用' : '停用' }}</span>
+            </div>
+            <div class="tree-node-children" v-if="node.children && node.children.length > 0 && expandedIds.includes(node.id)">
+                <tree-node
+                    v-for="child in node.children"
+                    :key="child.id"
+                    :node="child"
+                    :selected-id="selectedId"
+                    :expanded-ids="expandedIds"
+                    @select="$emit('select', $event)"
+                    @toggle="$emit('toggle', $event)"
+                ></tree-node>
+            </div>
+        </div>
+    `
+};
+
+// 注册为全局组件
+window.appConfig.components = window.appConfig.components || {};
+window.appConfig.components['tree-node'] = TreeNode;
+
+// =============================================
+// 页面数据
+// =============================================
+const gxpPageData = {
+    // 文档列表
+    docList: [],
+    loading: false,
+    searchKeyword: '',
+    showAdvancedSearch: false,
+    filters: {
+        doc_type: '',
+        security_level: '',
+        drafter_name: '',
+        drafter_dept_name: '',
+        effective_date_start: '',
+        effective_date_end: '',
+    },
+    docTypeOptions: [],
+
+    // 分页
+    pagination: {
+        current: 1,
+        pageSize: 15,
+        total: 0,
+    },
+
+    // 分类树
+    treeData: [],
+    treeLoading: false,
+    treeKeyword: '',
+    selectedCategoryId: 0,
+    selectedCategoryName: '',
+    expandedIds: [],
+    allExpanded: true,
+
+};
+
+// =============================================
+// 页面方法
+// =============================================
+const gxpPageMethods = {
+    // ---------- 文档列表操作 ----------
+
+    /** 加载文档列表 */
+    loadDocuments() {
+        this.loading = true;
+        axios.get('/dms/gxp_document/getList', {
+            params: {
+                page: parseInt(this.pagination.current),
+                limit: parseInt(this.pagination.pageSize),
+                keyword: this.searchKeyword || '',
+                category_id: this.selectedCategoryId || 0,
+                doc_type: this.filters.doc_type || '',
+                security_level: this.filters.security_level || '',
+                effective_date_start: this.filters.effective_date_start || '',
+                effective_date_end: this.filters.effective_date_end || '',
+                drafter_name: this.filters.drafter_name || '',
+                drafter_dept_name: this.filters.drafter_dept_name || '',
+            }
+        }).then(res => {
+            if (res.data.code === 200) {
+                this.docList = res.data.data.list || [];
+                this.pagination.total = res.data.data.total || 0;
+            } else {
+                antd.message.error(res.data.msg || '加载失败');
+            }
+        }).catch(err => {
+            console.error('加载文档列表失败:', err);
+            antd.message.error('加载失败，请检查网络');
+        }).finally(() => {
+            this.loading = false;
+        });
+    },
+
+    /** 搜索文档 */
+    searchDocuments() {
+        this.pagination.current = 1;
+        this.loadDocuments();
+    },
+
+    /** 刷新列表 */
+    refreshList() {
+        this.loadDocuments();
+        this.loadTree();
+    },
+
+    /** 重置筛选条件 */
+    resetFilters() {
+        this.filters = {
+            doc_type: '',
+            security_level: '',
+            drafter_name: '',
+            drafter_dept_name: '',
+            effective_date_start: '',
+            effective_date_end: '',
+        };
+        this.searchKeyword = '';
+        this.searchDocuments();
+    },
+
+    /** 分页跳转 */
+    goToPage(page) {
+        if (page < 1 || page > this.totalPages) return;
+        this.pagination.current = page;
+        this.loadDocuments();
+    },
+
+    /** 加载文档类型选项 */
+    loadDocTypes() {
+        axios.get('/dms/gxp_document/getDocTypes').then(res => {
+            if (res.data.code === 200) {
+                this.docTypeOptions = res.data.data || [];
+            }
+        });
+    },
+
+    /** 导出Excel */
+    exportExcel() {
+        const params = new URLSearchParams({
+            keyword: this.searchKeyword || '',
+            category_id: this.selectedCategoryId || 0,
+            doc_type: this.filters.doc_type || '',
+            security_level: this.filters.security_level || '',
+            effective_date_start: this.filters.effective_date_start || '',
+            effective_date_end: this.filters.effective_date_end || '',
+        });
+        window.open('/dms/gxp_document/exportExcel?' + params.toString());
+    },
+
+    // ---------- 分类树操作 ----------
+
+    /** 加载分类树 */
+    loadTree() {
+        this.treeLoading = true;
+        axios.get('/dms/gxp_document/getTree', {
+            params: { keyword: this.treeKeyword }
+        }).then(res => {
+            if (res.data.code === 200) {
+                this.treeData = res.data.data || [];
+                if (this.allExpanded) {
+                    this.expandAllNodes(this.treeData);
+                }
+            }
+        }).finally(() => {
+            this.treeLoading = false;
+        });
+    },
+
+    /** 展开所有节点 */
+    expandAllNodes(nodes) {
+        nodes.forEach(node => {
+            if (node.children && node.children.length > 0) {
+                if (!this.expandedIds.includes(node.id)) {
+                    this.expandedIds.push(node.id);
+                }
+                this.expandAllNodes(node.children);
+            }
+        });
+    },
+
+    /** 收起所有节点 */
+    collapseAllNodes() {
+        this.expandedIds = [];
+    },
+
+    /** 切换展开/收起 */
+    toggleExpandAll() {
+        this.allExpanded = !this.allExpanded;
+        if (this.allExpanded) {
+            this.expandAllNodes(this.treeData);
+        } else {
+            this.collapseAllNodes();
+        }
+    },
+
+    /** 切换节点展开状态 */
+    toggleNode(id) {
+        const idx = this.expandedIds.indexOf(id);
+        if (idx >= 0) {
+            this.expandedIds.splice(idx, 1);
+        } else {
+            this.expandedIds.push(id);
+        }
+    },
+
+    /** 选择分类节点（筛选文档列表） */
+    selectCategory(id) {
+        if (this.selectedCategoryId === id) {
+            // 再次点击同一节点，取消筛选
+            this.clearCategoryFilter();
+            return;
+        }
+        this.selectedCategoryId = id;
+        this.selectedCategoryName = this.findNodeName(this.treeData, id);
+        this.pagination.current = 1;
+        this.loadDocuments();
+    },
+
+    /** 清除分类筛选 */
+    clearCategoryFilter() {
+        this.selectedCategoryId = 0;
+        this.selectedCategoryName = '';
+        this.pagination.current = 1;
+        this.loadDocuments();
+    },
+
+    /** 查找节点名称 */
+    findNodeName(nodes, id) {
+        for (let node of nodes) {
+            if (node.id === id) return node.category_name;
+            if (node.children) {
+                const found = this.findNodeName(node.children, id);
+                if (found) return found;
+            }
+        }
+        return '';
+    },
+
+    // ---------- 文档详情 ----------
+
+    /** 查看文档详情（新页面打开） */
+    viewDetail(id) {
+        window.open('/dms/gxp_document/detail?id=' + id, '_blank');
+    },
+
+    /** 下载文档（首个附件） */
+    downloadDoc(id) {
+        // 先获取详情拿到附件列表
+        axios.get('/dms/gxp_document/getDetail', {
+            params: { id }
+        }).then(res => {
+            if (res.data.code === 200) {
+                const doc = res.data.data;
+                if (doc.attachments && doc.attachments.length > 0) {
+                    this.downloadAttachment(doc.attachments[0].id);
+                } else {
+                    antd.message.warning('该文档没有可下载的附件');
+                }
+            }
+        });
+    },
+
+    /** 下载附件 */
+    downloadAttachment(attachmentId) {
+        window.open('/dms/gxp_document/download?attachment_id=' + attachmentId);
+    },
+
+    /** 创建修订草稿 */
+    createRevision(id) {
+        if (!confirm('确定要对该文档进行修订吗？\n系统将自动创建修订草稿并升版。')) {
+            return;
+        }
+        axios.post('/dms/gxp_document/createRevision', {
+            source_id: id
+        }).then(res => {
+            if (res.data.code === 200) {
+                antd.message.success(res.data.msg);
+                // 跳转到修订页面
+                window.open('/dms/gxp_document/revision?id=' + res.data.data.id, '_blank');
+            } else if (res.data.code === 400 && res.data.data && res.data.data.existing_id) {
+                // 已有进行中的修订，提示是否跳转
+                if (confirm(res.data.msg + '\n\n是否跳转到现有修订？')) {
+                    window.open('/dms/gxp_document/revision?id=' + res.data.data.existing_id, '_blank');
+                }
+            } else {
+                antd.message.error(res.data.msg || '创建修订失败');
+            }
+        }).catch(err => {
+            console.error('创建修订失败:', err);
+            antd.message.error('创建修订失败，请检查网络');
+        });
+    },
+
+    // ---------- 工具方法 ----------
+
+    /** 获取文件图标样式 */
+    getFileIconClass(ext) {
+        if (!ext) return 'file';
+        ext = ext.toLowerCase().replace('.', '');
+        if (['doc', 'docx', 'dotx'].includes(ext)) return 'word';
+        if (['xls', 'xlsx', 'xltx', 'csv'].includes(ext)) return 'excel';
+        if (['ppt', 'pptx', 'potx'].includes(ext)) return 'ppt';
+        if (['pdf'].includes(ext)) return 'pdf';
+        if (['txt', 'md', 'log'].includes(ext)) return 'text';
+        return 'file';
+    },
+
+    /** 格式化文件大小 */
+    formatFileSize(bytes) {
+        if (!bytes || bytes <= 0) return '-';
+        const units = ['B', 'KB', 'MB', 'GB'];
+        let idx = 0;
+        let size = bytes;
+        while (size >= 1024 && idx < units.length - 1) {
+            size /= 1024;
+            idx++;
+        }
+        return size.toFixed(idx === 0 ? 0 : 1) + ' ' + units[idx];
+    },
+};
+
+// 合并到全局配置
+Object.assign(window.appConfig.data, gxpPageData);
+Object.assign(window.appConfig.methods, gxpPageMethods);
+
+// 计算属性
+window.appConfig.computed = Object.assign(window.appConfig.computed || {}, {
+    totalPages() {
+        return Math.ceil(this.pagination.total / this.pagination.pageSize);
+    },
+    visiblePages() {
+        const current = this.pagination.current;
+        const total = this.totalPages;
+        const pages = [];
+        let start = Math.max(1, current - 2);
+        let end = Math.min(total, start + 4);
+        if (end - start < 4) {
+            start = Math.max(1, end - 4);
+        }
+        for (let i = start; i <= end; i++) {
+            pages.push(i);
+        }
+        return pages;
+    },
+});
+
+// 页面加载时初始化
+window.appConfig.mounted = function() {
+    this.loadDocuments();
+    this.loadTree();
+    this.loadDocTypes();
+};
+</script>
+{/block}

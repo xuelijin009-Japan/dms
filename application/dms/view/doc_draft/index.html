@@ -1,0 +1,904 @@
+{extend name="common/layout" /}
+
+{block name="title"}文档起草 - 文件全生命周期管理系统{/block}
+
+{block name="current_top_menu"}file_lifecycle{/block}
+
+{block name="current_menu"}doc_draft{/block}
+
+{block name="css"}
+<style>
+/* 文档起草列表页样式 */
+.draft-list-page { padding: 16px 20px; }
+
+/* 搜索区域 */
+.search-area { background: #fff; border-radius: 8px; padding: 16px 20px; margin-bottom: 16px; box-shadow: 0 2px 8px rgba(0,0,0,0.06); }
+.search-row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.search-input-wrapper { display: flex; flex: 1; min-width: 300px; max-width: 500px; }
+.search-input { flex: 1; padding: 6px 12px; border: 1px solid #d9d9d9; border-radius: 4px 0 0 4px; font-size: 14px; }
+.search-input:focus { border-color: #CC0E3A; outline: none; box-shadow: 0 0 0 2px rgba(204,14,58,0.1); }
+.search-btn { padding: 6px 20px; background: #CC0E3A; color: #fff; border: 1px solid #CC0E3A; border-radius: 0 4px 4px 0; cursor: pointer; font-size: 14px; white-space: nowrap; }
+.search-btn:hover { background: #a00b2f; }
+.advanced-search-toggle { color: #CC0E3A; cursor: pointer; font-size: 13px; white-space: nowrap; user-select: none; }
+.advanced-search-toggle:hover { text-decoration: underline; }
+
+/* 高级搜索面板 */
+.advanced-search-panel { margin-top: 12px; padding-top: 12px; border-top: 1px solid #f0f0f0; display: none; }
+.advanced-search-panel.show { display: block; }
+.filter-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+.filter-item { display: flex; flex-direction: column; }
+.filter-item label { font-size: 12px; color: #999; margin-bottom: 4px; }
+.filter-item input, .filter-item select { padding: 5px 10px; border: 1px solid #d9d9d9; border-radius: 4px; font-size: 13px; }
+.filter-item input:focus, .filter-item select:focus { border-color: #CC0E3A; outline: none; }
+.filter-actions { display: flex; gap: 8px; margin-top: 12px; justify-content: flex-end; }
+.filter-actions button { padding: 5px 16px; border-radius: 4px; cursor: pointer; font-size: 13px; }
+.btn-filter-search { background: #CC0E3A; color: #fff; border: 1px solid #CC0E3A; }
+.btn-filter-search:hover { background: #a00b2f; }
+.btn-filter-reset { background: #fff; color: #666; border: 1px solid #d9d9d9; }
+.btn-filter-reset:hover { border-color: #999; }
+
+/* 操作按钮栏 */
+.action-bar { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+.action-bar-left { display: flex; align-items: center; gap: 8px; }
+.action-bar-right { display: flex; align-items: center; gap: 8px; font-size: 13px; color: #999; }
+.action-btn { display: inline-flex; align-items: center; gap: 4px; padding: 6px 14px; border: 1px solid #d9d9d9; border-radius: 4px; background: #fff; cursor: pointer; font-size: 13px; transition: all 0.2s; }
+.action-btn:hover { border-color: #CC0E3A; color: #CC0E3A; }
+.action-btn-primary { background: #CC0E3A; color: #fff; border-color: #CC0E3A; }
+.action-btn-primary:hover { background: #a00b2f; border-color: #a00b2f; color: #fff; }
+.action-btn-danger { color: #ff4d4f; border-color: #ff4d4f; }
+.action-btn-danger:hover { background: #fff2f0; }
+.action-btn-icon { font-size: 14px; }
+
+/* 表格 */
+.list-area { background: #fff; border-radius: 8px; padding: 16px 20px; box-shadow: 0 2px 8px rgba(0,0,0,0.06); }
+.draft-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.draft-table th, .draft-table td { padding: 10px 8px; border-bottom: 1px solid #f0f0f0; text-align: left; white-space: nowrap; }
+.draft-table th { background: #fafafa; font-weight: 600; color: #333; position: sticky; top: 0; z-index: 1; }
+.draft-table tbody tr:hover { background: #fafafa; }
+.draft-table td .doc-name-link { color: #CC0E3A; cursor: pointer; text-decoration: none; }
+.draft-table td .doc-name-link:hover { text-decoration: underline; }
+
+/* 状态标签 */
+.status-tag { display: inline-block; padding: 2px 8px; border-radius: 4px; font-size: 12px; line-height: 1.6; }
+.status-draft { background: #f5f5f5; color: #999; }
+.status-saved { background: #e6f7ff; color: #1890ff; }
+.status-pending_submit { background: #fff7e6; color: #fa8c16; }
+.status-pending_review { background: #fff7e6; color: #fa8c16; }
+.status-reviewing { background: #e6f7ff; color: #1890ff; }
+.status-approved { background: #f6ffed; color: #52c41a; }
+.status-effective { background: #f6ffed; color: #389e0d; font-weight: 600; }
+.status-pending_training { background: #fffbe6; color: #d48806; font-weight: 600; }
+.status-withdrawn { background: #f9f0ff; color: #722ed1; }
+.status-deleted { background: #fff2f0; color: #ff4d4f; }
+.status-rejected { background: #fff2f0; color: #ff4d4f; }
+
+/* 操作列链接 */
+.op-link { color: #CC0E3A; cursor: pointer; margin-right: 8px; font-size: 13px; background: none; border: none; padding: 0; }
+.op-link:hover { text-decoration: underline; }
+.op-link-danger { color: #ff4d4f; }
+.op-link-disabled { color: #ccc; cursor: not-allowed; }
+
+/* 分页 */
+.pagination-wrap { display: flex; align-items: center; justify-content: flex-end; gap: 8px; margin-top: 16px; padding-top: 12px; border-top: 1px solid #f0f0f0; font-size: 13px; }
+.pagination-wrap .page-info { color: #999; margin-right: auto; }
+.pagination-wrap select { padding: 4px 8px; border: 1px solid #d9d9d9; border-radius: 4px; }
+.page-btn { padding: 4px 10px; border: 1px solid #d9d9d9; border-radius: 4px; background: #fff; cursor: pointer; font-size: 13px; }
+.page-btn:hover { border-color: #CC0E3A; color: #CC0E3A; }
+.page-btn:disabled { color: #ccc; cursor: not-allowed; border-color: #d9d9d9; }
+.page-btn.active { background: #CC0E3A; color: #fff; border-color: #CC0E3A; }
+
+/* 密级标签 */
+.security-tag { display: inline-block; padding: 1px 6px; border-radius: 3px; font-size: 11px; }
+.security-public { background: #f6ffed; color: #52c41a; }
+.security-internal { background: #e6f7ff; color: #1890ff; }
+.security-confidential { background: #fff7e6; color: #fa8c16; }
+.security-secret { background: #fff2f0; color: #ff4d4f; }
+
+/* 加载状态 */
+.loading-mask { text-align: center; padding: 60px 0; color: #999; font-size: 14px; }
+.empty-data { text-align: center; padding: 60px 0; color: #999; }
+.empty-data .empty-icon { font-size: 48px; margin-bottom: 12px; }
+</style>
+{/block}
+
+{block name="content"}
+<div class="draft-list-page">
+    <!-- 搜索区域 -->
+    <div class="search-area">
+        <div class="search-row">
+            <div class="search-input-wrapper">
+                <input type="text" class="search-input" placeholder="请输入文件名称或文件编号" v-model="searchKeyword" @keyup.enter="searchList">
+                <button class="search-btn" @click="searchList">搜索</button>
+            </div>
+            <span class="advanced-search-toggle" @click="showAdvancedSearch = !showAdvancedSearch">
+                {{ showAdvancedSearch ? '收起筛选 ▲' : '高级搜索 ▼' }}
+            </span>
+        </div>
+
+        <!-- 高级搜索面板 -->
+        <div class="advanced-search-panel" :class="{show: showAdvancedSearch}">
+            <div class="filter-grid">
+                <div class="filter-item">
+                    <label>文档分类</label>
+                    <select v-model="filters.category_id">
+                        <option value="">全部分类</option>
+                        <option v-for="cat in categoryOptions" :value="cat.id" :key="cat.id">{{ cat.name }}</option>
+                    </select>
+                </div>
+                <div class="filter-item">
+                    <label>文档类型</label>
+                    <select v-model="filters.doc_type">
+                        <option value="">全部类型</option>
+                        <option value="management">管理文件</option>
+                        <option value="technical">技术文件</option>
+                        <option value="sop">标准操作规程</option>
+                        <option value="record">记录表单</option>
+                        <option value="inspection">检验规程</option>
+                        <option value="process">工艺规程</option>
+                        <option value="validation">验证文件</option>
+                        <option value="external">外来文件</option>
+                    </select>
+                </div>
+                <div class="filter-item">
+                    <label>状态</label>
+                    <select v-model="filters.status">
+                        <option value="">全部状态</option>
+                        <option value="draft">草稿</option>
+                        <option value="saved">已保存</option>
+                        <option value="pending_submit">待提交</option>
+                        <option value="pending_review">待审核</option>
+                        <option value="reviewing">审核中</option>
+                        <option value="approved">已批准</option>
+                        <option value="pending_training">待培训</option>
+                        <option value="withdrawn">已撤回</option>
+                        <option value="rejected">已驳回</option>
+                    </select>
+                </div>
+                <div class="filter-item">
+                    <label>密级</label>
+                    <select v-model="filters.security_level">
+                        <option value="">全部密级</option>
+                        <option value="public">公开</option>
+                        <option value="internal">内部</option>
+                        <option value="confidential">机密</option>
+                        <option value="secret">绝密</option>
+                    </select>
+                </div>
+                <div class="filter-item">
+                    <label>起草人</label>
+                    <input type="text" v-model="filters.drafter_name" placeholder="起草人姓名">
+                </div>
+                <div class="filter-item">
+                    <label>起草部门</label>
+                    <input type="text" v-model="filters.drafter_dept_name" placeholder="起草部门">
+                </div>
+                <div class="filter-item">
+                    <label>是否需培训</label>
+                    <select v-model="filters.need_training">
+                        <option value="">全部</option>
+                        <option value="1">是</option>
+                        <option value="0">否</option>
+                    </select>
+                </div>
+                <div class="filter-item">
+                    <label>创建开始日期</label>
+                    <input type="date" v-model="filters.create_time_start">
+                </div>
+                <div class="filter-item">
+                    <label>创建结束日期</label>
+                    <input type="date" v-model="filters.create_time_end">
+                </div>
+                <div class="filter-item">
+                    <label>更新开始日期</label>
+                    <input type="date" v-model="filters.update_time_start">
+                </div>
+                <div class="filter-item">
+                    <label>更新结束日期</label>
+                    <input type="date" v-model="filters.update_time_end">
+                </div>
+            </div>
+            <div class="filter-actions">
+                <button class="btn-filter-reset" @click="resetFilters">重置</button>
+                <button class="btn-filter-search" @click="searchList">查询</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 操作按钮栏 -->
+    <div class="action-bar">
+        <div class="action-bar-left">
+            <button class="action-btn action-btn-primary" @click="createDraft('new')">
+                <span class="action-btn-icon">+</span> 新建文件
+            </button>
+            <button class="action-btn" @click="showUploadModal = true">
+                <span class="action-btn-icon">↑</span> 上传文件
+            </button>
+            <button class="action-btn" @click="copyDraftDialog()">
+                <span class="action-btn-icon">⎘</span> 复制起草
+            </button>
+            <button class="action-btn action-btn-danger" @click="batchDelete" :disabled="selectedRowKeys.length === 0">
+                <span class="action-btn-icon">×</span> 批量删除 ({{ selectedRowKeys.length }})
+            </button>
+        </div>
+        <div class="action-bar-right">
+            <span>共 {{ pagination.total }} 条记录</span>
+        </div>
+    </div>
+
+    <!-- 列表区域 -->
+    <div class="list-area">
+        <!-- 加载状态 -->
+        <div v-if="loading" class="loading-mask">加载中...</div>
+
+        <!-- 数据表格 -->
+        <table class="draft-table" v-if="!loading">
+            <thead>
+                <tr>
+                    <th width="40"><input type="checkbox" @change="toggleSelectAll" :checked="isAllSelected"></th>
+                    <th width="50">序号</th>
+                    <th width="200">文件名称</th>
+                    <th width="140">文件编号</th>
+                    <th width="60">版本</th>
+                    <th width="120">文档分类</th>
+                    <th width="80">文档类型</th>
+                    <th width="80">起草人</th>
+                    <th width="100">起草部门</th>
+                    <th width="70">密级</th>
+                    <th width="70">培训</th>
+                    <th width="80">状态</th>
+                    <th width="140">创建时间</th>
+                    <th width="160">操作</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr v-for="(item, idx) in draftList" :key="item.id">
+                    <td><input type="checkbox" :value="item.id" v-model="selectedRowKeys"></td>
+                    <td>{{ (pagination.current - 1) * pagination.pageSize + idx + 1 }}</td>
+                    <td>
+                        <a class="doc-name-link" @click="openDraft(item.id)" :title="item.doc_name">
+                            {{ truncateText(item.doc_name, 30) }}
+                        </a>
+                    </td>
+                    <td>{{ item.doc_code || '-' }}</td>
+                    <td>{{ item.doc_version || '-' }}</td>
+                    <td>{{ item.category_name || '-' }}</td>
+                    <td>{{ getDocTypeText(item.doc_type) }}</td>
+                    <td>{{ item.drafter_name || '-' }}</td>
+                    <td>{{ item.drafter_dept_name || item.owner_dept_name || '-' }}</td>
+                    <td>
+                        <span class="security-tag" :class="'security-' + (item.security_level || 'internal')">
+                            {{ getSecurityText(item.security_level) }}
+                        </span>
+                    </td>
+                    <td>{{ item.need_training == 1 ? '是' : '否' }}</td>
+                    <td>
+                        <span class="status-tag" :class="'status-' + item.status">
+                            {{ getStatusText(item.status) }}
+                        </span>
+                    </td>
+                    <td>{{ item.create_time }}</td>
+                    <td>
+                        <button class="op-link" @click="openDraft(item.id)">编辑</button>
+                        <button class="op-link" @click="viewDetail(item.id)">查看</button>
+                        <button class="op-link" @click="copyDraft(item.id)" v-if="item.status !== 'deleted'">复制</button>
+                        <button class="op-link op-link-danger" @click="deleteDraft(item.id)"
+                            v-if="canDelete(item)">删除</button>
+                    </td>
+                </tr>
+                <tr v-if="draftList.length === 0">
+                    <td colspan="14" class="empty-data">
+                        <div class="empty-icon">📄</div>
+                        <div>暂无草稿数据</div>
+                        <div style="margin-top: 8px;">
+                            <button class="action-btn action-btn-primary" @click="createDraft('new')" style="font-size: 13px;">立即新建文件</button>
+                        </div>
+                    </td>
+                </tr>
+            </tbody>
+        </table>
+
+        <!-- 分页 -->
+        <div class="pagination-wrap" v-if="pagination.total > 0">
+            <span class="page-info">第 {{ (pagination.current - 1) * pagination.pageSize + 1 }}-{{ Math.min(pagination.current * pagination.pageSize, pagination.total) }} 条，共 {{ pagination.total }} 条</span>
+            <span>每页</span>
+            <select v-model.number="pagination.pageSize" @change="searchList">
+                <option value="10">10</option>
+                <option value="15">15</option>
+                <option value="20">20</option>
+                <option value="50">50</option>
+                <option value="100">100</option>
+            </select>
+            <span>条</span>
+            <button class="page-btn" @click="goToPage(pagination.current - 1)" :disabled="pagination.current <= 1">上一页</button>
+            <button class="page-btn"
+                v-for="page in visiblePages" :key="page"
+                :class="{active: page === pagination.current}"
+                @click="goToPage(page)">{{ page }}</button>
+            <button class="page-btn" @click="goToPage(pagination.current + 1)" :disabled="pagination.current >= totalPages">下一页</button>
+        </div>
+    </div>
+
+    <!-- 上传文件模态窗口 -->
+    <div class="ant-modal-mask" v-if="showUploadModal" @click="showUploadModal = false"></div>
+    <div class="ant-modal-wrap" v-if="showUploadModal">
+        <div class="ant-modal" @click.stop style="max-width: 500px;">
+            <div class="ant-modal-header">
+                <span>上传本地文件</span>
+                <button class="ant-modal-close" @click="showUploadModal = false">&times;</button>
+            </div>
+            <div class="ant-modal-body">
+                <div class="upload-area" :class="{'upload-area-dragover': isDragover}"
+                    @click="triggerFileInput"
+                    @dragover.prevent="isDragover = true"
+                    @dragleave="isDragover = false"
+                    @drop.prevent="handleFileDrop">
+                    <div style="text-align: center;">
+                        <div style="font-size: 40px; margin-bottom: 8px;">📁</div>
+                        <div style="color: #666;">点击或拖拽文件到此区域上传</div>
+                        <div style="color: #999; font-size: 12px; margin-top: 4px;">支持 .doc, .docx, .pdf, .xls, .xlsx, .ppt, .pptx 格式，单文件不超过 50MB</div>
+                    </div>
+                </div>
+                <input type="file" ref="fileInput" style="display: none;" accept=".doc,.docx,.pdf,.xls,.xlsx,.ppt,.pptx" @change="handleFileSelect">
+                <div v-if="uploadFileName" style="margin-top: 12px; padding: 8px 12px; background: #f6ffed; border-radius: 4px; font-size: 13px;">
+                    已选择: {{ uploadFileName }}
+                </div>
+            </div>
+            <div class="ant-modal-footer">
+                <button class="ant-btn" @click="showUploadModal = false">取消</button>
+                <button class="ant-btn ant-btn-primary" @click="submitUpload" :disabled="!uploadFile">开始上传</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 详情查看模态窗口 -->
+    <div class="ant-modal-mask" v-if="showDetailModal" @click="showDetailModal = false"></div>
+    <div class="ant-modal-wrap" v-if="showDetailModal">
+        <div class="ant-modal" @click.stop style="max-width: 800px;">
+            <div class="ant-modal-header">
+                <span>文件详情</span>
+                <button class="ant-modal-close" @click="showDetailModal = false">&times;</button>
+            </div>
+            <div class="ant-modal-body" v-if="currentDetail">
+                <table class="ant-table" style="font-size: 13px;">
+                    <tr>
+                        <th width="120">文件名称</th>
+                        <td>{{ currentDetail.doc_name }}</td>
+                        <th width="120">文件编号</th>
+                        <td>{{ currentDetail.doc_code || '-' }}</td>
+                    </tr>
+                    <tr>
+                        <th>版本号</th>
+                        <td>{{ currentDetail.doc_version }}</td>
+                        <th>文档分类</th>
+                        <td>{{ currentDetail.category_name || '-' }}</td>
+                    </tr>
+                    <tr>
+                        <th>文档类型</th>
+                        <td>{{ getDocTypeText(currentDetail.doc_type) }}</td>
+                        <th>密级</th>
+                        <td>{{ getSecurityText(currentDetail.security_level) }}</td>
+                    </tr>
+                    <tr>
+                        <th>起草人</th>
+                        <td>{{ currentDetail.drafter_name || '-' }}</td>
+                        <th>起草部门</th>
+                        <td>{{ currentDetail.drafter_dept_name || currentDetail.owner_dept_name || '-' }}</td>
+                    </tr>
+                    <tr>
+                        <th>状态</th>
+                        <td>
+                            <span class="status-tag" :class="'status-' + currentDetail.status">{{ getStatusText(currentDetail.status) }}</span>
+                        </td>
+                        <th>创建方式</th>
+                        <td>{{ getCreateMethodText(currentDetail.create_method) }}</td>
+                    </tr>
+                    <tr>
+                        <th>归属部门</th>
+                        <td>{{ currentDetail.owner_dept_name || '-' }}</td>
+                        <th>文件管理员</th>
+                        <td>{{ currentDetail.default_file_admin || '-' }}</td>
+                    </tr>
+                    <tr>
+                        <th>是否需要培训</th>
+                        <td>{{ currentDetail.need_training == 1 ? '是' : '否' }}</td>
+                        <th>是否定期回顾</th>
+                        <td>{{ currentDetail.need_periodic_review == 1 ? '是' : '否' }}</td>
+                    </tr>
+                    <tr>
+                        <th>适用部门</th>
+                        <td>{{ currentDetail.apply_dept || '-' }}</td>
+                        <th>适用岗位</th>
+                        <td>{{ currentDetail.apply_position || '-' }}</td>
+                    </tr>
+                    <tr>
+                        <th>适用产品</th>
+                        <td>{{ currentDetail.apply_product || '-' }}</td>
+                        <th>适用区域</th>
+                        <td>{{ currentDetail.apply_area || '-' }}</td>
+                    </tr>
+                    <tr>
+                        <th>文件来源</th>
+                        <td>{{ currentDetail.doc_source || '-' }}</td>
+                        <th>文件目的</th>
+                        <td>{{ currentDetail.doc_purpose || '-' }}</td>
+                    </tr>
+                    <tr>
+                        <th>适用范围</th>
+                        <td colspan="3">{{ currentDetail.apply_scope || '-' }}</td>
+                    </tr>
+                    <tr>
+                        <th>关键词</th>
+                        <td colspan="3">{{ currentDetail.keywords || '-' }}</td>
+                    </tr>
+                    <tr>
+                        <th>文件摘要</th>
+                        <td colspan="3">{{ currentDetail.doc_summary || '-' }}</td>
+                    </tr>
+                    <tr>
+                        <th>创建时间</th>
+                        <td>{{ currentDetail.create_time }}</td>
+                        <th>最后保存</th>
+                        <td>{{ currentDetail.last_save_time || '-' }}</td>
+                    </tr>
+                    <tr>
+                        <th>备注</th>
+                        <td colspan="3">{{ currentDetail.remark || '-' }}</td>
+                    </tr>
+                </table>
+
+                <!-- 审批流程预览 -->
+                <div v-if="currentDetail.approval_tasks && currentDetail.approval_tasks.length > 0" style="margin-top: 16px;">
+                    <h4 style="margin: 0 0 8px 0; font-size: 14px;">审批流程</h4>
+                    <table class="ant-table" style="font-size: 12px;">
+                        <thead>
+                            <tr>
+                                <th>节点</th>
+                                <th>类型</th>
+                                <th>处理人</th>
+                                <th>角色</th>
+                                <th>状态</th>
+                                <th>处理时间</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr v-for="task in currentDetail.approval_tasks" :key="task.id">
+                                <td>{{ task.node_name }}</td>
+                                <td>{{ task.node_type_text }}</td>
+                                <td>{{ task.handler_name || task.handler_role || '-' }}</td>
+                                <td>{{ task.handler_role }}</td>
+                                <td>
+                                    <span class="status-tag" :class="task.status === 'passed' ? 'status-saved' : task.status === 'rejected' ? 'status-rejected' : 'status-draft'">
+                                        {{ task.status_text }}
+                                    </span>
+                                </td>
+                                <td>{{ task.handle_time || '-' }}</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+            <div class="ant-modal-footer">
+                <button class="ant-btn" @click="showDetailModal = false">关闭</button>
+                <button class="ant-btn ant-btn-primary" @click="openDraft(currentDetail.id)" v-if="canEdit(currentDetail)">编辑</button>
+            </div>
+        </div>
+    </div>
+</div>
+{/block}
+
+{block name="script"}
+<script>
+// 文档起草列表页数据
+const draftListData = {
+    searchKeyword: '',
+    showAdvancedSearch: false,
+    draftList: [],
+    loading: false,
+    selectedRowKeys: [],
+    categoryOptions: [],
+    showUploadModal: false,
+    showDetailModal: false,
+    currentDetail: null,
+    uploadFile: null,
+    uploadFileName: '',
+    isDragover: false,
+    filters: {
+        category_id: '',
+        doc_type: '',
+        status: '',
+        security_level: '',
+        drafter_name: '',
+        drafter_dept_name: '',
+        need_training: '',
+        create_time_start: '',
+        create_time_end: '',
+        update_time_start: '',
+        update_time_end: ''
+    },
+    pagination: {
+        current: 1,
+        pageSize: 15,
+        total: 0
+    },
+    // 映射表
+    docTypeMap: {
+        'management': '管理文件',
+        'technical': '技术文件',
+        'sop': '标准操作规程',
+        'record': '记录表单',
+        'inspection': '检验规程',
+        'process': '工艺规程',
+        'validation': '验证文件',
+        'external': '外来文件'
+    },
+    securityMap: {
+        'public': '公开',
+        'internal': '内部',
+        'confidential': '机密',
+        'secret': '绝密'
+    },
+    statusMap: {
+        'draft': '草稿',
+        'saved': '已保存',
+        'pending_submit': '待提交',
+        'pending_review': '待审核',
+        'reviewing': '审核中',
+        'approved': '已批准',
+        'effective': '已生效',
+        'pending_training': '待培训',
+        'withdrawn': '已撤回',
+        'deleted': '已删除',
+        'rejected': '已驳回'
+    },
+    createMethodMap: {
+        'new': '基于模板新建',
+        'upload': '上传本地文件',
+        'copy': '复制已有文件',
+        'revision': '历史版本修订',
+        'external': '外来文件转化',
+        'qms_trigger': 'QMS流程触发',
+        'ai': 'AI辅助生成'
+    }
+};
+
+const draftListMethods = {
+    // 加载草稿列表
+    loadList() {
+        this.loading = true;
+        const params = {
+            page: parseInt(this.pagination.current),
+            limit: parseInt(this.pagination.pageSize),
+            doc_name: this.searchKeyword || '',
+            doc_code: this.searchKeyword || ''
+        };
+
+        // 合并高级筛选
+        Object.keys(this.filters).forEach(key => {
+            if (this.filters[key]) {
+                params[key] = this.filters[key];
+            }
+        });
+
+        axios.get('/dms/doc_draft/getList', { params })
+            .then(res => {
+                if (res.data.code === 200) {
+                    this.draftList = res.data.data.list || [];
+                    this.pagination.total = res.data.data.total || 0;
+                } else {
+                    antd.message.error(res.data.msg || '加载失败');
+                }
+            })
+            .catch(err => {
+                console.error('加载草稿列表失败:', err);
+                antd.message.error('加载失败，请检查网络');
+            })
+            .finally(() => {
+                this.loading = false;
+            });
+    },
+
+    // 搜索
+    searchList() {
+        this.pagination.current = 1;
+        this.loadList();
+    },
+
+    // 重置筛选
+    resetFilters() {
+        this.filters = {
+            category_id: '',
+            doc_type: '',
+            status: '',
+            security_level: '',
+            drafter_name: '',
+            drafter_dept_name: '',
+            need_training: '',
+            create_time_start: '',
+            create_time_end: '',
+            update_time_start: '',
+            update_time_end: ''
+        };
+        this.searchKeyword = '';
+        this.searchList();
+    },
+
+    // 分页跳转
+    goToPage(page) {
+        if (page < 1 || page > this.totalPages) return;
+        this.pagination.current = page;
+        this.loadList();
+    },
+
+    // 全选/取消全选
+    toggleSelectAll(e) {
+        if (e.target.checked) {
+            this.selectedRowKeys = this.draftList.map(item => item.id);
+        } else {
+            this.selectedRowKeys = [];
+        }
+    },
+
+    // 新建文件
+    createDraft(method) {
+        window.location.href = '/dms/doc_draft/draft?method=' + (method || 'new');
+    },
+
+    // 打开起草页
+    openDraft(id) {
+        window.location.href = '/dms/doc_draft/draft?id=' + id;
+    },
+
+    // 查看详情
+    viewDetail(id) {
+        axios.get('/dms/doc_draft/getDetail', { params: { id } })
+            .then(res => {
+                if (res.data.code === 200) {
+                    this.currentDetail = res.data.data;
+                    this.showDetailModal = true;
+                } else {
+                    antd.message.error(res.data.msg || '获取详情失败');
+                }
+            })
+            .catch(() => {
+                antd.message.error('获取详情失败');
+            });
+    },
+
+    // 复制起草
+    copyDraft(id) {
+        if (confirm('确定要复制此文件作为新草稿吗？')) {
+            axios.post('/dms/doc_draft/copyDraft', { source_id: id })
+                .then(res => {
+                    if (res.data.code === 200) {
+                        antd.message.success('复制成功');
+                        const newId = res.data.data.id;
+                        if (newId) {
+                            window.location.href = '/dms/doc_draft/draft?id=' + newId;
+                        } else {
+                            this.loadList();
+                        }
+                    } else {
+                        antd.message.error(res.data.msg || '复制失败');
+                    }
+                })
+                .catch(() => {
+                    antd.message.error('复制失败');
+                });
+        }
+    },
+
+    // 复制起草对话框（从列表选择）
+    copyDraftDialog() {
+        if (this.selectedRowKeys.length === 0) {
+            antd.message.warning('请先选择要复制的文件');
+            return;
+        }
+        if (this.selectedRowKeys.length > 1) {
+            antd.message.warning('复制起草只能选择一个文件');
+            return;
+        }
+        this.copyDraft(this.selectedRowKeys[0]);
+    },
+
+    // 删除草稿
+    deleteDraft(id) {
+        if (!confirm('确定要删除此草稿吗？删除后可在回收站恢复。')) return;
+
+        axios.post('/dms/doc_draft/delete', { id })
+            .then(res => {
+                if (res.data.code === 200) {
+                    antd.message.success('删除成功');
+                    this.loadList();
+                } else {
+                    antd.message.error(res.data.msg || '删除失败');
+                }
+            })
+            .catch(() => {
+                antd.message.error('删除失败');
+            });
+    },
+
+    // 批量删除
+    batchDelete() {
+        if (this.selectedRowKeys.length === 0) {
+            antd.message.warning('请选择要删除的草稿');
+            return;
+        }
+
+        if (!confirm('确定要删除选中的 ' + this.selectedRowKeys.length + ' 个草稿吗？')) return;
+
+        const promises = this.selectedRowKeys.map(id =>
+            axios.post('/dms/doc_draft/delete', { id })
+        );
+
+        Promise.all(promises)
+            .then(results => {
+                const failed = results.filter(r => r.data.code !== 200);
+                if (failed.length === 0) {
+                    antd.message.success('批量删除成功');
+                } else {
+                    antd.message.warning('部分删除失败，成功 ' + (results.length - failed.length) + ' 个');
+                }
+                this.selectedRowKeys = [];
+                this.loadList();
+            })
+            .catch(() => {
+                antd.message.error('批量删除失败');
+                this.loadList();
+            });
+    },
+
+    // 判断是否可删除
+    canDelete(item) {
+        return ['draft', 'saved', 'withdrawn', 'rejected'].includes(item.status);
+    },
+
+    // 判断是否可编辑
+    canEdit(item) {
+        return ['draft', 'saved', 'withdrawn', 'rejected'].includes(item.status);
+    },
+
+    // 上传文件相关
+    triggerFileInput() {
+        if (this.$refs.fileInput) {
+            this.$refs.fileInput.click();
+        }
+    },
+
+    handleFileSelect(e) {
+        const file = e.target.files[0];
+        if (file) {
+            this.uploadFile = file;
+            this.uploadFileName = file.name;
+        }
+    },
+
+    handleFileDrop(e) {
+        this.isDragover = false;
+        const file = e.dataTransfer.files[0];
+        if (file) {
+            const ext = file.name.split('.').pop().toLowerCase();
+            const allowed = ['doc', 'docx', 'pdf', 'xls', 'xlsx', 'ppt', 'pptx'];
+            if (allowed.includes(ext)) {
+                this.uploadFile = file;
+                this.uploadFileName = file.name;
+            } else {
+                antd.message.error('不支持的文件格式: ' + ext);
+            }
+        }
+    },
+
+    submitUpload() {
+        if (!this.uploadFile) {
+            antd.message.warning('请先选择文件');
+            return;
+        }
+
+        const formData = new FormData();
+        formData.append('file', this.uploadFile);
+
+        axios.post('/dms/doc_draft/uploadFile', formData, {
+            headers: { 'Content-Type': 'multipart/form-data' }
+        })
+        .then(res => {
+            if (res.data.code === 200) {
+                antd.message.success('上传成功');
+                this.showUploadModal = false;
+                this.uploadFile = null;
+                this.uploadFileName = '';
+                const newId = res.data.data.id;
+                if (newId) {
+                    window.location.href = '/dms/doc_draft/draft?id=' + newId;
+                } else {
+                    this.loadList();
+                }
+            } else {
+                antd.message.error(res.data.msg || '上传失败');
+            }
+        })
+        .catch(() => {
+            antd.message.error('上传失败');
+        });
+    },
+
+    // 加载分类选项
+    loadCategoryOptions() {
+        axios.get('/dms/doc_category/getTree')
+            .then(res => {
+                if (res.data.code === 200 && res.data.data) {
+                    this.categoryOptions = this.flattenTree(res.data.data);
+                }
+            })
+            .catch(() => {
+                // 静默失败
+            });
+    },
+
+    // 扁平化分类树
+    flattenTree(tree, prefix) {
+        prefix = prefix || '';
+        let result = [];
+        (tree || []).forEach(node => {
+            result.push({ id: node.id, name: prefix + node.name });
+            if (node.children && node.children.length > 0) {
+                result = result.concat(this.flattenTree(node.children, prefix + node.name + ' / '));
+            }
+        });
+        return result;
+    },
+
+    // 辅助方法
+    getDocTypeText(type) {
+        return this.docTypeMap[type] || type || '-';
+    },
+    getSecurityText(level) {
+        return this.securityMap[level] || level || '内部';
+    },
+    getStatusText(status) {
+        return this.statusMap[status] || status || '-';
+    },
+    getCreateMethodText(method) {
+        return this.createMethodMap[method] || method || '-';
+    },
+    // 截断文本（Vue 3 不支持 filters，用方法替代）
+    truncateText(text, maxLen) {
+        if (!text) return '-';
+        return text.length > maxLen ? text.substring(0, maxLen) + '...' : text;
+    }
+};
+
+// 合并到全局配置
+Object.assign(window.appConfig.data, draftListData);
+Object.assign(window.appConfig.methods, draftListMethods);
+
+// 计算属性
+window.appConfig.computed = Object.assign(window.appConfig.computed || {}, {
+    totalPages() {
+        return Math.ceil(this.pagination.total / this.pagination.pageSize) || 1;
+    },
+    visiblePages() {
+        const current = this.pagination.current;
+        const total = this.totalPages;
+        const pages = [];
+        let start = Math.max(1, current - 2);
+        let end = Math.min(total, start + 4);
+        if (end - start < 4) {
+            start = Math.max(1, end - 4);
+        }
+        for (let i = start; i <= end; i++) {
+            pages.push(i);
+        }
+        return pages;
+    },
+    isAllSelected() {
+        return this.draftList.length > 0 && this.selectedRowKeys.length === this.draftList.length;
+    }
+});
+
+// 页面加载时获取数据
+window.appConfig.mounted = function() {
+    this.loadList();
+    this.loadCategoryOptions();
+};
+</script>
+{/block}

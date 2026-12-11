@@ -1,0 +1,350 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="robots" content="noindex, nofollow">
+    <title>文件提取 - 分享链接</title>
+    <style>
+        * { box-sizing: border-box; }
+        body {
+            margin: 0; min-height: 100vh; padding: 32px 16px;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft YaHei", Arial, sans-serif;
+            background: linear-gradient(135deg, #f5f7fa 0%, #e8ecf3 100%);
+            color: #333; display: flex; align-items: flex-start; justify-content: center;
+        }
+        .wrap { width: 100%; max-width: 860px; }
+        .brand {
+            text-align: center; margin-bottom: 20px; color: #CC0E3A;
+            font-size: 15px; font-weight: 600; letter-spacing: 1px;
+        }
+        .card {
+            background: #fff; border-radius: 12px; padding: 28px 32px;
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.08);
+        }
+        .card-title { margin: 0 0 6px; font-size: 20px; font-weight: 600; }
+        .card-sub { margin: 0 0 20px; font-size: 13px; color: #999; line-height: 1.7; }
+
+        .file-box {
+            display: flex; align-items: center; gap: 14px;
+            padding: 16px; border: 1px solid #eef0f4; border-radius: 10px; background: #fafbfc;
+        }
+        .file-icon {
+            width: 46px; height: 46px; border-radius: 10px; flex-shrink: 0;
+            display: flex; align-items: center; justify-content: center;
+            font-size: 20px; background: #fff0f4; color: #CC0E3A;
+        }
+        .file-name { font-size: 15px; font-weight: 600; word-break: break-all; }
+        .file-meta { font-size: 12px; color: #999; margin-top: 4px; }
+
+        .form-row { margin-top: 22px; }
+        .form-label { display: block; font-size: 13px; font-weight: 600; margin-bottom: 8px; }
+        .code-input {
+            width: 100%; padding: 12px 14px; font-size: 20px; letter-spacing: 8px;
+            text-align: center; border: 1px solid #d9d9d9; border-radius: 8px;
+            outline: none; transition: all .2s;
+        }
+        .code-input:focus { border-color: #CC0E3A; box-shadow: 0 0 0 3px rgba(204, 14, 58, 0.1); }
+        .btn {
+            display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+            padding: 11px 22px; border-radius: 8px; font-size: 15px; cursor: pointer;
+            border: 1px solid #d9d9d9; background: #fff; color: #333; transition: all .2s;
+            text-decoration: none;
+        }
+        .btn:hover { border-color: #CC0E3A; color: #CC0E3A; }
+        .btn-primary { background: #CC0E3A; border-color: #CC0E3A; color: #fff; }
+        .btn-primary:hover { background: #a00b2f; border-color: #a00b2f; color: #fff; }
+        .btn:disabled { opacity: .55; cursor: not-allowed; }
+        .btn-block { width: 100%; margin-top: 18px; }
+
+        .tip { margin-top: 16px; font-size: 12px; color: #fa8c16; background: #fffbe6; border: 1px solid #ffe58f; border-radius: 8px; padding: 10px 14px; line-height: 1.8; }
+        .msg { margin-top: 14px; font-size: 13px; border-radius: 8px; padding: 10px 14px; display: none; }
+        .msg-error { display: block; color: #cf1322; background: #fff1f0; border: 1px solid #ffa39e; }
+        .msg-ok { display: block; color: #389e0d; background: #f6ffed; border: 1px solid #b7eb8f; }
+
+        .state { text-align: center; padding: 40px 10px; }
+        .state-icon { font-size: 46px; margin-bottom: 12px; }
+        .state-title { font-size: 19px; font-weight: 600; margin-bottom: 8px; }
+        .state-desc { font-size: 13px; color: #888; line-height: 1.9; }
+
+        /* 提取成功后的预览区 */
+        .success-head { display: flex; align-items: center; gap: 10px; margin-bottom: 6px; }
+        .badge-ok { display: inline-block; padding: 2px 10px; border-radius: 20px; font-size: 12px; background: #f6ffed; color: #389e0d; border: 1px solid #b7eb8f; }
+        .badge-off { display: inline-block; padding: 2px 10px; border-radius: 20px; font-size: 12px; background: #fff1f0; color: #cf1322; border: 1px solid #ffa39e; }
+        .preview-wrap { margin-top: 20px; border: 1px solid #eef0f4; border-radius: 10px; overflow: hidden; background: #f5f6f8; }
+        .preview-wrap iframe { width: 100%; height: 620px; border: none; display: block; background: #fff; }
+        .preview-offline { padding: 36px 20px; text-align: center; font-size: 13px; color: #999; line-height: 2; }
+        .actions { display: flex; gap: 12px; margin-top: 18px; flex-wrap: wrap; }
+        .meta-table { width: 100%; border-collapse: collapse; margin-top: 18px; font-size: 13px; }
+        .meta-table td { padding: 9px 4px; border-bottom: 1px dashed #eef0f4; }
+        .meta-table td:first-child { color: #999; width: 110px; }
+        .loading { text-align: center; padding: 48px 0; color: #999; font-size: 14px; }
+        .spinner {
+            width: 34px; height: 34px; margin: 0 auto 14px;
+            border: 3px solid #f0f0f0; border-top-color: #CC0E3A; border-radius: 50%;
+            animation: spin 1s linear infinite;
+        }
+        @keyframes spin { to { transform: rotate(360deg); } }
+        .hidden { display: none !important; }
+        @media (max-width: 560px) {
+            .card { padding: 22px 18px; }
+            .preview-wrap iframe { height: 420px; }
+        }
+    </style>
+</head>
+<body>
+<div class="wrap">
+    <div class="brand">文件安全分享</div>
+    <div class="card" id="app">
+        <div class="loading" id="loadingBox">
+            <div class="spinner"></div>
+            正在加载分享信息...
+        </div>
+
+        <!-- 链接无效 / 已使用 / 已过期 -->
+        <div class="state hidden" id="stateBox">
+            <div class="state-icon" id="stateIcon">⚠️</div>
+            <div class="state-title" id="stateTitle"></div>
+            <div class="state-desc" id="stateDesc"></div>
+        </div>
+
+        <!-- 密码校验 -->
+        <div class="hidden" id="verifyBox">
+            <h2 class="card-title">请输入提取密码</h2>
+            <p class="card-sub" id="sharerLine"></p>
+
+            <div class="file-box">
+                <div class="file-icon">📄</div>
+                <div>
+                    <div class="file-name" id="fileName">文件</div>
+                    <div class="file-meta" id="fileMeta"></div>
+                </div>
+            </div>
+
+            <div class="form-row">
+                <label class="form-label" for="pwdInput">6 位提取密码</label>
+                <input class="code-input" id="pwdInput" type="text" inputmode="numeric"
+                       autocomplete="one-time-code" placeholder="······" maxlength="12">
+            </div>
+
+            <div class="msg" id="verifyMsg"></div>
+
+            <button class="btn btn-primary btn-block" id="verifyBtn">验证并提取</button>
+
+            <div class="tip">
+                安全提示：该链接<b>仅允许打开一次</b>。验证通过后密码立即失效，文件同时从云端删除；
+                请在同一页面完成查看与下载，关闭后无法再次打开。
+            </div>
+        </div>
+
+        <!-- 提取成功 -->
+        <div class="hidden" id="resultBox">
+            <div class="success-head">
+                <h2 class="card-title" style="margin:0;">提取成功</h2>
+                <span class="badge-off" id="consumedBadge">链接已失效</span>
+            </div>
+            <p class="card-sub">以下为本文件的预览与下载入口，<b>请立即保存</b>，本页面刷新或关闭后不可再次打开。</p>
+
+            <div class="file-box">
+                <div class="file-icon">📄</div>
+                <div>
+                    <div class="file-name" id="rFileName">文件</div>
+                    <div class="file-meta" id="rFileMeta"></div>
+                </div>
+            </div>
+
+            <div class="actions">
+                <a class="btn btn-primary" id="downloadBtn" href="#" target="_blank" rel="noopener">⬇️ 下载文件</a>
+                <a class="btn" id="previewBtn" href="#" target="_blank" rel="noopener">🔍 全屏预览</a>
+            </div>
+
+            <table class="meta-table">
+                <tr><td>分享人</td><td id="mSharer">-</td></tr>
+                <tr><td>文件来源</td><td id="mDoc">-</td></tr>
+                <tr><td>提取时间</td><td id="mTime">-</td></tr>
+            </table>
+
+            <div class="preview-wrap" id="previewWrap">
+                <iframe id="previewFrame" title="文件预览"></iframe>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+(function () {
+    var TOKEN = '{$token}';
+    // 路由显式注册的 snake_case 别名（url_convert 下驼峰会被转成小写，必须与路由一致）
+    var API_INFO = '/dms/doc_share/api_info';
+    var API_VERIFY = '/dms/doc_share/api_verify';
+
+    var $ = function (id) { return document.getElementById(id); };
+
+    function show(id) { $(id).classList.remove('hidden'); }
+    function hide(id) { $(id).classList.add('hidden'); }
+
+    function setMsg(text, type) {
+        var el = $('verifyMsg');
+        el.className = 'msg ' + (type === 'ok' ? 'msg-ok' : 'msg-error');
+        el.textContent = text || '';
+    }
+
+    function formatSize(bytes) {
+        bytes = parseInt(bytes, 10) || 0;
+        if (bytes <= 0) return '';
+        var units = ['B', 'KB', 'MB', 'GB'], i = 0, v = bytes;
+        while (v >= 1024 && i < units.length - 1) { v /= 1024; i++; }
+        return v.toFixed(i === 0 ? 0 : 1) + ' ' + units[i];
+    }
+
+    function showState(icon, title, desc) {
+        hide('loadingBox'); hide('verifyBox'); hide('resultBox');
+        show('stateBox');
+        $('stateIcon').textContent = icon;
+        $('stateTitle').textContent = title;
+        $('stateDesc').innerHTML = desc;
+    }
+
+    function canPreviewInBrowser(ext) {
+        return ['pdf', 'txt', 'csv', 'png', 'jpg', 'jpeg', 'gif'].indexOf(String(ext || '').toLowerCase()) >= 0;
+    }
+
+    // ---------- 加载分享基础信息 ----------
+    function loadInfo() {
+        if (!TOKEN) {
+            showState('⚠️', '链接不正确', '缺少分享标识，请向分享人索取完整链接。');
+            return;
+        }
+        var xhr = new XMLHttpRequest();
+        xhr.open('GET', API_INFO + '?t=' + encodeURIComponent(TOKEN), true);
+        xhr.onload = function () {
+            var res = null;
+            try { res = JSON.parse(xhr.responseText); } catch (e) {}
+            if (!res || res.code !== 200) {
+                showState('⚠️', '链接不正确', (res && res.msg) || '分享信息读取失败，请稍后重试。');
+                return;
+            }
+            var d = res.data;
+
+            if (d.status === 'used') {
+                showState('🔒', '该链接已被使用', '提取密码已失效。该链接只允许打开一次，如需再次获取文件请联系分享人重新分享。');
+                return;
+            }
+            if (d.status === 'expired') {
+                showState('⏰', '该链接已过期', '请向分享人索取新的分享链接。');
+                return;
+            }
+            if (d.status === 'applying') {
+                showState('⏳', '分享审批中', '该文件正在走外部分享审批，审批通过后链接才会生效。');
+                return;
+            }
+            if (d.status !== 'ready') {
+                showState('⚠️', '该链接当前不可用', '当前状态：' + (d.status_text || d.status));
+                return;
+            }
+
+            hide('loadingBox');
+            show('verifyBox');
+            $('sharerLine').textContent = (d.sharer_name || '分享人') + ' 给您共享了一个文件';
+            $('fileName').textContent = d.file_name || (d.doc_code + ' ' + d.doc_name) || '文件';
+            var meta = [];
+            if (d.doc_code) meta.push(d.doc_code);
+            if (d.doc_version) meta.push(d.doc_version);
+            if (d.expire_time) meta.push('链接有效期至 ' + d.expire_time);
+            $('fileMeta').textContent = meta.join(' · ');
+            $('pwdInput').focus();
+        };
+        xhr.onerror = function () {
+            showState('⚠️', '网络异常', '无法连接服务器，请检查网络后刷新重试。');
+        };
+        xhr.send();
+    }
+
+    // ---------- 校验密码 ----------
+    function doVerify() {
+        var pwd = ($('pwdInput').value || '').trim();
+        if (!pwd) { setMsg('请输入提取密码'); return; }
+        if (pwd.length !== 6) { setMsg('提取密码为 6 位数字'); return; }
+
+        $('verifyBtn').disabled = true;
+        $('verifyBtn').textContent = '验证中...';
+        setMsg('');
+
+        var body = 't=' + encodeURIComponent(TOKEN) + '&password=' + encodeURIComponent(pwd);
+        var xhr = new XMLHttpRequest();
+        xhr.open('POST', API_VERIFY, true);
+        xhr.setRequestHeader('Content-Type', 'application/x-www-form-urlencoded');
+        xhr.onload = function () {
+            var res = null;
+            try { res = JSON.parse(xhr.responseText); } catch (e) {}
+
+            if (!res || res.code !== 200) {
+                $('verifyBtn').disabled = false;
+                $('verifyBtn').textContent = '验证并提取';
+                var msg = (res && res.msg) || '验证失败，请稍后重试';
+                setMsg(msg);
+                // 链接已失效类错误直接切换为终态页面
+                if (res && (res.code === 410 || res.code === 404)) {
+                    showState('🔒', '该链接已失效', msg);
+                }
+                return;
+            }
+            renderResult(res.data);
+        };
+        xhr.onerror = function () {
+            $('verifyBtn').disabled = false;
+            $('verifyBtn').textContent = '验证并提取';
+            setMsg('网络异常，请稍后重试');
+        };
+        xhr.send(body);
+    }
+
+    // ---------- 渲染提取结果 ----------
+    function renderResult(d) {
+        hide('verifyBox');
+        show('resultBox');
+
+        $('rFileName').textContent = d.file_name || '文件';
+        var meta = [];
+        if (d.doc_code) meta.push(d.doc_code);
+        if (d.doc_version) meta.push(d.doc_version);
+        var size = formatSize(d.file_size);
+        if (size) meta.push(size);
+        $('rFileMeta').textContent = meta.join(' · ');
+
+        $('mSharer').textContent = d.sharer_name || '-';
+        $('mDoc').textContent = ((d.doc_code || '') + ' ' + (d.doc_name || '')).trim() || '-';
+        $('mTime').textContent = d.used_time || '-';
+
+        if (d.file_url) {
+            $('downloadBtn').href = d.file_url;
+            $('previewBtn').href = d.file_url;
+        } else {
+            $('downloadBtn').classList.add('hidden');
+            $('previewBtn').classList.add('hidden');
+        }
+
+        if (canPreviewInBrowser(d.file_ext)) {
+            $('previewWrap').innerHTML = '<iframe title="文件预览"></iframe>';
+            $('previewWrap').querySelector('iframe').src = d.file_url;
+        } else {
+            var text = d.file_deleted
+                ? '该文件为 Office 文档，下载地址已于提取时自动删除（仅允许下载一次）。请点击上方「下载文件」保存，或联系分享人重新分享。'
+                : '该类型文件暂不支持在线预览，请点击上方「下载文件」保存。';
+            $('previewWrap').innerHTML = '<div class="preview-offline">' + text + '</div>';
+        }
+    }
+
+    $('verifyBtn').addEventListener('click', doVerify);
+    $('pwdInput').addEventListener('keydown', function (e) {
+        if (e.key === 'Enter' || e.keyCode === 13) { doVerify(); }
+    });
+    $('pwdInput').addEventListener('input', function () {
+        this.value = this.value.replace(/\D/g, '').slice(0, 6);
+    });
+
+    loadInfo();
+})();
+</script>
+</body>
+</html>

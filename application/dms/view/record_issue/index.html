@@ -1,0 +1,336 @@
+{extend name="common/layout" /}
+
+{block name="title"}记录发放 - 文件全生命周期管理系统{/block}
+
+{block name="current_top_menu"}file_lifecycle{/block}
+
+{block name="current_menu"}record_issue{/block}
+
+{block name="css"}
+<style>
+/* =============================================
+   记录管理 - 记录发放
+   视觉规范沿用 gxp_document（白卡面板 + 方角红按钮）
+   ============================================= */
+.record-page { display: flex; height: calc(100vh - 60px); gap: 16px; padding: 16px; }
+
+.doc-list-panel { flex: 1; background: #fff; border-radius: 8px; box-shadow: 0 2px 8px rgba(0,0,0,0.06); display: flex; flex-direction: column; overflow: hidden; min-width: 0; }
+.list-header { padding: 16px 20px; border-bottom: 1px solid #f0f0f0; }
+.list-header h3 { margin: 0 0 12px 0; font-size: 16px; font-weight: 600; color: #333; }
+.list-header .header-subtitle { font-size: 13px; color: #999; font-weight: normal; margin-left: 8px; }
+
+/* 搜索区域 */
+.search-row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.search-input-wrapper { display: flex; flex: 1; min-width: 250px; max-width: 450px; }
+.search-input {
+    flex: 1; padding: 7px 12px; border: 1px solid #d9d9d9; border-radius: 6px 0 0 6px;
+    font-size: 14px; transition: border-color 0.2s; background: #fff;
+}
+.search-input:focus { border-color: #CC0E3A; outline: none; box-shadow: 0 0 0 2px rgba(204,14,58,0.1); }
+.search-input::placeholder { color: #bbb; }
+.search-btn {
+    padding: 7px 20px; background: #CC0E3A; color: #fff; border: 1px solid #CC0E3A;
+    border-radius: 0 6px 6px 0; cursor: pointer; font-size: 14px; white-space: nowrap;
+    transition: background 0.2s;
+}
+.search-btn:hover { background: #a00b2f; }
+.search-select {
+    padding: 7px 12px; border: 1px solid #d9d9d9; border-radius: 6px;
+    font-size: 13px; background: #fff; color: #333; min-width: 140px;
+}
+.search-select:focus { border-color: #CC0E3A; outline: none; box-shadow: 0 0 0 2px rgba(204,14,58,0.1); }
+
+/* 操作栏 */
+.action-bar { display: flex; align-items: center; justify-content: space-between; padding: 10px 20px; border-bottom: 1px solid #f0f0f0; }
+.action-bar-left { display: flex; align-items: center; gap: 8px; }
+.action-bar-right { display: flex; align-items: center; gap: 8px; font-size: 13px; color: #999; }
+.action-btn {
+    display: inline-flex; align-items: center; gap: 4px; padding: 6px 14px;
+    border: 1px solid #d9d9d9; border-radius: 6px; background: #fff; cursor: pointer;
+    font-size: 13px; transition: all 0.2s; text-decoration: none;
+}
+.action-btn:hover { border-color: #CC0E3A; color: #CC0E3A; }
+
+/* 表格 */
+.list-body { flex: 1; overflow: auto; padding: 0; }
+.doc-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.doc-table th, .doc-table td { padding: 10px 12px; border-bottom: 1px solid #f0f0f0; text-align: left; white-space: nowrap; }
+.doc-table th { background: #fafafa; font-weight: 600; color: #333; position: sticky; top: 0; z-index: 1; }
+.doc-table tbody tr { transition: background 0.15s; }
+.doc-table tbody tr:hover { background: #fafafa; }
+.doc-name-link { color: #CC0E3A; cursor: pointer; text-decoration: none; font-weight: 500; }
+.doc-name-link:hover { text-decoration: underline; }
+
+/* 份数徽标 */
+.copies-badge { display: inline-block; min-width: 28px; padding: 2px 10px; border-radius: 12px; background: #f0f5ff; color: #1890ff; font-weight: 600; text-align: center; }
+.copies-badge.zero { background: #f5f5f5; color: #999; }
+.copies-badge.done { background: #f6ffed; color: #389e0d; }
+
+/* 状态标签 */
+.status-tag { display: inline-block; padding: 2px 8px; border-radius: 4px; font-size: 12px; line-height: 1.6; }
+.status-pending { background: #fff7e6; color: #fa8c16; border: 1px solid #ffd591; }
+.status-issued { background: #e6f7ff; color: #1890ff; border: 1px solid #91d5ff; }
+.status-completed { background: #f6ffed; color: #389e0d; border: 1px solid #b7eb8f; }
+
+/* 操作列 */
+.op-link { color: #CC0E3A; cursor: pointer; margin-right: 8px; font-size: 13px; background: none; border: none; padding: 0; text-decoration: none; }
+.op-link:hover { text-decoration: underline; }
+.op-link-disabled { color: #ccc; cursor: not-allowed; }
+
+/* 加载与空态 */
+.loading-mask { text-align: center; padding: 60px 0; color: #999; font-size: 14px; }
+.empty-data { text-align: center; padding: 60px 20px; color: #999; }
+.empty-data .empty-icon { font-size: 48px; margin-bottom: 12px; }
+
+/* 弹窗 */
+.modal-mask { position: fixed; inset: 0; background: rgba(0,0,0,0.45); z-index: 1000; display: flex; align-items: center; justify-content: center; }
+.modal-box { background: #fff; border-radius: 8px; width: 480px; max-width: 92vw; box-shadow: 0 8px 32px rgba(0,0,0,0.16); }
+.modal-header { padding: 16px 20px; border-bottom: 1px solid #f0f0f0; font-size: 16px; font-weight: 600; color: #333; display: flex; align-items: center; justify-content: space-between; }
+.modal-close { background: none; border: none; font-size: 20px; color: #999; cursor: pointer; line-height: 1; }
+.modal-close:hover { color: #CC0E3A; }
+.modal-body { padding: 20px; }
+.modal-footer { padding: 12px 20px; border-top: 1px solid #f0f0f0; display: flex; justify-content: flex-end; gap: 8px; }
+.form-item { margin-bottom: 16px; }
+.form-item:last-child { margin-bottom: 0; }
+.form-item label { display: block; font-size: 13px; color: #666; margin-bottom: 6px; }
+.form-item label .required { color: #CC0E3A; margin-left: 2px; }
+.form-item input, .form-item textarea {
+    width: 100%; padding: 7px 12px; border: 1px solid #d9d9d9; border-radius: 6px;
+    font-size: 13px; box-sizing: border-box; transition: border-color 0.2s; font-family: inherit;
+}
+.form-item input:focus, .form-item textarea:focus { border-color: #CC0E3A; outline: none; box-shadow: 0 0 0 2px rgba(204,14,58,0.1); }
+.form-item textarea { resize: vertical; min-height: 70px; }
+.form-hint { font-size: 12px; color: #999; margin-top: 4px; }
+.btn-primary { padding: 7px 18px; background: #CC0E3A; color: #fff; border: 1px solid #CC0E3A; border-radius: 6px; cursor: pointer; font-size: 13px; }
+.btn-primary:hover { background: #a00b2f; }
+.btn-primary:disabled { background: #e0a0b0; border-color: #e0a0b0; cursor: not-allowed; }
+.btn-default { padding: 7px 18px; background: #fff; color: #666; border: 1px solid #d9d9d9; border-radius: 6px; cursor: pointer; font-size: 13px; }
+.btn-default:hover { border-color: #999; }
+.info-grid { display: grid; grid-template-columns: 80px 1fr; gap: 8px 12px; font-size: 13px; margin-bottom: 16px; padding: 12px; background: #fafafa; border-radius: 6px; }
+.info-grid .label { color: #999; }
+.info-grid .value { color: #333; font-weight: 500; }
+</style>
+{/block}
+
+{block name="content"}
+<div class="record-page">
+    <div class="doc-list-panel">
+        <!-- 头部：标题 + 搜索 -->
+        <div class="list-header">
+            <h3>记录发放 <span class="header-subtitle">空白记录表单发放台账</span></h3>
+            <div class="search-row">
+                <div class="search-input-wrapper">
+                    <input type="text" class="search-input" placeholder="请输入记录编号或名称" v-model="searchKeyword" @keyup.enter="searchList">
+                    <button class="search-btn" @click="searchList">搜索</button>
+                </div>
+                <select class="search-select" v-model="searchStatus" @change="searchList">
+                    <option value="">全部状态</option>
+                    <option value="pending">待发放</option>
+                    <option value="issued">已发放</option>
+                    <option value="completed">已发齐</option>
+                </select>
+            </div>
+        </div>
+
+        <!-- 操作栏 -->
+        <div class="action-bar">
+            <div class="action-bar-left">
+                <button class="action-btn" @click="loadList">↻ 刷新</button>
+            </div>
+            <div class="action-bar-right">共 {{ total }} 条记录</div>
+        </div>
+
+        <!-- 列表 -->
+        <div class="list-body">
+            <div v-if="loading" class="loading-mask">加载中...</div>
+
+            <table class="doc-table" v-else>
+                <thead>
+                    <tr>
+                        <th width="50">序号</th>
+                        <th>记录编号</th>
+                        <th>记录名称</th>
+                        <th width="80">版本</th>
+                        <th>记录分类</th>
+                        <th>发放部门</th>
+                        <th width="90">应发份数</th>
+                        <th width="90">已发份数</th>
+                        <th width="90">待发份数</th>
+                        <th width="100">状态</th>
+                        <th width="110">操作</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr v-for="(item, idx) in listData" :key="item.draft_id">
+                        <td>{{ idx + 1 }}</td>
+                        <td>
+                            <a class="doc-name-link" @click="viewDetail(item)">{{ item.doc_code || '—' }}</a>
+                        </td>
+                        <td>{{ item.doc_name || '—' }}</td>
+                        <td>{{ item.doc_version || '—' }}</td>
+                        <td>{{ item.category_name || '—' }}</td>
+                        <td>{{ item.dept_names || '—' }}</td>
+                        <td><span class="copies-badge">{{ item.plan_copies }}</span></td>
+                        <td><span class="copies-badge" :class="{zero: item.issued_copies === 0, done: item.issued_copies > 0}">{{ item.issued_copies }}</span></td>
+                        <td><span class="copies-badge" :class="{zero: item.remain_copies === 0}">{{ item.remain_copies }}</span></td>
+                        <td>
+                            <span class="status-tag" :class="'status-' + item.status">{{ item.status_text }}</span>
+                        </td>
+                        <td>
+                            <button class="op-link"
+                                    v-if="item.remain_copies > 0"
+                                    @click="openIssue(item)">发放</button>
+                            <span class="op-link op-link-disabled" v-else>已发齐</span>
+                        </td>
+                    </tr>
+                    <tr v-if="listData.length === 0">
+                        <td colspan="11" class="empty-data">
+                            <div class="empty-icon">📋</div>
+                            <div>暂无记录发放数据</div>
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- 发放弹窗 -->
+    <div class="modal-mask" v-if="issueVisible" @click.self="closeIssue">
+        <div class="modal-box">
+            <div class="modal-header">
+                <span>发放空白记录</span>
+                <button class="modal-close" @click="closeIssue">×</button>
+            </div>
+            <div class="modal-body">
+                <div class="info-grid">
+                    <span class="label">记录编号</span><span class="value">{{ currentRow.doc_code || '—' }}</span>
+                    <span class="label">记录名称</span><span class="value">{{ currentRow.doc_name || '—' }}</span>
+                    <span class="label">版本</span><span class="value">{{ currentRow.doc_version || '—' }}</span>
+                    <span class="label">待发份数</span><span class="value">{{ currentRow.remain_copies }}</span>
+                </div>
+                <div class="form-item">
+                    <label>发放份数<span class="required">*</span></label>
+                    <input type="number" min="1" :max="currentRow.remain_copies" v-model.number="form.copies">
+                    <div class="form-hint">最多可发放 {{ currentRow.remain_copies }} 份，每份生成唯一条形码</div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn-default" @click="closeIssue">取消</button>
+                <button class="btn-primary" :disabled="submitting" @click="submitIssue">
+                    {{ submitting ? '提交中...' : '确认发放' }}
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+{/block}
+
+{block name="script"}
+<script>
+(function () {
+    'use strict';
+
+    Object.assign(window.appConfig.data, {
+        searchKeyword: '',
+        searchStatus: '',
+        listData: [],
+        total: 0,
+        loading: false,
+        issueVisible: false,
+        currentRow: {},
+        form: { copies: 1 },
+        submitting: false
+    });
+
+    Object.assign(window.appConfig.methods, {
+        /** 加载记录发放列表 */
+        loadList() {
+            this.loading = true;
+            axios.get('/dms/record_manage/issueList', {
+                params: {
+                    keyword: this.searchKeyword,
+                    status: this.searchStatus
+                }
+            }).then(res => {
+                const d = res.data || {};
+                if (d.code === 200) {
+                    const payload = d.data || {};
+                    this.listData = payload.list || [];
+                    this.total = payload.total || 0;
+                } else {
+                    this.listData = [];
+                    this.total = 0;
+                    antd.message.error(d.msg || '加载失败');
+                }
+            }).catch(() => {
+                this.listData = [];
+                this.total = 0;
+                antd.message.error('加载失败，请检查网络');
+            }).finally(() => {
+                this.loading = false;
+            });
+        },
+
+        searchList() {
+            this.loadList();
+        },
+
+        /** 打开发放弹窗 */
+        openIssue(row) {
+            this.currentRow = row;
+            this.form.copies = row.remain_copies > 0 ? 1 : 0;
+            this.issueVisible = true;
+        },
+
+        closeIssue() {
+            this.issueVisible = false;
+            this.submitting = false;
+        },
+
+        /** 提交发放 */
+        submitIssue() {
+            const copies = Number(this.form.copies);
+            const remain = Number(this.currentRow.remain_copies);
+
+            if (!copies || copies <= 0) {
+                antd.message.warning('发放份数必须大于 0');
+                return;
+            }
+            if (copies > remain) {
+                antd.message.warning('发放份数不能超过待发份数（' + remain + ' 份）');
+                return;
+            }
+
+            this.submitting = true;
+            axios.post('/dms/record_manage/issueSave', {
+                draft_id: this.currentRow.draft_id,
+                copies: copies
+            }).then(res => {
+                const d = res.data || {};
+                if (d.code === 200) {
+                    antd.message.success(d.msg || '发放成功');
+                    this.issueVisible = false;
+                    this.loadList();
+                } else {
+                    antd.message.error(d.msg || '发放失败');
+                }
+            }).catch(() => {
+                antd.message.error('发放失败，请稍后重试');
+            }).finally(() => {
+                this.submitting = false;
+            });
+        },
+
+        /** 查看记录文档详情 */
+        viewDetail(item) {
+            if (!item.draft_id) { return; }
+            window.location.href = '/dms/gxp_document/detail?id=' + item.draft_id;
+        }
+    });
+
+    window.appConfig.mounted = function () {
+        this.loadList();
+    };
+})();
+</script>
+{/block}

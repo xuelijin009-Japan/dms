@@ -1,0 +1,131 @@
+{extend name="common/layout" /}
+
+{block name="title"}知识图谱 - 知识库{/block}
+
+{block name="current_top_menu"}knowledge{/block}
+
+{block name="current_menu"}kb_graph{/block}
+
+{block name="css"}
+<style>
+.kb-graph-page { padding: 20px; }
+.kb-graph-toolbar { display: flex; align-items: center; justify-content: space-between; margin-bottom: 16px; }
+.kb-graph-toolbar .title { font-size: 16px; font-weight: 600; color: #333; }
+.kb-graph-toolbar .hint { font-size: 12px; color: #999; }
+.kb-graph-container { background: #fff; border: 1px solid #e8e8e8; border-radius: 8px; height: calc(100vh - 160px); min-height: 500px; overflow: hidden; }
+.kb-graph-legend { display: flex; gap: 16px; font-size: 12px; color: #666; margin-top: 10px; }
+.kb-graph-legend .dot { display: inline-block; width: 12px; height: 12px; border-radius: 50%; margin-right: 4px; vertical-align: -1px; }
+.kb-graph-tooltip { position: absolute; background: rgba(0,0,0,0.8); color: #fff; padding: 8px 12px; border-radius: 6px; font-size: 12px; pointer-events: none; z-index: 10; display: none; }
+</style>
+{/block}
+
+{block name="content"}
+<div class="kb-graph-page">
+    <div class="kb-graph-toolbar">
+        <span class="title">🕸️ 知识图谱</span>
+        <span class="hint">展示知识库分类与文档的关系（拖拽 / 缩放 / 拖动节点）</span>
+    </div>
+
+    <div id="kbGraphContainer" class="kb-graph-container"></div>
+
+    <div class="kb-graph-legend">
+        <span><span class="dot" style="background:#CC0E3A;"></span> 分类</span>
+        <span><span class="dot" style="background:#1890ff;"></span> 文档</span>
+    </div>
+</div>
+{/block}
+
+{block name="script"}
+<script src="/static3/js/g6.min.js"></script>
+<script>
+const kbGraphData = {
+    graphInstance: null,
+};
+
+const kbGraphMethods = {
+    loadGraph() {
+        axios.get('/dms/knowledge/getGraph').then(res => {
+            if (res.data.code === 200) {
+                const data = res.data.data;
+                if (!data.nodes || data.nodes.length === 0) {
+                    antd.message.info('暂无知识库数据，请先在「知识库管理」中添加文档');
+                    return;
+                }
+                this.$nextTick(() => this.renderGraph(data));
+            }
+        }).catch(() => { antd.message.error('加载知识图谱失败'); });
+    },
+
+    renderGraph(data) {
+        const container = document.getElementById('kbGraphContainer');
+        if (!container) return;
+        if (this.graphInstance) { this.graphInstance.destroy(); this.graphInstance = null; }
+
+        const width = container.offsetWidth || 800;
+        const height = container.offsetHeight || 600;
+
+        const nodes = data.nodes.map(n => {
+            const isCat = n.type === 'category';
+            return {
+                id: n.id,
+                label: n.label,
+                type: n.type,
+                size: isCat ? 52 : 34,
+                style: {
+                    fill: isCat ? '#CC0E3A' : '#1890ff',
+                    stroke: '#fff',
+                    lineWidth: 2,
+                    cursor: 'pointer',
+                    opacity: 0.92,
+                },
+                labelCfg: {
+                    style: { fill: '#fff', fontSize: isCat ? 12 : 10 },
+                    position: 'center',
+                },
+            };
+        });
+
+        const edges = data.edges.map((e, idx) => ({
+            id: 'e_' + idx,
+            source: e.source,
+            target: e.target,
+            style: {
+                stroke: '#bbb',
+                lineWidth: 1.2,
+                opacity: 0.6,
+                endArrow: { path: 'M 0,0 L 8,4 L 8,-4 Z', fill: '#bbb' },
+            },
+        }));
+
+        const graph = new G6.Graph({
+            container: 'kbGraphContainer',
+            width, height,
+            fitView: true,
+            fitViewPadding: 40,
+            modes: { default: ['drag-canvas', 'zoom-canvas', 'drag-node'] },
+            layout: {
+                type: 'force',
+                preventOverlap: true,
+                nodeSpacing: 30,
+                linkDistance: 140,
+                nodeStrength: -300,
+                edgeStrength: 0.2,
+            },
+            defaultNode: { type: 'circle' },
+            defaultEdge: { type: 'line' },
+        });
+
+        graph.data({ nodes, edges });
+        graph.render();
+        this.graphInstance = graph;
+    },
+};
+
+Object.assign(window.appConfig.data, kbGraphData);
+Object.assign(window.appConfig.methods, kbGraphMethods);
+
+window.appConfig.mounted = function() {
+    this.$nextTick(() => this.loadGraph());
+};
+</script>
+{/block}

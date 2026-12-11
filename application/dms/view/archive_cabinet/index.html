@@ -1,0 +1,570 @@
+﻿{extend name="common/layout" /}
+
+{block name="title"}档案柜管理 - 文件全生命周期管理系统{/block}
+
+{block name="current_top_menu"}file_lifecycle{/block}
+
+{block name="current_menu"}archive_cabinet{/block}
+
+{block name="css"}
+<style>
+/* =============================================
+   档案柜管理
+   视觉规范沿用 doc_print / doc_recycle（白卡面板 + 方角红按钮）
+   ============================================= */
+.archive-page { padding: 16px; display: flex; flex-direction: column; gap: 16px; }
+
+/* 面板 */
+.panel { background: #fff; border-radius: 8px; box-shadow: 0 2px 8px rgba(0,0,0,0.06); display: flex; flex-direction: column; overflow: hidden; }
+.panel-header { padding: 14px 20px; border-bottom: 1px solid #f0f0f0; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; }
+.panel-header h3 { margin: 0; font-size: 16px; font-weight: 600; color: #333; }
+.panel-header .subtitle { font-size: 13px; color: #999; font-weight: normal; margin-left: 8px; }
+.panel-body { padding: 0; overflow: auto; }
+
+/* 搜索 */
+.search-row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.search-input-wrapper { display: flex; flex: 1; min-width: 240px; max-width: 420px; }
+.search-input { flex: 1; padding: 7px 12px; border: 1px solid #d9d9d9; border-radius: 6px 0 0 6px; font-size: 14px; }
+.search-input:focus { border-color: #CC0E3A; outline: none; box-shadow: 0 0 0 2px rgba(204,14,58,0.1); }
+.search-btn { padding: 7px 20px; background: #CC0E3A; color: #fff; border: 1px solid #CC0E3A; border-radius: 0 6px 6px 0; cursor: pointer; font-size: 14px; white-space: nowrap; }
+.search-btn:hover { background: #a00b2f; }
+
+/* 按钮 */
+.btn-primary { display: inline-flex; align-items: center; gap: 4px; padding: 7px 18px; background: #CC0E3A; color: #fff; border: 1px solid #CC0E3A; border-radius: 6px; cursor: pointer; font-size: 13px; }
+.btn-primary:hover { background: #a00b2f; }
+.btn-primary:disabled { background: #d9a6b4; border-color: #d9a6b4; cursor: not-allowed; }
+.btn-default { padding: 7px 18px; background: #fff; color: #666; border: 1px solid #d9d9d9; border-radius: 6px; cursor: pointer; font-size: 13px; }
+.btn-default:hover { border-color: #999; }
+
+/* 表格 */
+.data-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.data-table th, .data-table td { padding: 10px 12px; border-bottom: 1px solid #f0f0f0; text-align: left; vertical-align: middle; }
+.data-table th { background: #fafafa; font-weight: 600; color: #333; position: sticky; top: 0; z-index: 1; white-space: nowrap; }
+.data-table tbody tr:hover { background: #fafafa; }
+.data-table .mono { font-family: monospace; font-size: 12px; }
+.cabinet-no-link { color: #CC0E3A; cursor: pointer; text-decoration: none; font-weight: 500; }
+.cabinet-no-link:hover { text-decoration: underline; }
+
+/* 数字徽标 */
+.num-badge { display: inline-block; min-width: 22px; padding: 0 8px; border-radius: 4px; background: #f5f5f5; color: #333; font-size: 12px; line-height: 20px; text-align: center; }
+.num-badge.capacity { background: #f0f5ff; color: #2f54eb; }
+
+/* 操作列 */
+.op-link { color: #CC0E3A; cursor: pointer; margin-right: 8px; font-size: 13px; background: none; border: none; padding: 0; }
+.op-link:hover { text-decoration: underline; }
+.op-link.danger { color: #ff4d4f; }
+.op-link.place-link { color: #2f54eb; }
+
+/* 提示条 */
+.tip-bar { padding: 8px 20px; background: #f0f7ff; border-bottom: 1px solid #d0e4ff; font-size: 12px; color: #0958d9; line-height: 1.7; }
+
+/* 加载与空态 */
+.loading-mask { text-align: center; padding: 40px 0; color: #999; font-size: 14px; }
+.empty-data { text-align: center; padding: 40px 20px; color: #999; }
+.empty-data .empty-icon { font-size: 40px; margin-bottom: 10px; }
+
+/* 弹窗 */
+.modal-mask { position: fixed; inset: 0; background: rgba(0,0,0,0.45); z-index: 1000; display: flex; align-items: center; justify-content: center; }
+.modal-box { background: #fff; border-radius: 8px; width: 560px; max-width: 94vw; max-height: 86vh; box-shadow: 0 8px 32px rgba(0,0,0,0.16); display: flex; flex-direction: column; }
+.modal-box.wide { width: 720px; }
+.modal-header { padding: 16px 20px; border-bottom: 1px solid #f0f0f0; font-size: 16px; font-weight: 600; color: #333; display: flex; align-items: center; justify-content: space-between; }
+.modal-close { background: none; border: none; font-size: 20px; color: #999; cursor: pointer; line-height: 1; }
+.modal-close:hover { color: #CC0E3A; }
+.modal-body { padding: 20px; overflow-y: auto; }
+.modal-footer { padding: 12px 20px; border-top: 1px solid #f0f0f0; display: flex; justify-content: flex-end; gap: 8px; }
+
+/* 表单 */
+.form-item { margin-bottom: 16px; }
+.form-item label { display: block; margin-bottom: 6px; font-size: 13px; color: #333; font-weight: 500; }
+.form-item label .req { color: #CC0E3A; margin-left: 2px; }
+.form-input { width: 100%; box-sizing: border-box; padding: 8px 12px; border: 1px solid #d9d9d9; border-radius: 6px; font-size: 13px; }
+.form-input:focus { border-color: #CC0E3A; outline: none; box-shadow: 0 0 0 2px rgba(204,14,58,0.1); }
+.form-hint { font-size: 12px; color: #999; margin-top: 4px; line-height: 1.6; }
+.err-text { color: #ff4d4f; font-size: 12px; margin-top: 4px; }
+
+/* 容量预览 */
+.capacity-preview { padding: 10px 12px; background: #f6ffed; border: 1px solid #b7eb8f; border-radius: 6px; font-size: 13px; color: #389e0d; margin-top: 4px; }
+
+/* 层/格展示 */
+.layer-list { display: flex; flex-direction: column; gap: 10px; }
+.layer-row { border: 1px solid #f0f0f0; border-radius: 6px; padding: 10px 12px; }
+.layer-title { font-size: 13px; font-weight: 600; color: #333; margin-bottom: 8px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.layer-title .layer-stat { font-weight: normal; font-size: 12px; color: #999; }
+.layer-title .layer-stat b { color: #CC0E3A; }
+.layer-title .layer-full { font-size: 11px; color: #d46b08; background: #fff7e6; border: 1px solid #ffe1a8; border-radius: 3px; padding: 0 6px; line-height: 18px; }
+
+/* 单格：空位 = 白底灰边；占用 = 红底白字 + 盒号 */
+.slot-grid { display: flex; flex-wrap: wrap; gap: 6px; }
+.slot-chip { padding: 3px 9px; background: #fafafa; border: 1px solid #e8e8e8; border-radius: 4px; font-size: 12px; color: #666; display: inline-flex; align-items: center; gap: 5px; line-height: 20px; }
+.slot-chip .slot-pos { font-family: monospace; font-size: 12px; }
+.slot-chip .slot-tag { font-size: 10px; color: #bbb; }
+.slot-chip.occupied { background: #fff5f7; border-color: #ffd6e0; color: #333; }
+.slot-chip.occupied .slot-pos { color: #CC0E3A; font-weight: 600; }
+.slot-chip.occupied .slot-tag { color: #995c6b; }
+.slot-chip.occupied .dot-chip { background: #CC0E3A; }
+
+/* 状态圆点：格内与图例共用 */
+.dot-chip { display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: #d9d9d9; flex-shrink: 0; vertical-align: middle; margin-right: 4px; }
+
+/* 明细顶部统计条 */
+.detail-stat { display: flex; align-items: center; gap: 18px; flex-wrap: wrap; padding: 10px 14px; background: #fafafa; border: 1px solid #f0f0f0; border-radius: 6px; font-size: 13px; color: #666; margin-bottom: 14px; }
+.detail-stat b { color: #333; }
+.detail-stat .highlight { color: #CC0E3A; font-weight: 600; }
+.detail-stat .usage-bar { flex: 1; min-width: 120px; height: 8px; background: #eee; border-radius: 4px; overflow: hidden; }
+.detail-stat .usage-bar span { display: block; height: 100%; background: #CC0E3A; border-radius: 4px; transition: width .3s; }
+.detail-legend { display: flex; gap: 14px; font-size: 12px; color: #999; margin-bottom: 12px; }
+</style>
+{/block}
+
+{block name="content"}
+<div class="archive-page">
+    <div class="panel">
+        <div class="panel-header">
+            <div>
+                <h3>档案柜管理<span class="subtitle">柜 / 层 / 格</span></h3>
+            </div>
+            <div class="search-row">
+                <div class="search-input-wrapper">
+                    <input
+                        type="text"
+                        class="search-input"
+                        v-model="keyword"
+                        placeholder="搜索档案柜编号 / 备注"
+                        @keyup.enter="loadList"
+                    >
+                    <button class="search-btn" @click="loadList">搜索</button>
+                </div>
+                <button class="btn-primary" @click="openAdd">+ 添加档案柜</button>
+            </div>
+        </div>
+        <div class="tip-bar">
+            保存档案柜后，系统会按「层数 × 每层位数」自动生成对应的层与格记录；点击编号可查看该柜的层格明细。
+        </div>
+        <div class="panel-body">
+            <table class="data-table">
+                <thead>
+                    <tr>
+                        <th width="60">序号</th>
+                        <th width="180">档案柜编号</th>
+                        <th width="90">层数</th>
+                        <th width="110">每层位数</th>
+                        <th width="110">总容量（格）</th>
+                        <th>备注</th>
+                        <th width="110">创建人</th>
+                        <th width="160">创建时间</th>
+                        <th width="200">操作</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr v-for="(item, idx) in list" :key="item.id">
+                        <td>{{ idx + 1 }}</td>
+                        <td>
+                            <a class="cabinet-no-link mono" @click="viewDetail(item)">{{ item.cabinet_no }}</a>
+                        </td>
+                        <td><span class="num-badge">{{ item.layer_count }}</span></td>
+                        <td><span class="num-badge">{{ item.slot_per_layer }}</span></td>
+                        <td><span class="num-badge capacity">{{ item.capacity }}</span></td>
+                        <td style="white-space:normal;color:#666;">{{ item.remark || '—' }}</td>
+                        <td>{{ item.create_user_name || '—' }}</td>
+                        <td class="mono">{{ item.create_time || '—' }}</td>
+                        <td>
+                            <button class="op-link" @click="viewDetail(item)">查看</button>
+                            <button class="op-link place-link" @click="goPlace(item)">放置档案盒</button>
+                            <button class="op-link danger" @click="confirmDelete(item)">删除</button>
+                        </td>
+                    </tr>
+                    <tr v-if="!loading && list.length === 0">
+                        <td colspan="9">
+                            <div class="empty-data">
+                                <div class="empty-icon">🗄️</div>
+                                <div>暂无档案柜，点击右上角「添加档案柜」开始</div>
+                            </div>
+                        </td>
+                    </tr>
+                    <tr v-if="loading">
+                        <td colspan="9"><div class="loading-mask">加载中...</div></td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<!-- ============ 新增档案柜弹窗 ============ -->
+<div v-if="addVisible" class="modal-mask" @click.self="closeAdd">
+    <div class="modal-box">
+        <div class="modal-header">
+            <span>添加档案柜</span>
+            <button class="modal-close" @click="closeAdd">×</button>
+        </div>
+        <div class="modal-body">
+            <div class="form-item">
+                <label>档案柜编号 <span class="req">*</span></label>
+                <input
+                    type="text"
+                    class="form-input"
+                    v-model="form.cabinet_no"
+                    maxlength="50"
+                    placeholder="如：A-01、档案柜001（不允许重复）"
+                    @keyup.enter="submitAdd"
+                >
+                <div class="form-hint">编号需全局唯一，重复将无法保存。</div>
+                <div class="err-text" v-if="errors.cabinet_no">{{ errors.cabinet_no }}</div>
+            </div>
+
+            <div class="form-item">
+                <label>层数 <span class="req">*</span></label>
+                <input
+                    type="number"
+                    class="form-input"
+                    v-model="form.layer_count"
+                    min="1"
+                    :max="maxLayer"
+                    step="1"
+                    placeholder="请输入正整数，如 5"
+                    @keyup.enter="submitAdd"
+                >
+                <div class="form-hint">正整数，最多 {{ maxLayer }} 层。</div>
+                <div class="err-text" v-if="errors.layer_count">{{ errors.layer_count }}</div>
+            </div>
+
+            <div class="form-item">
+                <label>每层位数 <span class="req">*</span></label>
+                <input
+                    type="number"
+                    class="form-input"
+                    v-model="form.slot_per_layer"
+                    min="1"
+                    :max="maxSlot"
+                    step="1"
+                    placeholder="请输入正整数，如 20"
+                    @keyup.enter="submitAdd"
+                >
+                <div class="form-hint">正整数，指每一层可放置的档位数量，最多 {{ maxSlot }} 位。</div>
+                <div class="err-text" v-if="errors.slot_per_layer">{{ errors.slot_per_layer }}</div>
+            </div>
+
+            <div class="capacity-preview" v-if="capacityPreview > 0">
+                将生成 <b>{{ form.layer_count }}</b> 层 × 每层 <b>{{ form.slot_per_layer }}</b> 位，共 <b>{{ capacityPreview }}</b> 个格子。
+            </div>
+
+            <div class="form-item" style="margin-top:16px;">
+                <label>备注</label>
+                <input type="text" class="form-input" v-model="form.remark" maxlength="500" placeholder="选填，如存放位置、责任人">
+            </div>
+        </div>
+        <div class="modal-footer">
+            <button class="btn-default" @click="closeAdd">取消</button>
+            <button class="btn-primary" :disabled="submitting" @click="submitAdd">
+                {{ submitting ? '保存中...' : '保存' }}
+            </button>
+        </div>
+    </div>
+</div>
+
+<!-- ============ 层格明细弹窗 ============ -->
+<div v-if="detailVisible" class="modal-mask" @click.self="closeDetail">
+    <div class="modal-box wide">
+        <div class="modal-header">
+            <span>档案柜层格明细 · {{ detail.cabinet_no }}</span>
+            <button class="modal-close" @click="closeDetail">×</button>
+        </div>
+        <div class="modal-body">
+            <div v-if="detailLoading" class="loading-mask">加载中...</div>
+            <template v-else>
+                <!-- 汇总：层数 / 位数 / 容量 / 已占用 / 空位 / 使用率 -->
+                <div class="detail-stat">
+                    <span>共 <b>{{ detail.layer_count }}</b> 层，每层 <b>{{ detail.slot_per_layer }}</b> 位，合计 <b>{{ detail.capacity }}</b> 格</span>
+                    <span>已占用 <span class="highlight">{{ detailPlacedCount }}</span> 格</span>
+                    <span>空位 <b>{{ detailEmptyCount }}</b> 格</span>
+                    <span>使用率 <b>{{ detailUsagePercent }}%</b></span>
+                    <span class="usage-bar" :title="'已占用 ' + detailPlacedCount + ' / ' + detail.capacity">
+                        <span :style="{width: detailUsagePercent + '%'}"></span>
+                    </span>
+                </div>
+                <div v-if="detail.remark" style="font-size:13px;color:#666;margin-bottom:12px;">备注：{{ detail.remark }}</div>
+                <div class="detail-legend">
+                    <span><i class="dot-chip"></i> 空位</span>
+                    <span><i class="dot-chip" style="background:#CC0E3A;"></i> 已放置档案盒（格内显示档案盒编号）</span>
+                </div>
+
+                <div class="layer-list">
+                    <div class="layer-row" v-for="l in detail.layers" :key="l.id">
+                        <div class="layer-title">
+                            第 {{ l.layer_no }} 层（{{ l.slot_count }} 位）
+                            <span class="layer-stat">
+                                已用 <b>{{ layerUsedCount(l) }}</b> / {{ l.slot_count }}
+                            </span>
+                            <span class="layer-full" v-if="layerUsedCount(l) >= l.slot_count && l.slot_count > 0">已放满</span>
+                        </div>
+                        <div class="slot-grid">
+                            <span
+                                class="slot-chip"
+                                :class="{occupied: s.box_id > 0}"
+                                v-for="s in l.slots"
+                                :key="s.id"
+                                :title="slotTitle(l.layer_no, s)"
+                            >
+                                <i class="dot-chip"></i>
+                                <span class="slot-pos">{{ l.layer_no }}-{{ s.slot_no }}</span>
+                                <span class="slot-tag" v-if="s.box_id > 0">{{ s.box_no }}</span>
+                                <span class="slot-tag" v-else>空</span>
+                            </span>
+                        </div>
+                    </div>
+                    <div v-if="!detail.layers || detail.layers.length === 0" class="empty-data">
+                        <div>该档案柜暂无层格数据</div>
+                    </div>
+                </div>
+            </template>
+        </div>
+        <div class="modal-footer">
+            <button class="btn-default" @click="closeDetail">关闭</button>
+        </div>
+    </div>
+</div>
+{/block}
+
+{block name="script"}
+<script>
+Object.assign(window.appConfig.data, {
+    keyword: '',
+    list: [],
+    loading: false,
+
+    maxLayer: 100,
+    maxSlot: 500,
+
+    addVisible: false,
+    submitting: false,
+    form: { cabinet_no: '', layer_count: '', slot_per_layer: '', remark: '' },
+    errors: {},
+
+    detailVisible: false,
+    detailLoading: false,
+    detail: { cabinet_no: '', layer_count: 0, slot_per_layer: 0, capacity: 0, remark: '', layers: [] }
+});
+
+Object.assign(window.appConfig.methods, {
+    /* ==================== 列表 ==================== */
+    loadList() {
+        this.loading = true;
+        axios.get('/dms/archive_cabinet/getList', { params: { keyword: this.keyword } })
+            .then(res => {
+                const d = res.data || {};
+                if (d.code === 200) {
+                    this.list = d.data || [];
+                } else if (d.code !== 401) {
+                    window.antd.message.error(d.msg || '加载失败');
+                }
+            })
+            .catch(() => { window.antd.message.error('加载失败，请检查网络'); })
+            .finally(() => { this.loading = false; });
+    },
+
+    /* ==================== 新增 ==================== */
+    openAdd() {
+        this.form = { cabinet_no: '', layer_count: '', slot_per_layer: '', remark: '' };
+        this.errors = {};
+        this.submitting = false;
+        this.addVisible = true;
+    },
+
+    closeAdd() {
+        this.addVisible = false;
+        this.submitting = false;
+    },
+
+    /** 校验：正整数 + 编号必填 */
+    validateForm() {
+        const e = {};
+        const no = (this.form.cabinet_no || '').trim();
+        if (!no) {
+            e.cabinet_no = '请输入档案柜编号';
+        } else if (no.length > 50) {
+            e.cabinet_no = '编号不能超过 50 个字符';
+        }
+
+        const lc = String(this.form.layer_count).trim();
+        if (!lc) {
+            e.layer_count = '请输入层数';
+        } else if (!/^\d+$/.test(lc) || Number(lc) <= 0) {
+            e.layer_count = '层数必须为正整数';
+        } else if (Number(lc) > this.maxLayer) {
+            e.layer_count = '层数不能超过 ' + this.maxLayer;
+        }
+
+        const sp = String(this.form.slot_per_layer).trim();
+        if (!sp) {
+            e.slot_per_layer = '请输入每层位数';
+        } else if (!/^\d+$/.test(sp) || Number(sp) <= 0) {
+            e.slot_per_layer = '每层位数必须为正整数';
+        } else if (Number(sp) > this.maxSlot) {
+            e.slot_per_layer = '每层位数不能超过 ' + this.maxSlot;
+        }
+
+        this.errors = e;
+        return Object.keys(e).length === 0;
+    },
+
+    submitAdd() {
+        if (this.submitting) return;
+        if (!this.validateForm()) return;
+
+        this.submitting = true;
+        axios.post('/dms/archive_cabinet/save', {
+            cabinet_no: (this.form.cabinet_no || '').trim(),
+            layer_count: Number(this.form.layer_count),
+            slot_per_layer: Number(this.form.slot_per_layer),
+            remark: (this.form.remark || '').trim()
+        }).then(res => {
+            const d = res.data || {};
+            if (d.code === 200) {
+                window.antd.message.success('保存成功，已生成 ' + (d.data ? d.data.capacity : '') + ' 个格子');
+                this.closeAdd();
+                this.loadList();
+            } else if (d.code === 401) {
+                window.location.href = '/qrs/login/index';
+            } else {
+                // 编号重复等后端校验同样回填到输入框下方
+                if (d.msg && d.msg.indexOf('编号') !== -1) {
+                    this.errors = { cabinet_no: d.msg };
+                }
+                window.antd.message.error(d.msg || '保存失败');
+            }
+        }).catch(() => {
+            window.antd.message.error('保存失败，请检查网络');
+        }).finally(() => {
+            this.submitting = false;
+        });
+    },
+
+    /* ==================== 详情 ==================== */
+    viewDetail(item) {
+        this.detailVisible = true;
+        this.detailLoading = true;
+        this.detail = { cabinet_no: item.cabinet_no, layer_count: 0, slot_per_layer: 0, capacity: 0, remark: '', layers: [] };
+
+        axios.get('/dms/archive_cabinet/detail', { params: { id: item.id } })
+            .then(res => {
+                const d = res.data || {};
+                if (d.code === 200) {
+                    this.detail = d.data;
+                } else if (d.code !== 401) {
+                    window.antd.message.error(d.msg || '加载失败');
+                }
+            })
+            .catch(() => { window.antd.message.error('加载失败'); })
+            .finally(() => { this.detailLoading = false; });
+    },
+
+    closeDetail() {
+        this.detailVisible = false;
+    },
+
+    /**
+     * 某一层已占用的格数
+     *
+     * 判定口径与后端一致：box_id > 0 才算占用（后端以 NULL 表示空位，输出时归一为 0）。
+     *
+     * @param {object} layer 层对象（含 slots）
+     * @returns {number}
+     */
+    layerUsedCount(layer) {
+        if (!layer || !layer.slots) return 0;
+        return layer.slots.filter(s => s.box_id > 0).length;
+    },
+
+    /**
+     * 单格的悬停提示：占用时给出盒号、名称、放置人与放置时间
+     *
+     * 用户打开明细弹窗，最想知道的是「这一格是谁、什么时候放进去的」，
+     * 这些信息在格子上不适合全部铺开，放悬停提示里最合适。
+     *
+     * @param {number} layerNo
+     * @param {object} slot
+     * @returns {string}
+     */
+    slotTitle(layerNo, slot) {
+        const pos = '第 ' + layerNo + ' 层第 ' + slot.slot_no + ' 位';
+        if (!slot.box_id) return pos + '：空位';
+        let tip = pos + '：' + (slot.box_no || '') + (slot.box_name ? '（' + slot.box_name + '）' : '');
+        if (slot.place_time) tip += '\n放置时间：' + slot.place_time;
+        if (slot.place_user) tip += '\n放置人：' + slot.place_user;
+        return tip;
+    },
+
+    /** 进入「放置档案盒」3D 页面 */
+    goPlace(item) {
+        window.location.href = '/dms/archive_cabinet/place?id=' + item.id;
+    },
+
+    /* ==================== 删除 ==================== */
+    confirmDelete(item) {
+        if (!confirm('确定删除档案柜「' + item.cabinet_no + '」吗？\n该柜下的 ' + item.capacity + ' 个层格记录将一并删除，且不可恢复。')) {
+            return;
+        }
+        axios.post('/dms/archive_cabinet/delete', { id: item.id })
+            .then(res => {
+                const d = res.data || {};
+                if (d.code === 200) {
+                    window.antd.message.success('删除成功');
+                    this.loadList();
+                } else if (d.code !== 401) {
+                    window.antd.message.error(d.msg || '删除失败');
+                }
+            })
+            .catch(() => { window.antd.message.error('删除失败，请检查网络'); });
+    }
+});
+
+// 容量预览：仅当层数与位数都是正整数时显示
+Object.defineProperty(window.appConfig.data, 'capacityPreview', {
+    get() {
+        const lc = Number(this.form.layer_count);
+        const sp = Number(this.form.slot_per_layer);
+        if (Number.isInteger(lc) && lc > 0 && Number.isInteger(sp) && sp > 0) {
+            return lc * sp;
+        }
+        return 0;
+    }
+});
+
+/* ==================== 层格明细：占用统计 ==================== */
+window.appConfig.computed = window.appConfig.computed || {};
+
+/**
+ * 明细弹窗里已被档案盒占用的格数
+ *
+ * 明细接口的每个格已带 box_id（空位为 0），这里统一按层展开再统计，
+ * 而不是用后端的 placed_count —— 后者口径是「已放置档案盒数」，
+ * 若历史数据出现同一盒挂在多格，两者会不一致；以格为准更符合「占用情况」的语义。
+ */
+window.appConfig.computed.detailPlacedCount = function () {
+    const layers = (this.detail && this.detail.layers) || [];
+    let n = 0;
+    layers.forEach(l => {
+        (l.slots || []).forEach(s => { if (s.box_id > 0) n++; });
+    });
+    return n;
+};
+
+/** 明细弹窗里的空位数 */
+window.appConfig.computed.detailEmptyCount = function () {
+    const cap = Number(this.detail && this.detail.capacity) || 0;
+    return Math.max(0, cap - this.detailPlacedCount);
+};
+
+/** 使用率（百分比，整数） */
+window.appConfig.computed.detailUsagePercent = function () {
+    const cap = Number(this.detail && this.detail.capacity) || 0;
+    if (cap <= 0) return 0;
+    return Math.round(this.detailPlacedCount / cap * 100);
+};
+
+window.appConfig.mounted = function () {
+    this.expandedMenus['archive_management'] = true;
+    this.loadList();
+};
+</script>
+{/block}

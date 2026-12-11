@@ -1,0 +1,262 @@
+{extend name="common/layout" /}
+
+{block name="title"}回答中心 - 知识库{/block}
+
+{block name="current_top_menu"}knowledge{/block}
+
+{block name="current_menu"}kb_answer{/block}
+
+{block name="css"}
+<style>
+/* 回答中心：左右布局聊天界面 */
+.kb-answer-page { display: flex; height: calc(100vh - 60px); margin: -20px; background: #f7f8fa; }
+.kb-answer-side { width: 260px; min-width: 260px; background: #fff; border-right: 1px solid #e8e8e8; display: flex; flex-direction: column; }
+.kb-side-header { padding: 16px; border-bottom: 1px solid #f0f0f0; }
+.kb-new-chat { width: 100%; padding: 10px; border: 1px solid #CC0E3A; background: #CC0E3A; color: #fff; border-radius: 6px; cursor: pointer; font-size: 14px; font-weight: 500; }
+.kb-new-chat:hover { background: #a00b2f; }
+.kb-side-title { padding: 12px 16px 6px; font-size: 12px; color: #999; }
+.kb-history-list { flex: 1; overflow-y: auto; padding: 0 8px 12px; }
+.kb-history-item { padding: 10px 12px; border-radius: 6px; cursor: pointer; font-size: 13px; color: #555; margin-bottom: 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.kb-history-item:hover { background: #f5f5f5; }
+.kb-history-item.active { background: #fef0f3; color: #CC0E3A; }
+.kb-side-footer { padding: 12px; border-top: 1px solid #f0f0f0; }
+.kb-clear-history { width: 100%; padding: 8px; border: 1px solid #d9d9d9; background: #fff; border-radius: 6px; cursor: pointer; font-size: 13px; color: #666; }
+.kb-clear-history:hover { border-color: #ff4d4f; color: #ff4d4f; }
+
+.kb-answer-main { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+.kb-chat-header { display: flex; align-items: center; justify-content: space-between; padding: 12px 20px; background: #fff; border-bottom: 1px solid #f0f0f0; }
+.kb-chat-header .title { font-size: 15px; font-weight: 600; color: #333; }
+.kb-chat-header .model-badge { font-size: 12px; color: #999; }
+
+.kb-messages { flex: 1; overflow-y: auto; padding: 24px; }
+.kb-welcome { text-align: center; padding-top: 60px; }
+.kb-welcome .logo { font-size: 56px; margin-bottom: 16px; }
+.kb-welcome h2 { font-size: 22px; color: #333; margin: 0 0 8px; }
+.kb-welcome p { color: #999; font-size: 14px; margin: 0 0 28px; }
+.kb-suggest-grid { display: flex; flex-wrap: wrap; gap: 12px; justify-content: center; max-width: 640px; margin: 0 auto; }
+.kb-suggest-card { padding: 14px 18px; background: #fff; border: 1px solid #e8e8e8; border-radius: 10px; cursor: pointer; font-size: 13px; color: #444; text-align: left; transition: all 0.2s; max-width: 300px; }
+.kb-suggest-card:hover { border-color: #CC0E3A; color: #CC0E3A; box-shadow: 0 2px 12px rgba(204,14,58,0.08); }
+
+.kb-msg { display: flex; margin-bottom: 20px; }
+.kb-msg.user { justify-content: flex-end; }
+.kb-msg .avatar { width: 34px; height: 34px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 18px; flex-shrink: 0; }
+.kb-msg.user .avatar { background: #CC0E3A; color: #fff; margin-left: 12px; order: 2; }
+.kb-msg.assistant .avatar { background: #e6f7ff; margin-right: 12px; }
+.kb-msg .bubble { max-width: 76%; padding: 12px 16px; border-radius: 10px; font-size: 14px; line-height: 1.7; }
+.kb-msg.user .bubble { background: #CC0E3A; color: #fff; border-top-right-radius: 2px; white-space: pre-wrap; word-break: break-word; }
+.kb-msg.assistant .bubble { background: #fff; border: 1px solid #eef0f2; border-top-left-radius: 2px; word-break: break-word; }
+.kb-msg.assistant .bubble.loading { color: #999; }
+.kb-msg.assistant .bubble .typing { display: inline-block; }
+.kb-msg.assistant .bubble .typing span { display: inline-block; width: 6px; height: 6px; background: #ccc; border-radius: 50%; margin-right: 4px; animation: kb-blink 1.2s infinite; }
+.kb-msg.assistant .bubble .typing span:nth-child(2) { animation-delay: 0.2s; }
+.kb-msg.assistant .bubble .typing span:nth-child(3) { animation-delay: 0.4s; }
+@keyframes kb-blink { 0%,60%,100% { opacity: 0.3; } 30% { opacity: 1; } }
+
+/* Markdown 内容样式 */
+.kb-md h1, .kb-md h2, .kb-md h3, .kb-md h4, .kb-md h5, .kb-md h6 { margin: 14px 0 8px; font-weight: 600; line-height: 1.4; }
+.kb-md h1 { font-size: 20px; } .kb-md h2 { font-size: 18px; } .kb-md h3 { font-size: 16px; }
+.kb-md p { margin: 6px 0; }
+.kb-md ul, .kb-md ol { margin: 6px 0; padding-left: 22px; }
+.kb-md li { margin: 3px 0; }
+.kb-md pre.md-code { background: #f6f8fa; border: 1px solid #e8e8e8; border-radius: 6px; padding: 12px; overflow-x: auto; margin: 10px 0; }
+.kb-md pre.md-code code { font-family: Consolas, Monaco, monospace; font-size: 13px; color: #333; }
+.kb-md code.md-inline-code { background: #f0f0f0; border-radius: 3px; padding: 1px 5px; font-family: Consolas, Monaco, monospace; font-size: 13px; color: #d63384; }
+.kb-md blockquote { border-left: 3px solid #CC0E3A; padding: 4px 12px; margin: 8px 0; background: #fafafa; color: #666; }
+.kb-md table.md-table { border-collapse: collapse; margin: 10px 0; width: 100%; }
+.kb-md table.md-table th, .kb-md table.md-table td { border: 1px solid #e0e0e0; padding: 6px 10px; font-size: 13px; text-align: left; }
+.kb-md table.md-table th { background: #f5f5f5; font-weight: 600; }
+.kb-md a { color: #CC0E3A; }
+.kb-md hr { border: none; border-top: 1px solid #e8e8e8; margin: 12px 0; }
+
+.kb-input-bar { padding: 14px 20px; background: #fff; border-top: 1px solid #f0f0f0; display: flex; gap: 10px; align-items: flex-end; }
+.kb-input-bar textarea { flex: 1; resize: none; border: 1px solid #d9d9d9; border-radius: 8px; padding: 10px 14px; font-size: 14px; line-height: 1.6; min-height: 44px; max-height: 140px; font-family: inherit; }
+.kb-input-bar textarea:focus { border-color: #CC0E3A; outline: none; box-shadow: 0 0 0 2px rgba(204,14,58,0.1); }
+.kb-send-btn { padding: 10px 22px; background: #CC0E3A; color: #fff; border: none; border-radius: 8px; cursor: pointer; font-size: 14px; font-weight: 500; white-space: nowrap; }
+.kb-send-btn:hover { background: #a00b2f; }
+.kb-send-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+</style>
+{/block}
+
+{block name="content"}
+<div class="kb-answer-page">
+    <!-- 左侧：会话历史 -->
+    <div class="kb-answer-side">
+        <div class="kb-side-header">
+            <button class="kb-new-chat" @click="newChat">＋ 新建对话</button>
+        </div>
+        <div class="kb-side-title">历史会话</div>
+        <div class="kb-history-list">
+            <div v-for="h in historyList" :key="h.id" class="kb-history-item" :class="{active: h.id === activeHistoryId}" @click="loadHistoryChat(h)">
+                {{ h.question }}
+            </div>
+            <div v-if="historyList.length === 0" style="text-align:center; color:#ccc; font-size:13px; padding:20px 0;">暂无历史会话</div>
+        </div>
+        <div class="kb-side-footer">
+            <button class="kb-clear-history" @click="clearHistory">清空历史</button>
+        </div>
+    </div>
+
+    <!-- 右侧：聊天窗口 -->
+    <div class="kb-answer-main">
+        <div class="kb-chat-header">
+            <span class="title">💬 回答中心</span>
+            <span class="model-badge">DeepSeek · 制药企业知识库助手</span>
+        </div>
+
+        <div class="kb-messages" ref="msgArea">
+            <!-- 欢迎态 -->
+            <div class="kb-welcome" v-if="messages.length === 0">
+                <div class="logo">📚</div>
+                <h2>你好，我是知识库助手</h2>
+                <p>基于 DeepSeek，为你解答 GMP、质量管理、药品生产、仓储物流、文件管理等问题</p>
+                <div class="kb-suggest-grid">
+                    <div class="kb-suggest-card" v-for="s in suggestQuestions" :key="s" @click="quickAsk(s)">{{ s }}</div>
+                </div>
+            </div>
+
+            <!-- 消息列表 -->
+            <div v-for="(msg, idx) in messages" :key="idx" class="kb-msg" :class="msg.role">
+                <div class="avatar">{{ msg.role === 'user' ? '👤' : '🤖' }}</div>
+                <div class="bubble">
+                    <template v-if="msg.role === 'user'">{{ msg.content }}</template>
+                    <template v-else-if="msg.loading">
+                        <span class="typing"><span></span><span></span><span></span></span>
+                    </template>
+                    <div v-else class="kb-md" v-html="renderMd(msg.content)"></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 输入栏 -->
+        <div class="kb-input-bar">
+            <textarea v-model="inputText" placeholder="请输入你的问题，Ctrl + Enter 发送" @keydown.ctrl.enter.prevent="sendMessage" @keydown.enter.exact.prevent="sendMessage"></textarea>
+            <button class="kb-send-btn" @click="sendMessage" :disabled="loading || !inputText.trim()">发送</button>
+        </div>
+    </div>
+</div>
+{/block}
+
+{block name="script"}
+<script src="/static3/js/kb-common.js"></script>
+<script>
+const kbAnswerData = {
+    messages: [],        // [{role, content, loading?}]
+    inputText: '',
+    loading: false,
+    historyList: [],
+    activeHistoryId: null,
+    suggestQuestions: [
+        'GMP 文件中批记录的定义是什么？',
+        '药品仓储温湿度控制有哪些要求？',
+        '什么是偏差管理？处理流程是怎样的？',
+        '设备清洁验证的基本原则是什么？'
+    ],
+};
+
+const kbAnswerMethods = {
+    renderMd(md) {
+        return window.renderMarkdown ? window.renderMarkdown(md) : (md || '');
+    },
+
+    scrollToBottom() {
+        this.$nextTick(() => {
+            const el = this.$refs.msgArea;
+            if (el) el.scrollTop = el.scrollHeight;
+        });
+    },
+
+    quickAsk(q) {
+        this.inputText = q;
+        this.sendMessage();
+    },
+
+    newChat() {
+        this.messages = [];
+        this.activeHistoryId = null;
+        this.inputText = '';
+    },
+
+    sendMessage() {
+        const q = this.inputText.trim();
+        if (!q || this.loading) return;
+
+        // 构建历史上下文（当前消息列表，不含 loading 占位）
+        const history = this.messages
+            .filter(m => !m.loading && m.role !== 'assistant')
+            .concat(this.messages.filter(m => !m.loading && m.role === 'assistant'))
+            .slice(-12)
+            .map(m => ({ role: m.role, content: m.content }));
+
+        this.messages.push({ role: 'user', content: q });
+        this.messages.push({ role: 'assistant', content: '', loading: true });
+        this.inputText = '';
+        this.loading = true;
+        this.scrollToBottom();
+
+        axios.post('/dms/knowledge/ask', { question: q, history })
+            .then(res => {
+                const last = this.messages[this.messages.length - 1];
+                if (res.data.code === 200) {
+                    last.loading = false;
+                    last.content = res.data.data.answer;
+                    this.loadHistory();
+                } else {
+                    last.loading = false;
+                    last.content = '抱歉，' + (res.data.msg || 'AI 回答失败，请稍后重试');
+                }
+            })
+            .catch(() => {
+                const last = this.messages[this.messages.length - 1];
+                last.loading = false;
+                last.content = '抱歉，网络异常，请稍后重试';
+            })
+            .finally(() => {
+                this.loading = false;
+                this.scrollToBottom();
+            });
+    },
+
+    loadHistory() {
+        axios.get('/dms/knowledge/getHistory').then(res => {
+            if (res.data.code === 200) {
+                this.historyList = res.data.data || [];
+            }
+        }).catch(() => {});
+    },
+
+    loadHistoryChat(h) {
+        this.activeHistoryId = h.id;
+        this.messages = [
+            { role: 'user', content: h.question },
+            { role: 'assistant', content: h.answer || '（无回答）' }
+        ];
+        this.scrollToBottom();
+    },
+
+    clearHistory() {
+        if (!confirm('确定清空所有历史会话吗？此操作不可恢复。')) return;
+        axios.post('/dms/knowledge/clearHistory').then(res => {
+            if (res.data.code === 200) {
+                antd.message.success('已清空历史');
+                this.historyList = [];
+                this.newChat();
+            }
+        }).catch(() => {});
+    },
+};
+
+Object.assign(window.appConfig.data, kbAnswerData);
+Object.assign(window.appConfig.methods, kbAnswerMethods);
+
+window.appConfig.mounted = function() {
+    this.loadHistory();
+    // 支持从「热门问题」等入口带参跳转自动提问
+    const params = new URLSearchParams(window.location.search);
+    const q = params.get('q');
+    if (q) {
+        this.inputText = q;
+        this.$nextTick(() => this.sendMessage());
+    }
+};
+</script>
+{/block}
