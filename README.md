@@ -432,6 +432,22 @@ A：确认文档状态为 `effective`，且未处于「已废止」状态、未�
 
 ---
 
+## 联系我
+
+有问题、需求或合作意向，欢迎通过微信联系：
+
+<p align="center">
+  <img src="https://img.shields.io/badge/微信-xue251312-07C160?style=for-the-badge&logo=wechat&logoColor=white" alt="微信号：xue251312">
+</p>
+
+<p align="center">
+  <b>微信号：<code>xue251312</code></b>
+  <br>
+  <sub>添加时请备注「DMS」，方便我优先处理</sub>
+</p>
+
+---
+
 ## License
 
 本项目遵循 [LICENSE.txt](LICENSE.txt) 中的许可协议。
